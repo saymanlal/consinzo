@@ -151,6 +151,7 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
       "near-dao-voting",
       "near-signer-predecessor-bypass",
       "near-callback-rollback-guard",
+      "near-nep141-ft",
     ],
   },
   {
@@ -668,6 +669,7 @@ export const LEARNING_PATHS: readonly LearningPathSpec[] = [
       "near-dao-voting",
       "near-signer-predecessor-bypass",
       "near-callback-rollback-guard",
+      "near-nep141-ft",
     ],
   },
 ];

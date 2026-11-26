@@ -1,0 +1,6 @@
+references:
+  - title: NEAR NEP-141 Fungible Token Standard
+    url: https://nomicon.io/Standards/Tokens/FungibleToken/Core
+    source: NEAR Nomicon
+    version: "Final"
+    verified_at: "2026-11-27"

@@ -1,0 +1,53 @@
+id: near-nep141-ft
+slug: near-nep141-ft
+title: Implement a NEAR NEP-141 Fungible Token with Storage Deposit
+description: Build a spec-compliant NEAR NEP-141 fungible token contract enforcing explicit storage registration, attached-deposit bounds, zero-value guards, and total supply conservation.
+ecosystem: near
+language: TypeScript
+difficulty: beginner
+category: token-standards
+tags:
+  - near
+  - nep141
+  - token-standards
+  - storage-deposit
+toolchain:
+  compiler: tsc
+  version: "5.9.3"
+  runner: near-ts-vm
+starter:
+  entry_file: src/Nep141Token.ts
+  editable_files:
+    - src/Nep141Token.ts
+  readonly_files:
+    - test/Nep141Token.t.ts
+tests:
+  public_suite: evaluation/public/Nep141Token.t.ts
+  hidden_suite: evaluation/hidden/Nep141TokenHidden.t.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Storage staking registration
+    content: In NEP-141 / NEP-145, recipients must be registered via storageDeposit() before ftTransfer() can credit their balance.
+  - order: 2
+    title: 1-yoctoNEAR assertion
+    content: Require near.attachedDeposit() >= 1n on ftTransfer() to match NEAR security best practices preventing accidental single-click zero-deposit calls.
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: NEAR Fungible Token Standard (NEP-141)
+    url: https://nomicon.io/Standards/Tokens/FungibleToken/Core
+    source: NEAR Nomicon
+    version: "Final"
+    verified_at: "2026-11-27"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

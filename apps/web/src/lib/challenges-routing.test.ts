@@ -55,7 +55,7 @@ describe("Challenge Routing, Data Access & Regression Suite", () => {
       .readdirSync(path.resolve(process.cwd(), "../../content/challenges"), { withFileTypes: true })
       .filter((d) => d.isDirectory()).length;
     expect(published.length).toBe(onDisk);
-    expect(published.length).toBeGreaterThanOrEqual(40);
+    expect(published.length).toBeGreaterThanOrEqual(41);
     expect(published.filter((c) => c.is_security_mission).length).toBeGreaterThanOrEqual(22);
 
     const detailSlugs = new Set(generateDetailStaticParams().map((p) => p.slug));
@@ -75,7 +75,7 @@ describe("Challenge Routing, Data Access & Regression Suite", () => {
     const evmCount = getChallengesByEcosystem("ethereum-evm").length;
     const nearCount = getChallengesByEcosystem("near").length;
     expect(evmCount).toBeGreaterThanOrEqual(35);
-    expect(nearCount).toBeGreaterThanOrEqual(5);
+    expect(nearCount).toBeGreaterThanOrEqual(6);
     const totalPublished = getPublishedChallenges().length;
     expect(totalPublished).toBeGreaterThanOrEqual(evmCount + nearCount);
     expect(getChallengesByDifficulty("beginner").length).toBeGreaterThanOrEqual(1);
