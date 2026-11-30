@@ -10,7 +10,7 @@ import { KNOWLEDGE_ENTRIES } from "@/lib/knowledge";
 export const metadata: Metadata = pageMetadata({
   title: "Blockchain Ecosystems and Toolchains",
   description:
-    "Ten blockchain ecosystems with pinned toolchain versions and an honest support level for each, from reference-only to automated evaluation.",
+    "Fifteen blockchain ecosystems with pinned toolchain versions and an honest support level for each, from reference-only to automated evaluation.",
   path: "/ecosystems",
 });
 

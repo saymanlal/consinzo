@@ -19,6 +19,7 @@ import { DifficultyBadge } from "@/components/difficulty-badge";
 import { Badge, Card } from "@consinzo/ui";
 import { ChallengeDetailActions } from "@/components/challenge-detail-actions";
 import { ChallengeErrorState } from "@/components/challenge-error-state";
+import { LanguageVariantSwitcher } from "@/components/language-variant-switcher";
 import {
   getAdjacentChallenges,
   getChallengeBySlug,
@@ -148,6 +149,11 @@ export default async function ChallengeDetailPage({
           </div>
           <h1 className="mt-3 text-2xl font-semibold text-zinc-950">{manifest.title}</h1>
           <p className="mt-1.5 text-sm text-zinc-600">{manifest.description}</p>
+          <LanguageVariantSwitcher
+            currentSlug={manifest.slug}
+            variants={manifest.language_variants ?? []}
+            className="mt-3"
+          />
         </div>
 
         <Link

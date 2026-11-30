@@ -28,6 +28,7 @@ import {
 import type { PublicChallengeView } from "@consinzo/challenge-spec";
 import { ConsinzoMonacoEditor, type EditorDiagnostic } from "@consinzo/editor";
 import { Badge, Button } from "@consinzo/ui";
+import { LanguageVariantSwitcherDark } from "@/components/language-variant-switcher";
 
 interface ExecutionApiResponse {
   status: string;
@@ -288,6 +289,10 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
               {manifest.toolchain.compiler} {manifest.toolchain.version}
             </span>
           </div>
+          <LanguageVariantSwitcherDark
+            currentSlug={manifest.slug}
+            variants={manifest.language_variants ?? []}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -305,7 +310,9 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
             Runner:{" "}
             {manifest.ecosystem === "near"
               ? "NEAR TypeScript VM (near-sdk-js)"
-              : "solc + EthereumJS EVM"}
+              : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet"].includes(manifest.ecosystem)
+                ? `${manifest.ecosystem} Contract Sim`
+                : "solc + EthereumJS EVM"}
           </span>
           <Button
             size="sm"

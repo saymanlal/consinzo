@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     "@consinzo/ui",
     "@consinzo/editor",
     "@consinzo/runner-common",
+    "@consinzo/runner-contract-sim",
     "@consinzo/runner-evm",
     "@consinzo/runner-near",
   ],

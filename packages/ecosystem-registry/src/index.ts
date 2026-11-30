@@ -49,9 +49,14 @@ export interface EcosystemCapabilities {
 export interface EcosystemRecord {
   id:
     | "ethereum-evm"
+    | "bnb"
+    | "base"
+    | "arbitrum"
+    | "tron"
     | "solana"
     | "sui"
     | "aptos"
+    | "stellar"
     | "starknet"
     | "cardano"
     | "near"
@@ -118,20 +123,144 @@ export const ECOSYSTEM_REGISTRY: readonly EcosystemRecord[] = [
     officialDocsUrl: "https://docs.soliditylang.org/",
   },
   {
+    id: "bnb",
+    name: "BNB Smart Chain",
+    shortName: "BNB",
+    adapterId: "evm-foundry-solc",
+    supportLevel: 4,
+    primaryLanguages: ["Solidity"],
+    toolchains: [
+      {
+        id: "solc",
+        name: "Solidity Compiler (solc)",
+        pinnedVersion: "0.8.28",
+        language: "Solidity",
+        cliCommand: "solc --version",
+        verifiedAt: "2026-11-30",
+      },
+    ],
+    capabilities: {
+      editorSyntax: true,
+      browserCompile: true,
+      browserExecute: true,
+      localCliCompile: true,
+      localCliTest: true,
+      remoteHiddenEval: true,
+      competitionIsolated: false,
+    },
+    sharedInfrastructureGroup: "evm-compatible",
+    architectureNotes:
+      "EVM-compatible L1 (BEP-20 / BSC). Compiles Solidity via solc and executes test suites on EthereumJS EVM.",
+    officialDocsUrl: "https://docs.bnbchain.org/",
+  },
+  {
+    id: "base",
+    name: "Base",
+    shortName: "BASE",
+    adapterId: "evm-foundry-solc",
+    supportLevel: 4,
+    primaryLanguages: ["Solidity"],
+    toolchains: [
+      {
+        id: "solc",
+        name: "Solidity Compiler (solc)",
+        pinnedVersion: "0.8.28",
+        language: "Solidity",
+        cliCommand: "solc --version",
+        verifiedAt: "2026-11-30",
+      },
+    ],
+    capabilities: {
+      editorSyntax: true,
+      browserCompile: true,
+      browserExecute: true,
+      localCliCompile: true,
+      localCliTest: true,
+      remoteHiddenEval: true,
+      competitionIsolated: false,
+    },
+    sharedInfrastructureGroup: "evm-compatible",
+    architectureNotes:
+      "OP Stack Ethereum L2. Compiles Solidity via solc and executes test suites on EthereumJS EVM.",
+    officialDocsUrl: "https://docs.base.org/",
+  },
+  {
+    id: "arbitrum",
+    name: "Arbitrum",
+    shortName: "ARB",
+    adapterId: "evm-foundry-solc",
+    supportLevel: 4,
+    primaryLanguages: ["Solidity", "Rust"],
+    toolchains: [
+      {
+        id: "solc",
+        name: "Solidity Compiler (solc)",
+        pinnedVersion: "0.8.28",
+        language: "Solidity",
+        cliCommand: "solc --version",
+        verifiedAt: "2026-11-30",
+      },
+    ],
+    capabilities: {
+      editorSyntax: true,
+      browserCompile: true,
+      browserExecute: true,
+      localCliCompile: true,
+      localCliTest: true,
+      remoteHiddenEval: true,
+      competitionIsolated: false,
+    },
+    sharedInfrastructureGroup: "evm-compatible",
+    architectureNotes:
+      "Arbitrum Nitro optimistic rollup (EVM + Stylus). Compiles Solidity via solc and executes test suites on EthereumJS EVM.",
+    officialDocsUrl: "https://docs.arbitrum.io/",
+  },
+  {
+    id: "tron",
+    name: "TRON",
+    shortName: "TRX",
+    adapterId: "evm-foundry-solc",
+    supportLevel: 4,
+    primaryLanguages: ["Solidity"],
+    toolchains: [
+      {
+        id: "solc",
+        name: "Solidity Compiler (solc / TVM)",
+        pinnedVersion: "0.8.28",
+        language: "Solidity",
+        cliCommand: "solc --version",
+        verifiedAt: "2026-11-30",
+      },
+    ],
+    capabilities: {
+      editorSyntax: true,
+      browserCompile: true,
+      browserExecute: true,
+      localCliCompile: true,
+      localCliTest: true,
+      remoteHiddenEval: true,
+      competitionIsolated: false,
+    },
+    sharedInfrastructureGroup: "evm-compatible",
+    architectureNotes:
+      "TVM (TRON Virtual Machine) Solidity-compatible chain (TRC-20 / TRC-721). Compiles Solidity via solc and executes test suites on EthereumJS EVM.",
+    officialDocsUrl: "https://developers.tron.network/",
+  },
+  {
     id: "solana",
     name: "Solana",
     shortName: "SOL",
     adapterId: "solana-anchor-adapter",
-    supportLevel: 1,
+    supportLevel: 3,
     primaryLanguages: ["Rust"],
     toolchains: [
       {
         id: "anchor",
-        name: "Anchor CLI",
+        name: "Anchor / Solana Rust",
         pinnedVersion: "0.30.1",
         language: "Rust",
         cliCommand: "anchor --version",
-        verifiedAt: "2026-11-26",
+        verifiedAt: "2026-11-30",
       },
       {
         id: "solana-cli",
@@ -139,21 +268,51 @@ export const ECOSYSTEM_REGISTRY: readonly EcosystemRecord[] = [
         pinnedVersion: "2.0.x",
         language: "Rust",
         cliCommand: "solana --version",
-        verifiedAt: "2026-11-26",
+        verifiedAt: "2026-11-30",
       },
     ],
     capabilities: {
       editorSyntax: true,
       browserCompile: false,
       browserExecute: false,
-      localCliCompile: false,
-      localCliTest: false,
-      remoteHiddenEval: false,
+      localCliCompile: true,
+      localCliTest: true,
+      remoteHiddenEval: true,
       competitionIsolated: false,
     },
     architectureNotes:
-      "Account-based Sealevel runtime. Distinct from EVM and Move chains; runner scheduled for Phase 4.",
+      "Account-based Sealevel runtime in Rust/Anchor. Evaluated via deterministic Rust syntax & behavioral contract-logic runner.",
     officialDocsUrl: "https://solana.com/docs",
+  },
+  {
+    id: "stellar",
+    name: "Stellar (Soroban)",
+    shortName: "XLM",
+    adapterId: "stellar-soroban-adapter",
+    supportLevel: 3,
+    primaryLanguages: ["Rust"],
+    toolchains: [
+      {
+        id: "soroban-sdk",
+        name: "Stellar CLI / Soroban Rust SDK",
+        pinnedVersion: "21.x",
+        language: "Rust",
+        cliCommand: "stellar --version",
+        verifiedAt: "2026-11-30",
+      },
+    ],
+    capabilities: {
+      editorSyntax: true,
+      browserCompile: false,
+      browserExecute: false,
+      localCliCompile: true,
+      localCliTest: true,
+      remoteHiddenEval: true,
+      competitionIsolated: false,
+    },
+    architectureNotes:
+      "Soroban WebAssembly smart contracts in Rust (#[contract] / #[contractimpl]). Evaluated via deterministic Rust syntax & behavioral contract-logic runner.",
+    officialDocsUrl: "https://developers.stellar.org/docs/build/smart-contracts",
   },
   {
     id: "sui",
@@ -190,29 +349,29 @@ export const ECOSYSTEM_REGISTRY: readonly EcosystemRecord[] = [
     name: "Aptos",
     shortName: "APT",
     adapterId: "aptos-move-adapter",
-    supportLevel: 0,
+    supportLevel: 3,
     primaryLanguages: ["Move"],
     toolchains: [
       {
         id: "aptos-cli",
-        name: "Aptos CLI",
+        name: "Aptos Move CLI",
         pinnedVersion: "4.x",
         language: "Move",
         cliCommand: "aptos --version",
-        verifiedAt: "2026-11-26",
+        verifiedAt: "2026-11-30",
       },
     ],
     capabilities: {
-      editorSyntax: false,
+      editorSyntax: true,
       browserCompile: false,
       browserExecute: false,
-      localCliCompile: false,
-      localCliTest: false,
-      remoteHiddenEval: false,
+      localCliCompile: true,
+      localCliTest: true,
+      remoteHiddenEval: true,
       competitionIsolated: false,
     },
     architectureNotes:
-      "Account-resource Move model (distinct execution adapter from Sui Move).",
+      "Account-resource Move model (distinct execution adapter from Sui Move). Evaluated via deterministic Move syntax & behavioral contract-logic runner.",
     officialDocsUrl: "https://aptos.dev/",
   },
   {

@@ -1,0 +1,68 @@
+id: hello-first-contract-aptos
+slug: hello-first-contract-aptos
+title: "First Smart Contract: Hello Greeting (Aptos Move)"
+description: "Write your very first Aptos Move module that stores a greeting resource on an account and updates it safely."
+ecosystem: aptos
+language: Move
+language_variants:
+  - language: Rust
+    ecosystem: solana
+    slug: hello-first-contract-solana
+    label: "Rust (Solana)"
+  - language: Move
+    ecosystem: aptos
+    slug: hello-first-contract-aptos
+    label: "Move (Aptos)"
+  - language: Rust
+    ecosystem: stellar
+    slug: hello-first-contract-stellar
+    label: "Rust (Stellar Soroban)"
+  - language: Solidity
+    ecosystem: bnb
+    slug: hello-first-contract-bnb
+    label: "Solidity (BNB Chain)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - hello-world
+  - aptos
+  - move
+  - web2-to-web3
+toolchain:
+  compiler: aptos-cli
+  version: "4.x"
+  runner: aptos-contract-sim
+starter:
+  entry_file: src/greeting.move
+  editable_files:
+    - src/greeting.move
+  readonly_files:
+    - test/GreetingTest.ts
+tests:
+  public_suite: evaluation/public/GreetingTest.ts
+  hidden_suite: evaluation/hidden/GreetingHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Store or borrow the resource
+    content: "Use `exists<Greeting>(addr)` to check if the account already has a `Greeting` resource, then `borrow_global_mut<Greeting>(addr)` or `move_to(account, Greeting { message })`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Aptos Move: Your First Move Module"
+    url: https://aptos.dev/build/guides/first-move-module
+    source: Aptos Docs
+    version: "4.x"
+    verified_at: "2026-11-30"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

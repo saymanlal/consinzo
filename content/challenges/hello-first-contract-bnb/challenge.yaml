@@ -1,0 +1,70 @@
+id: hello-first-contract-bnb
+slug: hello-first-contract-bnb
+title: "First Smart Contract: Hello Greeting (BNB Chain)"
+description: "Write your very first Solidity smart contract on BNB Smart Chain that stores, reads, and updates a greeting message."
+ecosystem: bnb
+language: Solidity
+language_variants:
+  - language: Rust
+    ecosystem: solana
+    slug: hello-first-contract-solana
+    label: "Rust (Solana)"
+  - language: Move
+    ecosystem: aptos
+    slug: hello-first-contract-aptos
+    label: "Move (Aptos)"
+  - language: Rust
+    ecosystem: stellar
+    slug: hello-first-contract-stellar
+    label: "Rust (Stellar Soroban)"
+  - language: Solidity
+    ecosystem: bnb
+    slug: hello-first-contract-bnb
+    label: "Solidity (BNB Chain)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - hello-world
+  - bnb
+  - solidity
+  - web2-to-web3
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/HelloGreeting.sol
+  editable_files:
+    - src/HelloGreeting.sol
+  readonly_files:
+    - test/HelloGreeting.t.sol
+tests:
+  public_suite: evaluation/public/HelloGreeting.t.sol
+  hidden_suite: evaluation/hidden/HelloGreetingHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Check for empty strings
+    content: "In Solidity, check `bytes(newGreeting).length > 0` before updating `greeting`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BNB Chain Smart Contract Basics"
+    url: https://docs.bnbchain.org/bnb-smart-chain/developers/deploy/remix/
+    source: BNB Chain Docs
+    version: "0.8.28"
+    verified_at: "2026-11-30"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

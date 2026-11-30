@@ -16,6 +16,7 @@
     "@consinzo/editor": "workspace:*",
     "@consinzo/execution-sdk": "workspace:*",
     "@consinzo/runner-common": "workspace:*",
+    "@consinzo/runner-contract-sim": "workspace:*",
     "@consinzo/runner-evm": "workspace:*",
     "@consinzo/runner-near": "workspace:*",
     "@consinzo/scoring": "workspace:*",

@@ -7,7 +7,7 @@ import { GuestNotice } from "@/components/guest-notice";
 export const metadata: Metadata = pageMetadata({
   title: "Smart Contract Challenges",
   description:
-    "Browse validated smart-contract engineering challenges in Solidity and NEAR TypeScript. Filter by six difficulty tiers, language, category and type, then solve in the browser IDE.",
+    "Browse validated smart-contract engineering challenges across Solidity, Rust, Move, and more. Filter by difficulty, ecosystem, language, and category, then solve in the browser IDE.",
   path: "/challenges",
 });
 
@@ -21,8 +21,8 @@ export default function ChallengesPage() {
           Codex Challenge Catalogue
         </h1>
         <p className="mt-1 text-sm text-zinc-600">
-          Validated smart contract engineering challenges with starter projects, real Solidity and
-          NEAR TypeScript compilation, and isolated evaluation tests.
+          Validated smart contract engineering challenges across Solidity, Rust, Move and more—with
+          starter projects, real compilation, and isolated evaluation tests.
         </p>
       </div>
       <GuestNotice />

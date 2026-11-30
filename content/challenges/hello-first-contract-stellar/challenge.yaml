@@ -1,0 +1,69 @@
+id: hello-first-contract-stellar
+slug: hello-first-contract-stellar
+title: "First Smart Contract: Hello Greeting (Stellar Soroban)"
+description: "Build your first Stellar Soroban smart contract in Rust that saves and reads a greeting from instance storage."
+ecosystem: stellar
+language: Rust
+language_variants:
+  - language: Rust
+    ecosystem: solana
+    slug: hello-first-contract-solana
+    label: "Rust (Solana)"
+  - language: Move
+    ecosystem: aptos
+    slug: hello-first-contract-aptos
+    label: "Move (Aptos)"
+  - language: Rust
+    ecosystem: stellar
+    slug: hello-first-contract-stellar
+    label: "Rust (Stellar Soroban)"
+  - language: Solidity
+    ecosystem: bnb
+    slug: hello-first-contract-bnb
+    label: "Solidity (BNB Chain)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - hello-world
+  - stellar
+  - soroban
+  - rust
+  - web2-to-web3
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/GreetingTest.ts
+tests:
+  public_suite: evaluation/public/GreetingTest.ts
+  hidden_suite: evaluation/hidden/GreetingHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Use Soroban instance storage
+    content: "Call `env.storage().instance().set(&GREETING_KEY, &message)` in `set_greeting` and `.get(&GREETING_KEY)` in `get_greeting`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Soroban: Hello World Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/hello-world
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-11-30"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

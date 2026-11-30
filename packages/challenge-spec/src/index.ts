@@ -27,6 +27,15 @@ export const DocumentationRefSchema = z.object({
   verified_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
+export const LanguageVariantRefSchema = z.object({
+  language: z.string().min(2),
+  ecosystem: z.string().min(2),
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  label: z.string().min(2).optional(),
+});
+
+export type LanguageVariantRef = z.infer<typeof LanguageVariantRefSchema>;
+
 export const ChallengeManifestSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   slug: z.string().regex(/^[a-z0-9-]+$/),
@@ -34,9 +43,14 @@ export const ChallengeManifestSchema = z.object({
   description: z.string().min(20).max(1000),
   ecosystem: z.enum([
     "ethereum-evm",
+    "bnb",
+    "base",
+    "arbitrum",
+    "tron",
     "solana",
     "sui",
     "aptos",
+    "stellar",
     "starknet",
     "cardano",
     "near",
@@ -45,6 +59,7 @@ export const ChallengeManifestSchema = z.object({
     "tezos",
   ]),
   language: z.string().min(2),
+  language_variants: z.array(LanguageVariantRefSchema).default([]),
   difficulty: z.enum(["beginner", "easy", "normal", "intermediate", "hard", "legend"]),
   category: z.enum([
     "programming-fundamentals",

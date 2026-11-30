@@ -1,0 +1,72 @@
+id: hello-first-contract-solana
+slug: hello-first-contract-solana
+title: "First Smart Contract: Hello Greeting (Solana Rust)"
+description: "Write your very first Solana Anchor smart contract in Rust that stores and updates a greeting message, just like a Web2 state endpoint."
+ecosystem: solana
+language: Rust
+language_variants:
+  - language: Rust
+    ecosystem: solana
+    slug: hello-first-contract-solana
+    label: "Rust (Solana)"
+  - language: Move
+    ecosystem: aptos
+    slug: hello-first-contract-aptos
+    label: "Move (Aptos)"
+  - language: Rust
+    ecosystem: stellar
+    slug: hello-first-contract-stellar
+    label: "Rust (Stellar Soroban)"
+  - language: Solidity
+    ecosystem: bnb
+    slug: hello-first-contract-bnb
+    label: "Solidity (BNB Chain)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - hello-world
+  - solana
+  - rust
+  - anchor
+  - web2-to-web3
+toolchain:
+  compiler: anchor
+  version: "0.30.1"
+  runner: solana-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/GreetingTest.ts
+tests:
+  public_suite: evaluation/public/GreetingTest.ts
+  hidden_suite: evaluation/hidden/GreetingHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Store the greeting on the account
+    content: "In Anchor, assign `ctx.accounts.greeting_account.message = message;` inside both `initialize` and `set_greeting`."
+  - order: 2
+    title: Reject empty greetings
+    content: "Use `require!(!message.is_empty(), GreetingError::EmptyMessage);` before mutating state."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Anchor Book: Your First Program"
+    url: https://www.anchor-lang.com/docs/basics/program-structure
+    source: Anchor Docs
+    version: "0.30.1"
+    verified_at: "2026-11-30"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

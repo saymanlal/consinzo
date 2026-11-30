@@ -1,0 +1,70 @@
+id: web2-click-counter-arbitrum
+slug: web2-click-counter-arbitrum
+title: "Web2 Click Counter as a Smart Contract (Arbitrum)"
+description: "Build a classic Web2 click counter (increment, decrement without underflow, and reset) on Arbitrum using Solidity."
+ecosystem: arbitrum
+language: Solidity
+language_variants:
+  - language: Solidity
+    ecosystem: base
+    slug: web2-click-counter-base
+    label: "Solidity (Base)"
+  - language: Solidity
+    ecosystem: arbitrum
+    slug: web2-click-counter-arbitrum
+    label: "Solidity (Arbitrum)"
+  - language: Solidity
+    ecosystem: tron
+    slug: web2-click-counter-tron
+    label: "Solidity (TRON)"
+  - language: Rust
+    ecosystem: solana
+    slug: web2-click-counter-solana
+    label: "Rust (Solana)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - counter
+  - arbitrum
+  - solidity
+  - web2-to-web3
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/ClickCounter.sol
+  editable_files:
+    - src/ClickCounter.sol
+  readonly_files:
+    - test/ClickCounter.t.sol
+tests:
+  public_suite: evaluation/public/ClickCounter.t.sol
+  hidden_suite: evaluation/hidden/ClickCounterHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Guard decrement against zero
+    content: "Check `require(count > 0, \"COUNT_ZERO\");` before decrementing."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Arbitrum Nitro Developer Docs"
+    url: https://docs.arbitrum.io/build-decentralized-apps/quickstart-solidity-remix
+    source: Arbitrum Docs
+    version: "0.8.28"
+    verified_at: "2026-11-30"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

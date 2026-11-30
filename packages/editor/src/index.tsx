@@ -23,7 +23,7 @@ export interface CodeEditorProps {
 
 export function detectMonacoLanguage(filePath: string): string {
   if (filePath.endsWith(".sol")) return "sol";
-  if (filePath.endsWith(".rs")) return "rust";
+  if (filePath.endsWith(".rs") || filePath.endsWith(".move") || filePath.endsWith(".cairo")) return "rust";
   if (filePath.endsWith(".ts") || filePath.endsWith(".tsx")) return "typescript";
   if (filePath.endsWith(".js") || filePath.endsWith(".jsx")) return "javascript";
   if (filePath.endsWith(".py")) return "python";

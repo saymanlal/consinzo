@@ -3,6 +3,7 @@ import path from "node:path";
 import { ECOSYSTEM_REGISTRY } from "../packages/ecosystem-registry/src/index";
 import { CHALLENGE_CATEGORIES, type ProjectFile } from "../packages/shared/src/index";
 import { validateChallengeDirectory } from "../packages/validators/src/index";
+import { ContractSimRunner } from "../runners/contract-sim/src/index";
 import { EvmRunner } from "../runners/evm/src/index";
 import { NearRunner } from "../runners/near/src/index";
 
@@ -107,8 +108,22 @@ async function main() {
     seenIds.add(m.id);
     seenSlugs.add(m.slug);
 
-    const runner = m.ecosystem === "near" ? nearRunner : evmRunner;
-    const exts = m.ecosystem === "near" ? [".ts", ".js"] : [".sol"];
+    const runner =
+      m.ecosystem === "near"
+        ? nearRunner
+        : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet"].includes(m.ecosystem)
+          ? new ContractSimRunner(m.ecosystem)
+          : evmRunner;
+    const exts =
+      m.ecosystem === "near"
+        ? [".ts", ".js"]
+        : ["solana", "stellar", "cosmos"].includes(m.ecosystem)
+          ? [".rs", ".ts"]
+          : ["aptos", "sui"].includes(m.ecosystem)
+            ? [".move", ".ts"]
+            : m.ecosystem === "starknet"
+              ? [".cairo", ".ts"]
+              : [".sol"];
 
     // 1. Verify starter compiles cleanly
     const starterSrc = readChallengeSourceFiles(path.join(dir, "starter/src"), "src/", exts);
