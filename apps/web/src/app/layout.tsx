@@ -56,12 +56,15 @@ export const viewport: Viewport = {
   ],
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{if(location.pathname==="/")return;var p=localStorage.getItem("consinzo-theme");var d=p==="dark"||(p!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=d?"dark":"light";document.documentElement.dataset.theme=r;document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // Static, server-built object: escape "<" so it can never close the script tag.
   const jsonLd = JSON.stringify(buildSiteJsonLd()).replace(/</g, "\\u003c");
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
         <AppProviders>
           <AppShell>{children}</AppShell>

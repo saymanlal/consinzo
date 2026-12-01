@@ -8,6 +8,7 @@ import { Button, Card, Input, Textarea } from "@consinzo/ui";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
 import { Container, DarkBand } from "@/components/marketing/blocks";
+import { ThemeSelector } from "@/components/theme-selector";
 import { WalletCard } from "@/components/wallet-card";
 
 interface MeData {
@@ -204,6 +205,16 @@ export default function ProfilePage() {
         </Card>
 
         <div className="space-y-6">
+          <Card className="p-6">
+            <h2 className="text-sm font-semibold text-zinc-950">Appearance</h2>
+            <p className="mt-1 text-xs text-zinc-500">
+              Choose Light, Dark, or follow your system preference across the engineering workspace.
+            </p>
+            <div className="mt-3">
+              <ThemeSelector variant="labeled" />
+            </div>
+          </Card>
+
           <Card className="p-6">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
               <Fingerprint className="h-4 w-4 text-blue-700" />

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeSelector } from "@/components/theme-selector";
 
 interface MeResponse {
   user: {
@@ -111,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-zinc-950">
+    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-150">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-zinc-950"
@@ -150,6 +151,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <div className="hidden sm:flex">
+              <ThemeSelector variant="compact" />
+            </div>
             {user ? (
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
@@ -240,7 +244,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+              <ThemeSelector variant="compact" />
               {user ? (
                 <>
                   <Link

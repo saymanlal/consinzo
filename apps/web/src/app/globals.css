@@ -1,13 +1,70 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @source "../../packages/ui/src";
 @source "../../packages/editor/src";
 
 :root {
   --bg-canvas: #fafafa;
   --bg-surface: #ffffff;
+  --bg-surface-muted: #f4f4f5;
   --border-hairline: #e4e4e7;
+  --border-strong: #d4d4d8;
   --ink-primary: #09090b;
   --ink-secondary: #52525b;
+  --ink-subtle: #71717a;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #09090b;
+  --bg-surface: #111114;
+  --bg-surface-muted: #18181b;
+  --border-hairline: #27272a;
+  --border-strong: #3f3f46;
+  --ink-primary: #fafafa;
+  --ink-secondary: #a1a1aa;
+  --ink-subtle: #71717a;
+}
+
+/* Consistent dark theme adaptation for app surfaces without touching .cz-dark marketing bands */
+html[data-theme="dark"] main:not(:has(.cz-dark)) .bg-white,
+html[data-theme="dark"] main .bg-white:not(.cz-dark *) {
+  background-color: var(--bg-surface);
+}
+html[data-theme="dark"] main .bg-zinc-50:not(.cz-dark *),
+html[data-theme="dark"] main .bg-\[\#FAFAFA\]:not(.cz-dark *) {
+  background-color: var(--bg-surface-muted);
+}
+html[data-theme="dark"] main .bg-zinc-100:not(.cz-dark *) {
+  background-color: #27272a;
+}
+html[data-theme="dark"] main .border-zinc-200:not(.cz-dark *),
+html[data-theme="dark"] main .border-zinc-300:not(.cz-dark *) {
+  border-color: var(--border-hairline);
+}
+html[data-theme="dark"] main .text-zinc-950:not(.cz-dark *),
+html[data-theme="dark"] main .text-zinc-900:not(.cz-dark *) {
+  color: var(--ink-primary);
+}
+html[data-theme="dark"] main .text-zinc-800:not(.cz-dark *),
+html[data-theme="dark"] main .text-zinc-700:not(.cz-dark *) {
+  color: #d4d4d8;
+}
+html[data-theme="dark"] main .text-zinc-600:not(.cz-dark *),
+html[data-theme="dark"] main .text-zinc-500:not(.cz-dark *) {
+  color: var(--ink-secondary);
+}
+html[data-theme="dark"] main input:not([type="checkbox"]):not([type="radio"]):not(.cz-dark *),
+html[data-theme="dark"] main select:not(.cz-dark *),
+html[data-theme="dark"] main textarea:not(.cz-dark *) {
+  background-color: #18181b;
+  color: #fafafa;
+  border-color: #3f3f46;
+}
+html[data-theme="dark"] main pre:not(.cz-dark *) {
+  background-color: #0c0e12;
+  color: #e4e4e7;
+  border-color: #27272a;
 }
 
 body {

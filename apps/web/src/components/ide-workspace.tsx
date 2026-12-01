@@ -29,6 +29,7 @@ import type { PublicChallengeView } from "@consinzo/challenge-spec";
 import { ConsinzoMonacoEditor, type EditorDiagnostic } from "@consinzo/editor";
 import { Badge, Button } from "@consinzo/ui";
 import { LanguageVariantSwitcherDark } from "@/components/language-variant-switcher";
+import { useTheme } from "@/components/theme-provider";
 
 interface ExecutionApiResponse {
   status: string;
@@ -73,6 +74,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
   const { manifest, readmeMarkdown, starterFiles } = challenge;
   const storageKey = `consinzo:ws:${manifest.slug}:v1`;
   const queryClient = useQueryClient();
+  const { resolvedTheme } = useTheme();
 
   const [files, setFiles] = useState<Array<{ path: string; content: string; readOnly: boolean }>>(
     starterFiles
@@ -629,6 +631,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                 filePath={activeFile.path}
                 value={activeFile.content}
                 readOnly={activeFile.readOnly}
+                theme={resolvedTheme === "dark" ? "vs-dark" : "vs"}
                 diagnostics={result?.diagnostics ?? []}
                 onChange={updateActiveContent}
                 onSave={runPublicTests}
