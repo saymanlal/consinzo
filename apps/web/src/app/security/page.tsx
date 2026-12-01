@@ -3,9 +3,15 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Code2, FileWarning, Shield } from "lucide-react";
+import { AlertTriangle, Bug, CheckCircle2, Code2, ExternalLink, FileWarning, Shield } from "lucide-react";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { Badge, Button, Card, Input, Textarea } from "@consinzo/ui";
+import {
+  AUTHORIZED_BOUNTY_DIRECTORIES,
+  SECURITY_TRACKS,
+  SIMULATED_BOUNTY_PROGRAMS,
+  VULNERABILITY_WORKFLOW_STEPS,
+} from "@/lib/security-curriculum";
 
 interface ChallengeSummary {
   slug: string;
@@ -34,6 +40,7 @@ interface AuditReport {
 export default function SecurityArenaPage() {
   const queryClient = useQueryClient();
   const [missionFilter, setMissionFilter] = useState<"all" | "exploit" | "patch">("all");
+  const [trackFilter, setTrackFilter] = useState<string>("all");
   const [missionSlug, setMissionSlug] = useState("reentrancy-vault-defense");
   const [title, setTitle] = useState("");
   const [severity, setSeverity] = useState("high");
@@ -46,7 +53,7 @@ export default function SecurityArenaPage() {
   const [submitMsg, setSubmitMsg] = useState<string | null>(null);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
 
-  const { data: missionsData } = useQuery<{ challenges: ChallengeSummary[] }>({
+  const { data: missionsData, isLoading: missionsLoading } = useQuery<{ challenges: ChallengeSummary[] }>({
     queryKey: ["security-missions"],
     queryFn: async () => {
       const res = await fetch("/api/v1/challenges?security=true");
@@ -109,36 +116,106 @@ export default function SecurityArenaPage() {
     await queryClient.invalidateQueries({ queryKey: ["audit-reports"] });
   }
 
-  const missions = missionsData?.challenges ?? [];
-  const filteredMissions = missions.filter((m) => {
-    if (missionFilter === "exploit") return m.tags.includes("exploit");
-    if (missionFilter === "patch") return !m.tags.includes("exploit");
-    return true;
-  });
+  const missions = useMemo(() => missionsData?.challenges ?? [], [missionsData?.challenges]);
+  const selectedTrack = SECURITY_TRACKS.find((t) => t.id === trackFilter);
+
+  const filteredMissions = useMemo(
+    () =>
+      missions.filter((m) => {
+        if (missionFilter === "exploit" && !m.tags.includes("exploit")) return false;
+        if (missionFilter === "patch" && m.tags.includes("exploit")) return false;
+        if (selectedTrack) {
+          const hay = `${m.slug} ${m.title} ${m.ecosystem} ${m.tags.join(" ")}`.toLowerCase();
+          if (!selectedTrack.matchTags.some((tag) => hay.includes(tag))) return false;
+        }
+        return true;
+      }),
+    [missions, missionFilter, selectedTrack]
+  );
+
   const reports = reportsData?.reports ?? [];
+  const completedLabs = missions.filter((m) => passedSlugs.has(m.slug));
+  const earnedSecurityPoints = completedLabs.reduce((acc, m) => acc + m.scoring.max_points, 0);
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-8">
       <div className="border-b border-zinc-200 pb-6">
         <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-red-700">
           <Shield className="h-4 w-4" />
-          Security Arena
+          Security Arena &amp; Bug Bounty Center
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Exploit Defense & Smart Contract Auditing
+          Exploit Defense, Auditing &amp; Vulnerability Research
         </h1>
         <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Reproduce real vulnerability classes, patch vulnerable contracts against adversarial EVM
-          tests, and submit structured audit findings for human security review.
+          Reproduce real vulnerability classes in isolated sandboxes, patch vulnerable contracts
+          against adversarial tests, and submit structured audit findings for human security review.
         </p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3 max-w-2xl">
+          <div className="rounded border border-zinc-200 bg-white px-3.5 py-2.5">
+            <div className="text-[11px] font-mono uppercase text-zinc-500">Labs Completed</div>
+            <div className="mt-0.5 text-lg font-semibold text-zinc-950">
+              {completedLabs.length} / {missions.length}
+            </div>
+          </div>
+          <div className="rounded border border-zinc-200 bg-white px-3.5 py-2.5">
+            <div className="text-[11px] font-mono uppercase text-zinc-500">Security Points</div>
+            <div className="mt-0.5 text-lg font-semibold text-zinc-950">{earnedSecurityPoints}</div>
+          </div>
+          <div className="rounded border border-zinc-200 bg-white px-3.5 py-2.5">
+            <div className="text-[11px] font-mono uppercase text-zinc-500">Audit Reports</div>
+            <div className="mt-0.5 text-lg font-semibold text-zinc-950">{reports.length}</div>
+          </div>
+        </div>
+
         <div className="mt-4 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 max-w-3xl">
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>
-            Automated test suites validate known exploit vectors only and are never equivalent to a
-            comprehensive professional security audit.
+            All exploit exercises run strictly in local/isolated sandboxes. Never test exploits
+            against external systems outside an explicitly authorized bug bounty scope.
           </span>
         </div>
       </div>
+
+      {/* Security Research Tracks */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-zinc-950">Vulnerability Research Tracks</h2>
+          {trackFilter !== "all" && (
+            <button
+              type="button"
+              onClick={() => setTrackFilter("all")}
+              className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+            >
+              Clear track filter
+            </button>
+          )}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {SECURITY_TRACKS.map((track) => {
+            const active = trackFilter === track.id;
+            return (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() => setTrackFilter(active ? "all" : track.id)}
+                className={`text-left rounded-lg border p-4 transition-colors cursor-pointer ${
+                  active
+                    ? "border-blue-600 bg-blue-50/40"
+                    : "border-zinc-200 bg-white hover:border-zinc-300"
+                }`}
+              >
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  {track.ecosystem}
+                </div>
+                <div className="mt-1 text-xs font-semibold text-zinc-950">{track.title}</div>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">{track.summary}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -166,64 +243,159 @@ export default function SecurityArenaPage() {
             ))}
           </div>
         </div>
-        <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredMissions.map((m) => (
-            <Card key={m.slug} className="p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone="neutral">{m.ecosystem}</Badge>
-                    <Badge tone={m.tags.includes("exploit") ? "red" : "blue"}>
-                      {m.tags.includes("exploit") ? "Red-Team Exploit" : "Blue-Team Patch"}
-                    </Badge>
-                    {passedSlugs.has(m.slug) && (
-                      <Badge tone="green">
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
-                        Passed
+        {missionsLoading ? (
+          <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <Card key={i} className="h-44 animate-pulse bg-zinc-100 p-5" />
+            ))}
+          </div>
+        ) : filteredMissions.length === 0 ? (
+          <Card className="mt-3 p-6 text-center text-xs text-zinc-500">
+            No security missions match the selected track and mode filter.
+          </Card>
+        ) : (
+          <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {filteredMissions.map((m) => (
+              <Card key={m.slug} className="p-5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone="neutral">{m.ecosystem}</Badge>
+                      <Badge tone={m.tags.includes("exploit") ? "red" : "blue"}>
+                        {m.tags.includes("exploit") ? "Red-Team Exploit" : "Blue-Team Patch"}
                       </Badge>
-                    )}
+                      {passedSlugs.has(m.slug) && (
+                        <Badge tone="green">
+                          <CheckCircle2 className="mr-1 h-3 w-3" />
+                          Passed
+                        </Badge>
+                      )}
+                    </div>
+                    <DifficultyBadge difficulty={m.difficulty} />
                   </div>
-                  <DifficultyBadge difficulty={m.difficulty} />
+                  <h3 className="mt-3 text-base font-semibold text-zinc-950">{m.title}</h3>
+                  <p className="mt-1.5 text-xs text-zinc-600">{m.description}</p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {m.tags.slice(0, 4).map((t) => (
+                      <span
+                        key={t}
+                        className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-600"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <h3 className="mt-3 text-base font-semibold text-zinc-950">{m.title}</h3>
-                <p className="mt-1.5 text-xs text-zinc-600">{m.description}</p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {m.tags.slice(0, 4).map((t) => (
-                    <span
-                      key={t}
-                      className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-600"
+                <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
+                  <span className="font-mono text-xs text-zinc-500">{m.scoring.max_points} pts</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMissionSlug(m.slug);
+                        document
+                          .getElementById("audit-finding-form")
+                          ?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className="rounded border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
                     >
-                      {t}
-                    </span>
-                  ))}
+                      Write Finding
+                    </button>
+                    <Link
+                      href={`/workspace/${m.slug}`}
+                      className="inline-flex items-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                    >
+                      <Code2 className="h-3.5 w-3.5" />
+                      Launch Mission
+                    </Link>
+                  </div>
                 </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Simulated Bug Bounty Programs & Workflow */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Bug className="h-4 w-4 text-red-700" />
+          <h2 className="text-base font-semibold text-zinc-950">Simulated Bug Bounty Programs</h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {SIMULATED_BOUNTY_PROGRAMS.map((prog) => (
+            <Card key={prog.id} className="p-5 flex flex-col justify-between space-y-3">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-zinc-950">{prog.name}</span>
+                  <Badge tone="amber">Simulation</Badge>
+                </div>
+                <div className="font-mono text-[11px] text-emerald-700">{prog.maxSimulatedBounty}</div>
+                <div className="text-xs text-zinc-700">
+                  <span className="font-semibold">In-Scope:</span> {prog.inScope.join("; ")}
+                </div>
+                <div className="text-xs text-zinc-500">
+                  <span className="font-semibold">Out-of-Scope:</span> {prog.outOfScope.join("; ")}
+                </div>
+                <p className="text-[11px] text-zinc-600">{prog.rulesOfEngagement}</p>
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
-                <span className="font-mono text-xs text-zinc-500">{m.scoring.max_points} pts</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMissionSlug(m.slug);
-                      document
-                        .getElementById("audit-finding-form")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="rounded border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
-                  >
-                    Write Finding
-                  </button>
-                  <Link
-                    href={`/workspace/${m.slug}`}
-                    className="inline-flex items-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-                  >
-                    <Code2 className="h-3.5 w-3.5" />
-                    Launch Mission
-                  </Link>
-                </div>
+              <div className="flex items-center gap-2 border-t border-zinc-100 pt-3">
+                <Link
+                  href={`/workspace/${prog.missionSlug}`}
+                  className="inline-flex items-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                >
+                  Open Sandbox
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMissionSlug(prog.missionSlug);
+                    document
+                      .getElementById("audit-finding-form")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="rounded border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                >
+                  Draft Finding
+                </button>
               </div>
             </Card>
           ))}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="p-5 space-y-2.5">
+            <h3 className="text-sm font-semibold text-zinc-950">Professional Vulnerability Research Workflow</h3>
+            <div className="grid gap-2 sm:grid-cols-2 text-xs text-zinc-700">
+              {VULNERABILITY_WORKFLOW_STEPS.map((step) => (
+                <div key={step} className="rounded border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-[11px]">
+                  {step}
+                </div>
+              ))}
+            </div>
+          </Card>
+          <Card className="p-5 space-y-2.5">
+            <h3 className="text-sm font-semibold text-zinc-950">Authorized Public Bug Bounty Directories</h3>
+            <div className="space-y-2">
+              {AUTHORIZED_BOUNTY_DIRECTORIES.map((dir) => (
+                <div key={dir.name} className="flex items-center justify-between gap-2 rounded border border-zinc-200 px-3 py-2 text-xs">
+                  <div>
+                    <div className="font-semibold text-zinc-900">{dir.name}</div>
+                    <div className="text-[11px] text-zinc-500">{dir.focus}</div>
+                  </div>
+                  <a
+                    href={dir.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline shrink-0"
+                  >
+                    Visit
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              ))}
+            </div>
+          </Card>
         </div>
       </section>
 
