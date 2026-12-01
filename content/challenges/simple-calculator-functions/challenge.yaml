@@ -1,0 +1,71 @@
+id: simple-calculator-functions
+slug: simple-calculator-functions
+title: "Build a Simple Calculator With Functions"
+description: "Practice writing pure functions with parameters and return values by implementing safe addition, subtraction, multiplication, and division."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: universal
+canonical_id: simple-calculator-functions
+estimated_minutes: 15
+learning_objectives:
+  - "Define pure functions that accept parameters and return computed values"
+  - "Guard against division by zero and subtraction underflow with custom errors"
+prerequisites:
+  - "first-variable-storage"
+common_mistakes:
+  - "Allowing division by zero to panic instead of reverting with DivisionByZero()"
+  - "Using uint256 subtraction when b > a without checking first"
+language_variants:
+  - language: TypeScript
+    ecosystem: near
+    slug: near-simple-calculator-functions
+    label: "TypeScript (NEAR)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - functions
+  - arithmetic
+  - beginner
+  - solidity
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/SimpleCalculator.sol
+  editable_files:
+    - src/SimpleCalculator.sol
+  readonly_files:
+    - test/SimpleCalculator.t.sol
+tests:
+  public_suite: evaluation/public/SimpleCalculator.t.sol
+  hidden_suite: evaluation/hidden/SimpleCalculatorHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 50000
+  weights:
+    functional_correctness: 70
+    security_invariants: 20
+    efficiency: 5
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Check b == 0 before dividing"
+    content: "In `div(uint256 a, uint256 b)`, check `if (b == 0) revert DivisionByZero();` before returning `a / b`."
+  - order: 2
+    title: "Check b > a before subtracting"
+    content: "In `sub(uint256 a, uint256 b)`, check `if (b > a) revert Underflow(a, b);` before returning `a - b`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Functions & Pure Modifiers"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html#pure-functions
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-01"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

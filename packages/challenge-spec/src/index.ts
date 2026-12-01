@@ -60,6 +60,14 @@ export const ChallengeManifestSchema = z.object({
   ]),
   language: z.string().min(2),
   language_variants: z.array(LanguageVariantRefSchema).default([]),
+  challenge_model: z
+    .enum(["universal", "ecosystem-specific", "multi-ecosystem"])
+    .default("ecosystem-specific"),
+  canonical_id: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  estimated_minutes: z.number().int().min(5).max(480).optional(),
+  learning_objectives: z.array(z.string().min(4)).default([]),
+  prerequisites: z.array(z.string().min(2)).default([]),
+  common_mistakes: z.array(z.string().min(4)).default([]),
   difficulty: z.enum(["beginner", "easy", "normal", "intermediate", "hard", "legend"]),
   category: z.enum([
     "programming-fundamentals",

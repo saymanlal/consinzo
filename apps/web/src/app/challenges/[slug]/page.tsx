@@ -174,7 +174,7 @@ export default async function ChallengeDetailPage({
                 Engineering Brief
               </h2>
               <span className="font-mono text-[11px] text-zinc-500">
-                Est. {getDifficultyMeta(manifest.difficulty).rank <= 2 ? "15–30 min" : getDifficultyMeta(manifest.difficulty).rank <= 4 ? "30–60 min" : "60–120 min"} · Entry: {manifest.starter.entry_file}
+                Est. {manifest.estimated_minutes ? `${manifest.estimated_minutes} min` : getDifficultyMeta(manifest.difficulty).rank <= 2 ? "15–30 min" : getDifficultyMeta(manifest.difficulty).rank <= 4 ? "30–60 min" : "60–120 min"} · {manifest.challenge_model} · Entry: {manifest.starter.entry_file}
               </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 text-xs">
@@ -203,6 +203,30 @@ export default async function ChallengeDetailPage({
                 </p>
               </div>
             </div>
+            {(manifest.learning_objectives.length > 0 || manifest.common_mistakes.length > 0) && (
+              <div className="grid gap-4 border-t border-zinc-200 pt-4 sm:grid-cols-2 text-xs">
+                {manifest.learning_objectives.length > 0 && (
+                  <div>
+                    <div className="font-semibold text-zinc-950">Learning Objectives</div>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-zinc-600">
+                      {manifest.learning_objectives.map((obj) => (
+                        <li key={obj}>{obj}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {manifest.common_mistakes.length > 0 && (
+                  <div>
+                    <div className="font-semibold text-zinc-950">Common Pitfalls</div>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-zinc-600">
+                      {manifest.common_mistakes.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </Card>
 
           <Card className="p-6">

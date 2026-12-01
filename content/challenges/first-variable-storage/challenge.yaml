@@ -1,0 +1,72 @@
+id: first-variable-storage
+slug: first-variable-storage
+title: "Store and Update Your First Variable"
+description: "Learn what a state variable is by storing an unsigned integer on-chain, reading it back, and updating it with a setter function."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: universal
+canonical_id: first-variable-storage
+estimated_minutes: 15
+learning_objectives:
+  - "Declare a persistent uint256 state variable in a contract"
+  - "Write a getter function that reads state without modifying it"
+  - "Write a setter function that updates state and emits an event"
+prerequisites:
+  - "No prior smart contract experience required"
+common_mistakes:
+  - "Shadowing the state variable by naming the function parameter identically without an underscore"
+  - "Marking the getter function as non-view or forgetting the returns type"
+language_variants:
+  - language: TypeScript
+    ecosystem: near
+    slug: near-first-variable-storage
+    label: "TypeScript (NEAR)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - variables
+  - state
+  - beginner
+  - solidity
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/NumberBox.sol
+  editable_files:
+    - src/NumberBox.sol
+  readonly_files:
+    - test/NumberBox.t.sol
+tests:
+  public_suite: evaluation/public/NumberBox.t.sol
+  hidden_suite: evaluation/hidden/NumberBoxHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 60000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Initialize in the constructor"
+    content: "Assign `storedValue = initialValue;` inside the constructor so the contract starts with the caller's chosen number."
+  - order: 2
+    title: "Emit the event on update"
+    content: "In `setNumber(uint256 nextValue)`, update `storedValue = nextValue;` and then call `emit NumberUpdated(nextValue);`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Introduction to Smart Contracts — Storage"
+    url: https://docs.soliditylang.org/en/v0.8.28/introduction-to-smart-contracts.html#storage-example
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-01"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

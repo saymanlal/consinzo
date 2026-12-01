@@ -1,0 +1,66 @@
+id: near-simple-calculator-functions
+slug: near-simple-calculator-functions
+title: "NEAR: Build a Simple Calculator With Functions"
+description: "Practice writing TypeScript contract methods with parameters, integer validation, and explicit error handling on NEAR."
+ecosystem: near
+language: TypeScript
+challenge_model: universal
+canonical_id: simple-calculator-functions
+estimated_minutes: 15
+learning_objectives:
+  - "Write typed methods with parameters and return values"
+  - "Enforce integer division and guard against division by zero"
+prerequisites:
+  - "near-first-variable-storage"
+common_mistakes:
+  - "Returning floating-point results from div() instead of integer floor division"
+  - "Allowing division by zero instead of asserting b !== 0"
+language_variants:
+  - language: Solidity
+    ecosystem: ethereum-evm
+    slug: simple-calculator-functions
+    label: "Solidity (EVM)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - functions
+  - arithmetic
+  - beginner
+  - near
+toolchain:
+  compiler: tsc
+  version: "5.9.3"
+  runner: near-ts-vm
+starter:
+  entry_file: src/SimpleCalculator.ts
+  editable_files:
+    - src/SimpleCalculator.ts
+  readonly_files:
+    - test/SimpleCalculator.t.ts
+tests:
+  public_suite: evaluation/public/SimpleCalculator.t.ts
+  hidden_suite: evaluation/hidden/SimpleCalculatorHidden.t.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 70
+    security_invariants: 20
+    efficiency: 5
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Use Math.trunc for integer division"
+    content: "In TypeScript, `9 / 2` is `4.5`. Use `Math.trunc(a / b)` after asserting `b !== 0` so integer division matches on-chain semantics."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "NEAR JS SDK Contract Methods"
+    url: https://docs.near.org/build/smart-contracts/anatomy/functions
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-01"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

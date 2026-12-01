@@ -1,0 +1,70 @@
+id: near-first-variable-storage
+slug: near-first-variable-storage
+title: "NEAR: Store and Update Your First Variable"
+description: "Learn what persistent contract state is in TypeScript on NEAR by storing a number, reading it back, and updating it with a setter method."
+ecosystem: near
+language: TypeScript
+challenge_model: universal
+canonical_id: first-variable-storage
+estimated_minutes: 15
+learning_objectives:
+  - "Declare a persistent field on a NEAR TypeScript contract class"
+  - "Validate non-negative integer inputs before writing state"
+  - "Return and reset stored state cleanly"
+prerequisites:
+  - "No prior smart contract experience required"
+common_mistakes:
+  - "Allowing negative or non-integer numbers when storing an unsigned value"
+  - "Forgetting to initialize storedValue in the constructor"
+language_variants:
+  - language: Solidity
+    ecosystem: ethereum-evm
+    slug: first-variable-storage
+    label: "Solidity (EVM)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - variables
+  - state
+  - beginner
+  - near
+toolchain:
+  compiler: tsc
+  version: "5.9.3"
+  runner: near-ts-vm
+starter:
+  entry_file: src/NumberBox.ts
+  editable_files:
+    - src/NumberBox.ts
+  readonly_files:
+    - test/NumberBox.t.ts
+tests:
+  public_suite: evaluation/public/NumberBox.t.ts
+  hidden_suite: evaluation/hidden/NumberBoxHidden.t.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Validate non-negative integers"
+    content: "Use `assert(Number.isInteger(value) && value >= 0, 'value must be a non-negative integer')` in both the constructor and `setNumber`."
+  - order: 2
+    title: "Reset in clear()"
+    content: "Assign `this.storedValue = 0;` inside `clear()`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "NEAR JS SDK State Management"
+    url: https://docs.near.org/build/smart-contracts/anatomy/storage
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-01"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false
