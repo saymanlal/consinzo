@@ -118,6 +118,11 @@ export const PUBLIC_ROUTES = [
     summary: "Supported blockchain ecosystems, pinned toolchains, and support levels.",
   },
   {
+    path: "/languages",
+    label: "Language Registry",
+    summary: "Smart-contract, ZK circuit, and protocol programming languages mapped to verified ecosystems.",
+  },
+  {
     path: "/knowledge",
     label: "Knowledge Hub",
     summary: "Reference entries on smart-contract and protocol engineering concepts.",

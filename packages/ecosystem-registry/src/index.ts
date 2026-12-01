@@ -567,3 +567,7 @@ export function getEcosystemById(id: string): EcosystemRecord | undefined {
 export function getSupportedExecutionEcosystems(): EcosystemRecord[] {
   return ECOSYSTEM_REGISTRY.filter((eco) => eco.supportLevel >= 3);
 }
+
+export * from "./languages";
+export * from "./capabilities";
+
