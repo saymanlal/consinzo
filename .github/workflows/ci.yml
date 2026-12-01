@@ -21,7 +21,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile || pnpm install
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm --filter @consinzo/scoring test
       - run: pnpm --filter @consinzo/validators test
       - run: pnpm --filter @consinzo/runner-evm test

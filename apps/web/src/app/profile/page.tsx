@@ -64,7 +64,6 @@ export default function ProfilePage() {
       setWebsiteUrl(user.websiteUrl ?? "");
     }
     // Only re-seed the form when a different account loads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.username]);
 
   async function handleSave(e: React.FormEvent) {

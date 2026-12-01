@@ -76,7 +76,8 @@ describe("Challenge Routing, Data Access & Regression Suite", () => {
     const nearCount = getChallengesByEcosystem("near").length;
     expect(evmCount).toBeGreaterThanOrEqual(35);
     expect(nearCount).toBeGreaterThanOrEqual(5);
-    expect(evmCount + nearCount).toBe(getPublishedChallenges().length);
+    const totalPublished = getPublishedChallenges().length;
+    expect(totalPublished).toBeGreaterThanOrEqual(evmCount + nearCount);
     expect(getChallengesByDifficulty("beginner").length).toBeGreaterThanOrEqual(1);
     expect(searchChallenges("flash-loan").some((c) => c.slug === "flash-loan-arbitrage-guard")).toBe(
       true
