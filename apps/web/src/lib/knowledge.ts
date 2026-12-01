@@ -322,6 +322,91 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
     ],
     relatedChallengeSlugs: [],
   },
+  {
+    slug: "consensus-finality-pos",
+    ecosystemId: "ethereum-evm",
+    entryType: "protocol",
+    title: "Proof of Stake Consensus, Fork Choice & Finality",
+    summary:
+      "How BFT-style finality gadgets (Casper FFG) and fork-choice rules (LMD-GHOST) prevent chain reorganizations once supermajority validator attestations finalize a checkpoint.",
+    source: "Ethereum Consensus Specifications",
+    sourceUrl: "https://ethereum.org/en/developers/docs/consensus-mechanisms/pos/",
+    applicableVersion: "Deneb / Electra",
+    lastVerifiedAt: "2026-12-01",
+    reviewStatus: "verified",
+    bodySections: [
+      {
+        heading: "Probabilistic vs Economic Finality",
+        content:
+          "Under LMD-GHOST, recent blocks can still be reorganized if an attacker temporarily withholds attestations. Once 2/3 of staked ETH attests to two consecutive epoch checkpoints, Casper FFG finalizes the checkpoint — reverting it requires slashing at least 1/3 of all staked validators.",
+      },
+    ],
+    relatedChallengeSlugs: ["checkpoint-bridge-validator-rotation"],
+  },
+  {
+    slug: "cross-chain-messaging-replay",
+    ecosystemId: "ethereum-evm",
+    entryType: "protocol",
+    title: "Cross-Chain Message Authentication & Replay Protection",
+    summary:
+      "Blockchains cannot natively read another chain's state. Relayed messages require source chain ID, sender domain, monotonic nonces, and verified consensus/light-client proofs.",
+    source: "Cross-Chain Security Best Practices",
+    sourceUrl: "https://ethereum.org/en/developers/docs/bridges/",
+    applicableVersion: "2026",
+    lastVerifiedAt: "2026-12-01",
+    reviewStatus: "verified",
+    bodySections: [
+      {
+        heading: "Domain Separation & Processed Message Tracking",
+        content:
+          "Every cross-chain message hash must bind (sourceChainId, sourceSender, destinationChainId, destinationReceiver, nonce, payload). Mark the messageId as executed before invoking external target contracts.",
+        codeExample: `bytes32 messageId = keccak256(abi.encode(srcChainId, srcSender, block.chainid, address(this), nonce, payload));\nif (processed[messageId]) revert AlreadyExecuted(messageId);\nprocessed[messageId] = true;`,
+      },
+    ],
+    relatedChallengeSlugs: ["cross-chain-message-guard", "cross-chain-governance-receiver", "canonical-token-bridge-router"],
+  },
+  {
+    slug: "merkle-trees-inclusion-proofs",
+    ecosystemId: "ethereum-evm",
+    entryType: "standard",
+    title: "Merkle Trees, Second-Preimage Defense & Inclusion Proofs",
+    summary:
+      "Commit to large allowlists or state snapshots in a single 32-byte root and verify O(log N) membership proofs on-chain while defending against leaf-vs-node hash collisions.",
+    source: "OpenZeppelin MerkleProof & Bitcoin/Ethereum Trees",
+    sourceUrl: "https://docs.openzeppelin.com/contracts/5.x/api/utils#MerkleProof",
+    applicableVersion: "OZ 5.x",
+    lastVerifiedAt: "2026-12-01",
+    reviewStatus: "verified",
+    bodySections: [
+      {
+        heading: "Double-Hashing Leaves Against Second-Preimage Attacks",
+        content:
+          "If leaf hashes are 64 bytes (matching two concatenated 32-byte child hashes), an attacker can submit an internal tree node as a leaf proof. Double-hashing leaves (keccak256(bytes.concat(keccak256(abi.encode(account, amount))))) eliminates this ambiguity.",
+      },
+    ],
+    relatedChallengeSlugs: ["merkle-airdrop-claim", "merkle-leaf-node-confusion", "sparse-merkle-proof-verifier"],
+  },
+  {
+    slug: "zero-knowledge-arithmetic-circuits",
+    ecosystemId: "starknet",
+    entryType: "protocol",
+    title: "Zero-Knowledge Arithmetic Circuits & Under-Constrained Bugs",
+    summary:
+      "ZK circuits express computation as polynomial constraints over a prime field. Separating witness computation from constraint enforcement is the #1 source of soundness bugs.",
+    source: "ZK Security & Noir / Circom Specifications",
+    sourceUrl: "https://noir-lang.org/docs/",
+    applicableVersion: "ACIR / R1CS",
+    lastVerifiedAt: "2026-12-01",
+    reviewStatus: "verified",
+    bodySections: [
+      {
+        heading: "Assignment vs Constraint",
+        content:
+          "In R1CS/Circom, `<--` computes a witness value off-chain without adding a constraint, while `===` enforces the algebraic equation in the proof. Every non-deterministic witness hint must be fully constrained, including range checks against field wraparound.",
+      },
+    ],
+    relatedChallengeSlugs: ["sparse-merkle-proof-verifier"],
+  },
 ];
 
 export function getKnowledgeEntryBySlug(slug: string): KnowledgeEntry | undefined {
@@ -397,6 +482,131 @@ export const PROTOCOL_LABS: readonly ProtocolLabSpec[] = [
       "Magic keccak256('ERC3156FlashBorrower.onFlashLoan') strictly validated",
     ],
     linkedChallengeSlug: "flash-lender-eip3156",
+  },
+  {
+    slug: "consensus-pos-finality",
+    title: "PoS Consensus, Attestations & Checkpoint Finality",
+    category: "Consensus & Networking",
+    summary:
+      "Model validator stake weights, 2/3 supermajority justification/finalization thresholds, and chain reorganization boundaries.",
+    architectureSteps: [
+      "Propose candidate block extending the heaviest attested head under LMD-GHOST.",
+      "Collect validator attestations weighted by effective stake balance.",
+      "Justify and finalize epoch checkpoint once >= 66.7% of active stake attests.",
+    ],
+    invariants: [
+      "Two conflicting checkpoints cannot both finalize without >= 1/3 stake slashable",
+      "Finalized history is immutable to non-slashed network partitions",
+    ],
+    linkedChallengeSlug: "checkpoint-bridge-validator-rotation",
+  },
+  {
+    slug: "merkle-inclusion-proof-lab",
+    title: "Merkle Tree & Inclusion Proof Verifier",
+    category: "Cryptography & State",
+    summary:
+      "Construct binary Merkle trees from leaf commitments, generate O(log N) sibling paths, and verify membership while preventing internal-node leaf spoofing.",
+    architectureSteps: [
+      "Double-hash leaf payloads to separate leaf domain from 64-byte internal node preimages.",
+      "Sort sibling pairs deterministically (or track left/right path bits) up to the root.",
+      "Compare computed root against the immutable on-chain state commitment.",
+    ],
+    invariants: [
+      "Modifying any byte of a leaf invalidates the root verification",
+      "Internal tree nodes cannot be passed as valid leaf claims",
+    ],
+    linkedChallengeSlug: "merkle-airdrop-claim",
+  },
+  {
+    slug: "cross-chain-messaging-lab",
+    title: "Cross-Chain Message Authentication & Replay Guard",
+    category: "Cross-Chain Engineering",
+    summary:
+      "Authenticate relayed cross-chain payloads with domain separation, source-chain sender binding, and monotonic nonce replay protection.",
+    architectureSteps: [
+      "Bind sourceChainId, sourceSender, destinationChainId, nonce, and payload into messageId.",
+      "Verify validator/relayer signatures or light-client state proof on destination.",
+      "Mark messageId as consumed before executing destination call.",
+    ],
+    invariants: [
+      "No valid message can be replayed on the same or another destination chain",
+      "Unauthorized source senders are rejected even with valid relayer signatures",
+    ],
+    linkedChallengeSlug: "cross-chain-governance-receiver",
+  },
+  {
+    slug: "rollup-batching-da-lab",
+    title: "Rollup Batch Settlement & Bridge Rate Limiting",
+    category: "Layer 2 & Scaling",
+    summary:
+      "Batch L2 transactions into L1 data-availability commitments and enforce bridge outflow circuit breakers during anomalous settlement windows.",
+    architectureSteps: [
+      "Compress L2 state diffs and publish batch commitment to L1 DA layer.",
+      "Track rolling-window net outflow across canonical bridge vaults.",
+      "Pause withdrawals automatically if outflow exceeds configured epoch threshold.",
+    ],
+    invariants: [
+      "Canonical bridge minted supply never exceeds locked L1 collateral",
+      "Rate limiter bounds maximum loss per epoch window",
+    ],
+    linkedChallengeSlug: "canonical-token-bridge-router",
+  },
+];
+
+export interface GlossaryTerm {
+  term: string;
+  category: string;
+  definition: string;
+}
+
+export const GLOSSARY_TERMS: readonly GlossaryTerm[] = [
+  {
+    term: "Finality",
+    category: "Consensus",
+    definition:
+      "The guarantee that a confirmed block or state transition cannot be reverted without breaking protocol consensus rules (e.g., slashing >= 1/3 of stake in PoS).",
+  },
+  {
+    term: "Checks-Effects-Interactions (CEI)",
+    category: "Security",
+    definition:
+      "Contract ordering pattern that validates preconditions and updates internal state before making external calls, preventing reentrancy.",
+  },
+  {
+    term: "Replay Protection",
+    category: "Cross-Chain / Auth",
+    definition:
+      "Binding a signed or relayed message to a unique nonce, chain ID, and target contract address so it cannot be executed more than once or on another chain.",
+  },
+  {
+    term: "eUTXO (Extended UTXO)",
+    category: "Architecture",
+    definition:
+      "Cardano's deterministic ledger model extending Bitcoin UTXOs with arbitrary data payloads (Datums) and validator scripts that inspect transaction context.",
+  },
+  {
+    term: "PDA (Program Derived Address)",
+    category: "Solana",
+    definition:
+      "A deterministic Solana account address derived off the Ed25519 curve from seeds and a program ID, allowing programs to sign CPIs without a private key.",
+  },
+  {
+    term: "Under-Constrained Circuit",
+    category: "Zero-Knowledge",
+    definition:
+      "A ZK circuit soundness flaw where witness variables are assigned without sufficient algebraic constraints, allowing a malicious prover to forge proofs.",
+  },
+  {
+    term: "TWAP Oracle",
+    category: "DeFi",
+    definition:
+      "Time-Weighted Average Price accumulator that averages asset prices over multiple blocks, resisting single-transaction flash-loan spot manipulation.",
+  },
+  {
+    term: "Storage Slot Collision",
+    category: "EVM / Proxies",
+    definition:
+      "A proxy upgradeability bug where the proxy and implementation contracts assign different state variables to the same 256-bit EVM storage slot.",
   },
 ];
 

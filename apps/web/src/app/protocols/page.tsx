@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Layers } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import { ProtocolSimulators } from "@/components/protocol-simulators";
+import { ProtocolInternalsLab } from "@/components/protocol-internals-lab";
 import { PROTOCOL_LABS } from "@/lib/knowledge";
 
 export const metadata: Metadata = pageMetadata({
@@ -30,8 +31,9 @@ export default function ProtocolsPage() {
         </p>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 space-y-6">
         <ProtocolSimulators />
+        <ProtocolInternalsLab />
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
