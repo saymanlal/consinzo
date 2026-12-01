@@ -36,7 +36,7 @@ interface MeResponse {
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Terminal },
-  { href: "/challenges", label: "Code", icon: Code2 },
+  { href: "/challenges", label: "SolveDeck", icon: Code2 },
   { href: "/security", label: "Security", icon: Shield },
   { href: "/protocols", label: "Protocols", icon: Layers },
   { href: "/ecosystems", label: "Ecosystems", icon: Cpu },
@@ -49,7 +49,7 @@ const FOOTER_GROUPS = [
   {
     title: "Platform",
     links: [
-      { href: "/challenges", label: "Challenge Codex" },
+      { href: "/challenges", label: "SolveDeck" },
       { href: "/security", label: "Security Arena" },
       { href: "/protocols", label: "Protocol Lab" },
       { href: "/competitions", label: "Competitions" },

@@ -39,7 +39,7 @@ export function ChallengeErrorState({
             href="/challenges"
             className="inline-flex items-center rounded-md border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
           >
-            Back to Codex Catalogue
+            Back to SolveDeck
           </Link>
         </div>
       </Card>

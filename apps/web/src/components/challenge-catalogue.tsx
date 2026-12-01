@@ -28,12 +28,13 @@ export interface CatalogueItem {
   tags: string[];
   is_security_mission: boolean;
   max_points: number;
+  language_variants_count?: number;
 }
 
 const PAGE_SIZE = 24;
 
 type SortKey = "recommended" | "easiest" | "hardest" | "points" | "title";
-type KindFilter = "all" | "engineering" | "security";
+type KindFilter = "all" | "engineering" | "security" | "multi-language";
 
 const SELECT =
   "h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-800 focus:border-slate-900 focus:outline-none";
@@ -64,7 +65,7 @@ export function ChallengeCatalogueClient({
     if (params.get("category")) setCategory(params.get("category")!);
     if (params.get("language")) setLanguage(params.get("language")!);
     const k = params.get("kind");
-    if (k === "engineering" || k === "security") setKind(k);
+    if (k === "engineering" || k === "security" || k === "multi-language") setKind(k);
     const so = params.get("sort");
     if (so === "easiest" || so === "hardest" || so === "points" || so === "title") setSort(so);
     setHydrated(true);
@@ -121,6 +122,9 @@ export function ChallengeCatalogueClient({
       if (language !== "all" && c.language !== language) return false;
       if (kind === "security" && !c.is_security_mission) return false;
       if (kind === "engineering" && c.is_security_mission) return false;
+      if (kind === "multi-language" && !(c.language_variants_count && c.language_variants_count > 0)) {
+        return false;
+      }
       if (
         q &&
         !c.slug.toLowerCase().includes(q) &&
@@ -301,6 +305,7 @@ export function ChallengeCatalogueClient({
             <option value="all">All types</option>
             <option value="engineering">Engineering challenges</option>
             <option value="security">Security missions</option>
+            <option value="multi-language">Multi-language variants</option>
           </select>
 
           <select
@@ -320,6 +325,11 @@ export function ChallengeCatalogueClient({
           <p aria-live="polite">
             Showing <span className="font-semibold text-zinc-900">{filtered.length}</span> of{" "}
             {initialChallenges.length} challenges
+            {passedSlugs.size > 0 && (
+              <span className="ml-2 text-emerald-700 dark:text-emerald-400">
+                · {passedSlugs.size} solved
+              </span>
+            )}
           </p>
           {activeFilterCount > 0 && (
             <button

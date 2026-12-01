@@ -168,6 +168,43 @@ export default async function ChallengeDetailPage({
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
+          <Card className="p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Engineering Brief
+              </h2>
+              <span className="font-mono text-[11px] text-zinc-500">
+                Est. {getDifficultyMeta(manifest.difficulty).rank <= 2 ? "15–30 min" : getDifficultyMeta(manifest.difficulty).rank <= 4 ? "30–60 min" : "60–120 min"} · Entry: {manifest.starter.entry_file}
+              </span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 text-xs">
+              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
+                <div className="font-semibold text-zinc-950">What am I building?</div>
+                <p className="mt-1 leading-relaxed text-zinc-600">{manifest.description}</p>
+              </div>
+              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
+                <div className="font-semibold text-zinc-950">Why does this matter?</div>
+                <p className="mt-1 leading-relaxed text-zinc-600">
+                  {manifest.is_security_mission
+                    ? `This security mission trains you to spot and remediate real-world ${manifest.category.replaceAll("-", " ")} vulnerabilities before deployment.`
+                    : `Builds production ${manifest.category.replaceAll("-", " ")} engineering skills for ${ecosystem?.name ?? manifest.ecosystem} using ${manifest.language}.`}
+                </p>
+              </div>
+              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
+                <div className="font-semibold text-zinc-950">What do I need to know?</div>
+                <p className="mt-1 leading-relaxed text-zinc-600">
+                  {getDifficultyMeta(manifest.difficulty).label} tier · {manifest.language} ({manifest.toolchain.compiler} {manifest.toolchain.version}) · Topics: {manifest.tags.join(", ")}.
+                </p>
+              </div>
+              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
+                <div className="font-semibold text-zinc-950">How do I know it works?</div>
+                <p className="mt-1 leading-relaxed text-zinc-600">
+                  Pass all {publicTests.length} public test file(s) in SolveDeck, then click Submit &amp; Evaluate to run {hasHiddenTests ? "server-isolated hidden verification" : "full evaluation"} (Ctrl/⌘+S runs tests).
+                </p>
+              </div>
+            </div>
+          </Card>
+
           <Card className="p-6">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Problem Statement &amp; Requirements

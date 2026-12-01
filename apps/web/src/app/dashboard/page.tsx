@@ -140,7 +140,7 @@ export default function DashboardPage() {
           <div className="mt-4 space-y-2">
             {filteredSubmissions.length === 0 ? (
               <p className="text-xs text-zinc-500">
-                No matching submissions yet. Open a challenge in the Codex and click &quot;Submit &amp;
+                No matching submissions yet. Open a challenge in SolveDeck and click &quot;Submit &amp;
                 Evaluate&quot;.
               </p>
             ) : (

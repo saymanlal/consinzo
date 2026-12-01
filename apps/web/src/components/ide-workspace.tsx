@@ -280,7 +280,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
             className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Codex
+            SolveDeck
           </Link>
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-white">{manifest.title}</span>
@@ -298,6 +298,12 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="hidden lg:inline-flex items-center rounded border border-zinc-800 bg-zinc-900/70 px-2 py-1 font-mono text-[10px] text-zinc-400"
+            title="Keyboard shortcuts inside editor"
+          >
+            Ctrl/⌘+S Run
+          </span>
           <span className="font-mono text-[11px] text-zinc-400">
             {saveState === "saving"
               ? "Saving..."

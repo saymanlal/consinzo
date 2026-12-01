@@ -99,8 +99,8 @@ export const PUBLIC_ROUTES = [
   { path: "", label: "Overview", summary: "Platform overview and verified inventory." },
   {
     path: "/challenges",
-    label: "Challenge Codex",
-    summary: "Catalogue of smart-contract engineering challenges with public and hidden test suites.",
+    label: "SolveDeck",
+    summary: "SolveDeck coding workspace and catalogue of smart-contract engineering challenges with public and hidden test suites.",
   },
   {
     path: "/security",

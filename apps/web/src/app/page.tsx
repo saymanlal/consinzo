@@ -74,7 +74,7 @@ const MODULES = [
   {
     href: "/challenges",
     icon: Code2,
-    title: "Challenge Codex",
+    title: "SolveDeck",
     text: "Engineering challenges from first contracts to protocol design, each with public and hidden suites.",
   },
   {
@@ -204,7 +204,7 @@ export default function OverviewPage() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link href="/challenges" className="cz-btn cz-btn-primary">
                 <Code2 className="h-4 w-4" />
-                Open the Codex
+                Open SolveDeck
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link href="/workspace/erc20-token-vault" className="cz-btn cz-btn-ghost">
@@ -333,7 +333,7 @@ export default function OverviewPage() {
           <SectionHeading
             eyebrow="Difficulty ladder"
             title="Six tiers, from first contract to legend"
-            lead="Filter the Codex by tier and climb at your own pace."
+            lead="Filter SolveDeck by tier and climb at your own pace."
           />
         </Reveal>
         <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
