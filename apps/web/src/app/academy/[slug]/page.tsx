@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Clock, GraduationCap } from "lucide-react";
+import { Badge } from "@consinzo/ui";
+import { ACADEMY_COURSES, ACADEMY_TRACK_LABELS, getAcademyCourseBySlug } from "@/lib/academy";
+import { AcademyCourseDetail } from "@/components/academy-course-detail";
+import { pageMetadata } from "@/lib/site";
+
+export async function generateStaticParams() {
+  return ACADEMY_COURSES.map((c) => ({ slug: c.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const course = getAcademyCourseBySlug(slug);
+  return pageMetadata({
+    title: course ? course.title : "Academy Course",
+    description: course?.description ?? "Structured blockchain engineering course.",
+    path: `/academy/${slug}`,
+  });
+}
+
+export default async function AcademyCoursePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const course = getAcademyCourseBySlug(slug);
+  if (!course) notFound();
+
+  return (
+    <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-6">
+      <div className="border-b border-zinc-200 pb-5">
+        <Link
+          href="/academy"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Academy
+        </Link>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <GraduationCap className="h-5 w-5 text-blue-700" />
+          <h1 className="text-2xl font-semibold text-zinc-950">{course.title}</h1>
+          <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
+          <Badge tone="neutral">{course.ecosystemId}</Badge>
+          <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-500">
+            <Clock className="h-3.5 w-3.5" />~{course.estimatedHours} hours
+          </span>
+        </div>
+        <p className="mt-2 max-w-3xl text-sm text-zinc-600">{course.description}</p>
+        {course.prerequisites.length > 0 && (
+          <div className="mt-2 text-xs text-zinc-500">
+            Prerequisites:{" "}
+            {course.prerequisites.map((pre) => (
+              <Link
+                key={pre}
+                href={`/academy/${pre}`}
+                className="mr-2 font-mono text-blue-700 hover:underline"
+              >
+                {pre}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <AcademyCourseDetail course={course} />
+    </div>
+  );
+}

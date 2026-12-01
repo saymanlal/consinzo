@@ -1,13 +1,19 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
-import type { LearningPathSpec } from "@/lib/knowledge";
+import {
+  ACADEMY_TRACK_LABELS,
+  type AcademyCourse,
+  type AcademyTrackType,
+} from "@/lib/academy";
 
-export function AcademyTracks({ paths }: { paths: readonly LearningPathSpec[] }) {
+export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }) {
+  const [trackFilter, setTrackFilter] = useState<"all" | AcademyTrackType>("all");
+
   const { data: meData } = useQuery<{
     unlocks?: Array<{ challengeSlug: string; passed: boolean }>;
   }>({
@@ -20,64 +26,134 @@ export function AcademyTracks({ paths }: { paths: readonly LearningPathSpec[] })
     [meData?.unlocks]
   );
 
-  return (
-    <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {paths.map((path) => {
-        const completedCount = path.challengeSlugs.filter((s) => passedSlugs.has(s)).length;
-        const pct =
-          path.challengeSlugs.length > 0
-            ? Math.round((completedCount / path.challengeSlugs.length) * 100)
-            : 0;
-        return (
-          <Card key={path.slug} className="p-6 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <Badge tone="blue">{path.ecosystemId}</Badge>
-                <Badge tone="neutral">{path.difficulty}</Badge>
-              </div>
-              <h2 className="mt-3 text-lg font-semibold text-zinc-950">{path.title}</h2>
-              <p className="mt-2 text-xs leading-relaxed text-zinc-600">{path.description}</p>
+  const filtered = useMemo(
+    () => (trackFilter === "all" ? courses : courses.filter((c) => c.trackType === trackFilter)),
+    [courses, trackFilter]
+  );
 
-              <div className="mt-4">
-                <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
-                  <span>Track Progress</span>
-                  <span>
-                    {completedCount}/{path.challengeSlugs.length} completed ({pct}%)
+  return (
+    <div className="mt-6 space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setTrackFilter("all")}
+          className={`rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+            trackFilter === "all"
+              ? "border-slate-900 bg-slate-900 text-white"
+              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+          }`}
+        >
+          All Courses ({courses.length})
+        </button>
+        {(Object.entries(ACADEMY_TRACK_LABELS) as Array<[AcademyTrackType, string]>).map(
+          ([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTrackFilter(key)}
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                trackFilter === key
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+              }`}
+            >
+              {label}
+            </button>
+          )
+        )}
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {filtered.map((course) => {
+          const allSlugs = course.modules.flatMap((m) => m.challengeSlugs);
+          const completedCount = allSlugs.filter((s) => passedSlugs.has(s)).length;
+          const pct = allSlugs.length > 0 ? Math.round((completedCount / allSlugs.length) * 100) : 0;
+
+          return (
+            <Card key={course.slug} className="p-6 flex flex-col justify-between space-y-5">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
+                    <Badge tone="neutral">{course.ecosystemId}</Badge>
+                  </div>
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
+                    <Clock className="h-3 w-3" />~{course.estimatedHours}h
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                  <div
-                    className="h-full bg-emerald-600 transition-all"
-                    style={{ width: `${pct}%` }}
-                  />
+
+                <h2 className="mt-3 text-lg font-semibold text-zinc-950">
+                  <Link href={`/academy/${course.slug}`} className="hover:text-blue-700">
+                    {course.title}
+                  </Link>
+                </h2>
+                <div className="mt-1 font-mono text-[11px] text-zinc-500">
+                  {course.language} · {course.difficulty}
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-600">{course.description}</p>
+
+                {course.prerequisites.length > 0 && (
+                  <div className="mt-3 text-[11px] text-zinc-500">
+                    Prerequisites:{" "}
+                    <span className="font-mono text-zinc-700">
+                      {course.prerequisites.join(", ")}
+                    </span>
+                  </div>
+                )}
+
+                <div className="mt-4">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                    <span>Verified Progress</span>
+                    <span>
+                      {completedCount}/{allSlugs.length} challenges ({pct}%)
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                    <div
+                      className="h-full bg-emerald-600 transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Modules ({course.modules.length})
+                  </div>
+                  {course.modules.map((mod) => (
+                    <div
+                      key={mod.id}
+                      className="flex items-center justify-between rounded border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs"
+                    >
+                      <span className="truncate font-medium text-zinc-800">{mod.title}</span>
+                      <span className="font-mono text-[11px] text-zinc-500 shrink-0 ml-2">
+                        {mod.challengeSlugs.filter((s) => passedSlugs.has(s)).length}/
+                        {mod.challengeSlugs.length}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              <div className="mt-5 space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Track Curriculum ({path.challengeSlugs.length} challenges)
-                </div>
-                {path.challengeSlugs.map((slug, idx) => {
-                  const done = passedSlugs.has(slug);
-                  return (
-                    <Link
-                      key={slug}
-                      href={`/workspace/${slug}`}
-                      className="flex items-center justify-between rounded border border-zinc-200 px-3 py-2 text-xs hover:bg-zinc-50"
-                    >
-                      <span className="flex items-center gap-2 font-mono text-zinc-800 truncate">
-                        {done && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />}
-                        0{idx + 1}. {slug}
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                    </Link>
-                  );
-                })}
+              <div className="flex items-center justify-between border-t border-zinc-100 pt-3 text-xs">
+                <Link
+                  href={`/academy/${course.slug}`}
+                  className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:underline"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  Open Course &amp; Quizzes
+                </Link>
+                {pct === 100 && (
+                  <Badge tone="green">
+                    <CheckCircle2 className="mr-1 h-3 w-3" />
+                    Completed
+                  </Badge>
+                )}
               </div>
-            </div>
-          </Card>
-        );
-      })}
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }

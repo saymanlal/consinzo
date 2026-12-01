@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
 import { GraduationCap } from "lucide-react";
 import { AcademyTracks } from "@/components/academy-tracks";
-import { LEARNING_PATHS } from "@/lib/knowledge";
+import { ACADEMY_COURSES } from "@/lib/academy";
 
 export const metadata: Metadata = pageMetadata({
   title: "Academy Learning Tracks",
   description:
-    "Guided smart-contract engineering tracks for EVM, DeFi, security and NEAR that order the challenges into a path with visible progress.",
+    "Structured engineering courses from programming foundations to Solidity, NEAR, cross-language architecture, DeFi protocols, and smart-contract security.",
   path: "/academy",
 });
 
@@ -20,15 +20,16 @@ export default function AcademyPage() {
           Developer Academy
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Structured Engineering Tracks
+          Structured Engineering Courses &amp; Learning Paths
         </h1>
         <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Follow curated challenge tracks from token standards to DeFi protocol invariants and
-          exploit defense. Achievements are awarded exclusively from server-verified passes.
+          Progress through prerequisite-ordered modules with lessons, interactive knowledge checks,
+          and hands-on SolveDeck challenges. Course completion is awarded exclusively from
+          server-verified challenge passes.
         </p>
       </div>
 
-      <AcademyTracks paths={LEARNING_PATHS} />
+      <AcademyTracks courses={ACADEMY_COURSES} />
     </div>
   );
 }
