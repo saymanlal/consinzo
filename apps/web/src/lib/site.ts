@@ -79,14 +79,25 @@ export function pageMetadata(input: {
   };
 }
 
-/** Absolute origin of the deployment, without a trailing slash. */
-export function getSiteUrl(): string {
-  const explicit = process.env.NEXT_PUBLIC_APP_URL;
-  if (explicit) return explicit.replace(/\/+$/, "");
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+function normalizeOrigin(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    return new URL(withProtocol).origin;
+  } catch {
+    return trimmed.replace(/\/+$/, "");
   }
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+}
+
+/** Absolute origin of the deployment, without a path or trailing slash. */
+export function getSiteUrl(): string {
+  const explicit = normalizeOrigin(process.env.NEXT_PUBLIC_APP_URL);
+  if (explicit) return explicit;
+  const prodHost = normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  if (prodHost) return prodHost;
+  const vercelHost = normalizeOrigin(process.env.VERCEL_URL);
+  if (vercelHost) return vercelHost;
   return "http://localhost:3000";
 }
 
