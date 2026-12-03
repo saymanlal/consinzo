@@ -50,17 +50,29 @@ const FOOTER_GROUPS = [
     title: "Platform",
     links: [
       { href: "/challenges", label: "SolveDeck" },
+      { href: "/studio", label: "Studio" },
       { href: "/security", label: "Security Arena" },
       { href: "/protocols", label: "Protocol Lab" },
       { href: "/competitions", label: "Competitions" },
     ],
   },
   {
-    title: "Learn",
+    title: "Solutions",
+    links: [
+      { href: "/enterprise", label: "Enterprise" },
+      { href: "/institutions", label: "Institutions" },
+      { href: "/talent", label: "Talent" },
+      { href: "/partnerships", label: "Ecosystem Programs" },
+      { href: "/pricing", label: "Pricing" },
+    ],
+  },
+  {
+    title: "Learn & Research",
     links: [
       { href: "/academy", label: "Academy" },
       { href: "/knowledge", label: "Knowledge Hub" },
       { href: "/ecosystems", label: "Ecosystem Hub" },
+      { href: "/research", label: "Research" },
       { href: "/docs", label: "Documentation" },
     ],
   },

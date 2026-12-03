@@ -70,7 +70,7 @@ export function ProtocolSimulators() {
   // 3. Dutch Auction Decay state
   const [startPrice, setStartPrice] = useState(500);
   const [reservePrice, setReservePrice] = useState(80);
-  const [durationSec, setDurationSec] = useState(3600);
+  const [durationSec] = useState(3600);
   const [elapsedSec, setElapsedSec] = useState(1440);
   const [bidUnits, setBidUnits] = useState(3);
 

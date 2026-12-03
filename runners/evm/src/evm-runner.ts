@@ -120,6 +120,7 @@ async function runSingleTestFunction(
   await stateManager.putAccount(VM_PRECOMPILE_ADDR, new Account(0n, 0n));
   await stateManager.putCode(VM_PRECOMPILE_ADDR, new Uint8Array([0xfe]));
 
+  // eslint-disable-next-line prefer-const
   let evmRef: Awaited<ReturnType<typeof createEVM>>;
 
   const cheatcodePrecompile: CustomPrecompile = {

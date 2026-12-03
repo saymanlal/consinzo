@@ -166,6 +166,113 @@ export interface StoredContactMessage {
   createdAt: string;
 }
 
+export interface StoredSubscriptionPlan {
+  slug: string;
+  name: string;
+  tier: "community" | "professional" | "teams" | "enterprise" | "institutional";
+  tagline: string;
+  monthlyPriceUsd: number | null;
+  annualPriceUsd: number | null;
+  billingMode: "free" | "self_serve" | "custom_contract";
+  entitlements: string[];
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface StoredCommercialInquiry {
+  id: string;
+  inquiryType:
+    | "enterprise"
+    | "institutional"
+    | "ecosystem_partnership"
+    | "talent"
+    | "demo"
+    | "research";
+  organizationName: string;
+  contactName: string;
+  email: string;
+  roleTitle?: string;
+  ecosystemFocus?: string;
+  teamSize?: string;
+  message: string;
+  status: "new" | "qualified" | "contacted" | "proposal" | "won" | "closed";
+  createdAt: string;
+}
+
+export interface StoredFundingOpportunity {
+  id: string;
+  name: string;
+  organization: string;
+  officialUrl: string;
+  category: "public_grant" | "ecosystem_grant" | "accelerator" | "vc" | "research_grant";
+  amountRange: string;
+  currency: string;
+  geographicEligibility: string;
+  entityRequirements: string;
+  deadline?: string;
+  status:
+    | "discovered"
+    | "under_research"
+    | "eligible"
+    | "eligibility_unclear"
+    | "ineligible"
+    | "preparing_application"
+    | "submitted"
+    | "interview"
+    | "accepted"
+    | "rejected"
+    | "closed";
+  dilutionStatus: "non_dilutive" | "equity" | "hybrid" | "unknown";
+  notes?: string;
+  lastVerifiedAt: string;
+  createdAt: string;
+}
+
+export interface StoredEcosystemPartnership {
+  id: string;
+  ecosystemId: string;
+  organizationName: string;
+  contactName?: string;
+  contactChannel?: string;
+  proposalSummary: string;
+  status: "prospect" | "outreach" | "proposal" | "active" | "renewal" | "paused";
+  deliverables: string[];
+  renewalDate?: string;
+  createdAt: string;
+}
+
+export interface StoredSalesProspect {
+  id: string;
+  organizationName: string;
+  category:
+    | "protocol"
+    | "startup"
+    | "audit_firm"
+    | "infrastructure"
+    | "agency"
+    | "university"
+    | "fintech";
+  ecosystem?: string;
+  decisionMaker?: string;
+  contactChannel?: string;
+  stage:
+    | "discovered"
+    | "qualified"
+    | "contact_identified"
+    | "outreach_sent"
+    | "response_received"
+    | "discovery_meeting"
+    | "proposal_submitted"
+    | "negotiation"
+    | "contract_signed"
+    | "delivery"
+    | "renewal";
+  estimatedValueUsd?: number;
+  followUpDate?: string;
+  notes?: string;
+  createdAt: string;
+}
+
 interface LocalDatabase {
   users: StoredUser[];
   submissions: StoredSubmission[];
@@ -179,6 +286,11 @@ interface LocalDatabase {
   adminAuditLogs: StoredAuditLog[];
   contactMessages: StoredContactMessage[];
   otpChallenges: StoredOtpChallenge[];
+  subscriptionPlans: StoredSubscriptionPlan[];
+  commercialInquiries: StoredCommercialInquiry[];
+  fundingOpportunities: StoredFundingOpportunity[];
+  ecosystemPartnerships: StoredEcosystemPartnership[];
+  salesProspects: StoredSalesProspect[];
 }
 
 function resolveDbPath(): string {
@@ -249,6 +361,153 @@ function initialSeedDb(): LocalDatabase {
     adminAuditLogs: [],
     contactMessages: [],
     otpChallenges: [],
+    subscriptionPlans: [
+      {
+        slug: "community",
+        name: "Community",
+        tier: "community",
+        tagline:
+          "Free access to public blockchain engineering challenges, Academy tracks, and verified developer portfolios.",
+        monthlyPriceUsd: 0,
+        annualPriceUsd: 0,
+        billingMode: "free",
+        entitlements: [
+          "Public SolveDeck challenges",
+          "Academy learning paths & Knowledge Hub",
+          "Public developer portfolio (/u/username)",
+          "Community competitions",
+        ],
+        isActive: true,
+        sortOrder: 1,
+      },
+      {
+        slug: "professional",
+        name: "Professional",
+        tier: "professional",
+        tagline:
+          "Extended workspace runs, advanced Security Arena & Protocol Lab tracks, and verified skill assessments.",
+        monthlyPriceUsd: 29,
+        annualPriceUsd: 290,
+        billingMode: "self_serve",
+        entitlements: [
+          "Extended daily execution runs",
+          "Advanced Security & Protocol Labs",
+          "Verified skill assessments",
+          "Downloadable completion certificates",
+        ],
+        isActive: true,
+        sortOrder: 2,
+      },
+      {
+        slug: "teams",
+        name: "Teams",
+        tier: "teams",
+        tagline:
+          "Collaborative project workspaces, team assessments, and shared engineering analytics for Web3 teams.",
+        monthlyPriceUsd: 99,
+        annualPriceUsd: 990,
+        billingMode: "self_serve",
+        entitlements: [
+          "Up to 10 team seats",
+          "Shared CONSINZO Studio workspaces",
+          "Team assessment benchmarks",
+          "Priority execution queue",
+        ],
+        isActive: true,
+        sortOrder: 3,
+      },
+      {
+        slug: "enterprise",
+        name: "Enterprise",
+        tier: "enterprise",
+        tagline:
+          "Private challenges, candidate technical assessments, organization workspaces, API access, and dedicated support.",
+        monthlyPriceUsd: null,
+        annualPriceUsd: null,
+        billingMode: "custom_contract",
+        entitlements: [
+          "Private challenge & security lab authoring",
+          "Candidate technical assessments",
+          "Organization workspace & RBAC",
+          "REST API access & audit logs",
+          "Dedicated onboarding & SLA",
+        ],
+        isActive: true,
+        sortOrder: 4,
+      },
+      {
+        slug: "institutional",
+        name: "Institutional",
+        tier: "institutional",
+        tagline:
+          "University & bootcamp cohort management, faculty dashboards, practical assignments, and placement readiness.",
+        monthlyPriceUsd: null,
+        annualPriceUsd: null,
+        billingMode: "custom_contract",
+        entitlements: [
+          "Faculty & student cohort workspaces",
+          "Automated assignment grading",
+          "Department & placement analytics",
+          "Inter-university competitions",
+          "Ecosystem-aligned curriculum",
+        ],
+        isActive: true,
+        sortOrder: 5,
+      },
+    ],
+    commercialInquiries: [],
+    fundingOpportunities: [
+      {
+        id: "seed-esp-ethereum",
+        name: "Ecosystem Support Program (ESP)",
+        organization: "Ethereum Foundation",
+        officialUrl: "https://esp.ethereum.foundation/",
+        category: "ecosystem_grant",
+        amountRange: "Verify on official portal",
+        currency: "USD",
+        geographicEligibility: "Global",
+        entityRequirements: "Individual or incorporated entity (verify per track)",
+        status: "under_research",
+        dilutionStatus: "non_dilutive",
+        notes: "Developer tooling, security education, and public goods infrastructure.",
+        lastVerifiedAt: "2026-12-03",
+        createdAt: "2026-12-03T00:00:00.000Z",
+      },
+      {
+        id: "seed-sisfs-india",
+        name: "Startup India Seed Fund Scheme (SISFS)",
+        organization: "DPIIT / Startup India",
+        officialUrl: "https://seedfund.startupindia.gov.in/",
+        category: "public_grant",
+        amountRange: "Verify on official portal",
+        currency: "INR",
+        geographicEligibility: "India",
+        entityRequirements: "DPIIT-recognized Private Limited / LLP incorporated in India",
+        status: "eligibility_unclear",
+        dilutionStatus: "hybrid",
+        notes: "Requires verifying incorporated entity status and incubator-level blockchain acceptance.",
+        lastVerifiedAt: "2026-12-03",
+        createdAt: "2026-12-03T00:00:00.000Z",
+      },
+      {
+        id: "seed-stellar-scf",
+        name: "Stellar Community Fund (SCF)",
+        organization: "Stellar Development Foundation",
+        officialUrl: "https://communityfund.stellar.org/",
+        category: "ecosystem_grant",
+        amountRange: "Verify on official portal",
+        currency: "XLM / USD",
+        geographicEligibility: "Global",
+        entityRequirements: "Open to global builders; KYC required upon award",
+        status: "under_research",
+        dilutionStatus: "non_dilutive",
+        notes: "Relevant for Soroban developer onboarding, challenges, and tooling.",
+        lastVerifiedAt: "2026-12-03",
+        createdAt: "2026-12-03T00:00:00.000Z",
+      },
+    ],
+    ecosystemPartnerships: [],
+    salesProspects: [],
   };
 }
 
@@ -275,6 +534,17 @@ export function readDb(): LocalDatabase {
           : initialSeedDb().contests,
       teams: parsed.teams ?? [],
       contestScores: parsed.contestScores ?? [],
+      subscriptionPlans:
+        parsed.subscriptionPlans && parsed.subscriptionPlans.length > 0
+          ? parsed.subscriptionPlans
+          : initialSeedDb().subscriptionPlans,
+      commercialInquiries: parsed.commercialInquiries ?? [],
+      fundingOpportunities:
+        parsed.fundingOpportunities && parsed.fundingOpportunities.length > 0
+          ? parsed.fundingOpportunities
+          : initialSeedDb().fundingOpportunities,
+      ecosystemPartnerships: parsed.ecosystemPartnerships ?? [],
+      salesProspects: parsed.salesProspects ?? [],
     };
   } catch {
     const seed = initialSeedDb();
