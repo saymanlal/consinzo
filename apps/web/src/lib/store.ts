@@ -94,12 +94,28 @@ export interface StoredAuditReport {
   createdAt: string;
 }
 
+export interface ContestAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface StoredContest {
   slug: string;
   title: string;
   description: string;
   contestType: "coding" | "security" | "university" | "sponsored";
   visibility: "public" | "private";
+  status?: "draft" | "published" | "paused" | "cancelled" | "archived";
+  organizationName?: string;
+  timezone?: string;
+  minTeamSize?: number;
+  maxTeamSize?: number;
+  eligibility?: string;
+  rules?: string;
+  scoringMethod?: "points" | "icpc-penalty";
+  announcements?: ContestAnnouncement[];
   startsAt: string;
   endsAt: string;
   challengeSlugs: string[];

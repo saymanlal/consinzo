@@ -131,18 +131,26 @@ export default function CompetitionsPage() {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-8">
-      <div className="border-b border-zinc-200 pb-6">
-        <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-zinc-500">
-          <Trophy className="h-4 w-4 text-amber-600" />
-          Competitions, Teams &amp; Leaderboards
+      <div className="border-b border-zinc-200 pb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-zinc-500">
+            <Trophy className="h-4 w-4 text-amber-600" />
+            Competitions, Teams &amp; Leaderboards
+          </div>
+          <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
+            Engineering Sprints &amp; Security Contests
+          </h1>
+          <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
+            Time-bounded smart contract engineering and security tournaments backed by server-verified
+            timestamps, team rosters, and immutable submission scores.
+          </p>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Engineering Sprints &amp; Security Contests
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Time-bounded smart contract engineering and security tournaments backed by server-verified
-          timestamps, team rosters, and immutable submission scores.
-        </p>
+        <Link
+          href="/organizer/login"
+          className="rounded border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-50"
+        >
+          Organizer Portal
+        </Link>
       </div>
 
       {err && (

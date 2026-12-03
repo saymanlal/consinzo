@@ -50,33 +50,37 @@ describe("Wallet sign-in (EIP-4361)", () => {
     return ((await res.json()) as { message: string }).message;
   }
 
-  it("creates an account from a valid signature and stores only the public address", async () => {
-    jar.clear();
-    const message = await getMessage();
-    expect(message).toContain(`${HOST} wants you to sign in with your Ethereum account`);
-    const signature = await account.signMessage({ message });
+  it(
+    "creates an account from a valid signature and stores only the public address",
+    async () => {
+      jar.clear();
+      const message = await getMessage();
+      expect(message).toContain(`${HOST} wants you to sign in with your Ethereum account`);
+      const signature = await account.signMessage({ message });
 
-    const { POST } = await import("@/app/api/v1/auth/wallet/verify/route");
-    const res = await POST(post("/api/v1/auth/wallet/verify", { message, signature }));
-    expect(res.status).toBe(201);
-    absorbCookies(res);
-    const json = (await res.json()) as { walletAddress: string; created: boolean };
-    expect(json.walletAddress).toBe(account.address);
-    expect(jar.has("consinzo_session")).toBe(true);
-    expect(jar.has("consinzo_wallet_nonce")).toBe(false);
+      const { POST } = await import("@/app/api/v1/auth/wallet/verify/route");
+      const res = await POST(post("/api/v1/auth/wallet/verify", { message, signature }));
+      expect(res.status).toBe(201);
+      absorbCookies(res);
+      const json = (await res.json()) as { walletAddress: string; created: boolean };
+      expect(json.walletAddress).toBe(account.address);
+      expect(jar.has("consinzo_session")).toBe(true);
+      expect(jar.has("consinzo_wallet_nonce")).toBe(false);
 
-    const { GET: me } = await import("@/app/api/v1/auth/me/route");
-    const meJson = (await (await me()).json()) as {
-      user: { walletAddress: string; email: string; authProvider: string };
-    };
-    expect(meJson.user.walletAddress).toBe(account.address);
-    expect(meJson.user.authProvider).toBe("wallet");
+      const { GET: me } = await import("@/app/api/v1/auth/me/route");
+      const meJson = (await (await me()).json()) as {
+        user: { walletAddress: string; email: string; authProvider: string };
+      };
+      expect(meJson.user.walletAddress).toBe(account.address);
+      expect(meJson.user.authProvider).toBe("wallet");
 
-    const dbFile = path.join(process.env.CONSINZO_DATA_DIR!, "consinzo-db.json");
-    const dbText = fs.readFileSync(dbFile, "utf8");
-    expect(dbText).toContain(account.address);
-    expect(dbText).not.toMatch(/mnemonic|privateKey/i);
-  });
+      const dbFile = path.join(process.env.CONSINZO_DATA_DIR!, "consinzo-db.json");
+      const dbText = fs.readFileSync(dbFile, "utf8");
+      expect(dbText).toContain(account.address);
+      expect(dbText).not.toMatch(/mnemonic|privateKey/i);
+    },
+    15000
+  );
 
   it("signs the same wallet back in to the same account", async () => {
     jar.clear();

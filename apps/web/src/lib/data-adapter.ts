@@ -1503,6 +1503,176 @@ export async function createContestRecord(contest: StoredContest): Promise<Store
   return contest;
 }
 
+export async function writeAuditLog(input: {
+  actorId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  metadata?: Record<string, unknown>;
+}): Promise<void> {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    await supabase.from("admin_audit_logs").insert({
+      actor_id: input.actorId,
+      action: input.action,
+      target_type: input.targetType,
+      target_id: input.targetId,
+      metadata: input.metadata ?? {},
+    });
+    return;
+  }
+
+  const db = readDb();
+  db.adminAuditLogs.unshift({
+    id: crypto.randomUUID(),
+    actorId: input.actorId,
+    action: input.action,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    metadata: input.metadata ?? {},
+    createdAt: new Date().toISOString(),
+  });
+  writeDb(db);
+}
+
+export async function listAuditLogs(): Promise<StoredAuditLog[]> {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const { data } = await supabase
+      .from("admin_audit_logs")
+      .select("id, actor_id, action, target_type, target_id, metadata, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return (data ?? []).map((l) => ({
+      id: l.id,
+      actorId: l.actor_id,
+      action: l.action,
+      targetType: l.target_type,
+      targetId: l.target_id,
+      metadata: (l.metadata ?? {}) as Record<string, unknown>,
+      createdAt: l.created_at,
+    }));
+  }
+  return readDb().adminAuditLogs.slice(0, 50);
+}
+
+export async function updateContestRecord(
+  slug: string,
+  actorId: string,
+  isPlatformAdmin: boolean,
+  patch: {
+    status?: "draft" | "published" | "paused" | "cancelled" | "archived";
+    title?: string;
+    description?: string;
+    visibility?: "public" | "private";
+    rules?: string;
+    announcement?: { title: string; body: string };
+  }
+): Promise<StoredContest> {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+
+  if (env.isSupabaseConfigured && supabase) {
+    const { data: existing } = await supabase
+      .from("contests")
+      .select("id, slug, title, description, contest_type, visibility, starts_at, ends_at, organizer_id")
+      .eq("slug", slug)
+      .maybeSingle();
+
+    if (!existing) {
+      throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+    }
+    if (existing.organizer_id !== actorId && !isPlatformAdmin) {
+      throw new ConsinzoError("FORBIDDEN", "Only the competition organizer or platform admin can modify this contest.", 403);
+    }
+
+    const updatePayload: Record<string, unknown> = {};
+    if (patch.status) updatePayload.status = patch.status;
+    if (patch.title) updatePayload.title = patch.title;
+    if (patch.description) updatePayload.description = patch.description;
+    if (patch.visibility) updatePayload.visibility = patch.visibility;
+    if (patch.rules !== undefined) updatePayload.rules = patch.rules;
+
+    if (Object.keys(updatePayload).length > 0) {
+      const { error } = await supabase.from("contests").update(updatePayload).eq("id", existing.id);
+      if (error) {
+        throw new ConsinzoError("CONTEST_UPDATE_FAILED", error.message, 400);
+      }
+    }
+
+    if (patch.announcement) {
+      await supabase.from("contest_announcements").insert({
+        contest_id: existing.id,
+        author_id: actorId,
+        title: patch.announcement.title,
+        body: patch.announcement.body,
+      });
+    }
+
+    await writeAuditLog({
+      actorId,
+      action: "contest.updated",
+      targetType: "contest",
+      targetId: slug,
+      metadata: { patchKeys: Object.keys(patch) },
+    });
+
+    return {
+      slug: existing.slug,
+      title: patch.title ?? existing.title,
+      description: patch.description ?? existing.description,
+      contestType: existing.contest_type as StoredContest["contestType"],
+      visibility: (patch.visibility ?? existing.visibility) as StoredContest["visibility"],
+      status: patch.status,
+      startsAt: existing.starts_at,
+      endsAt: existing.ends_at,
+      challengeSlugs: [],
+      organizerId: existing.organizer_id,
+      registeredUserIds: [],
+    };
+  }
+
+  const db = readDb();
+  const contest = db.contests.find((c) => c.slug === slug);
+  if (!contest) {
+    throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+  }
+  if (contest.organizerId !== actorId && !isPlatformAdmin) {
+    throw new ConsinzoError(
+      "FORBIDDEN",
+      "Only the competition organizer or platform admin can modify this contest.",
+      403
+    );
+  }
+  if (patch.status) contest.status = patch.status;
+  if (patch.title) contest.title = patch.title;
+  if (patch.description) contest.description = patch.description;
+  if (patch.visibility) contest.visibility = patch.visibility;
+  if (patch.rules !== undefined) contest.rules = patch.rules;
+  if (patch.announcement) {
+    contest.announcements = contest.announcements ?? [];
+    contest.announcements.unshift({
+      id: `ann_${Date.now()}`,
+      title: patch.announcement.title,
+      body: patch.announcement.body,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  writeDb(db);
+
+  await writeAuditLog({
+    actorId,
+    action: "contest.updated",
+    targetType: "contest",
+    targetId: slug,
+    metadata: { patchKeys: Object.keys(patch) },
+  });
+
+  return contest;
+}
+
 export async function registerUserForContest(
   slug: string,
   userId: string
