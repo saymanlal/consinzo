@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { ExecutionMode, RoleName, SubmissionStatus } from "@consinzo/shared";
 import { ConsinzoError } from "@consinzo/shared";
+import { getAchievementMeta } from "./achievements";
 import { getPublicChallengeBySlug } from "./challenges";
 import { getServerEnv } from "./env";
 import {
@@ -15,6 +16,103 @@ import {
 } from "./store";
 import { getSupabaseAdminClient } from "./supabase";
 
+export interface StreakStats {
+  currentDays: number;
+  longestDays: number;
+}
+
+export function computeStreakStats(timestamps: string[], referenceNowMs = Date.now()): StreakStats {
+  const uniqueDays = Array.from(
+    new Set(
+      timestamps
+        .map((ts) => Date.parse(ts))
+        .filter((ms) => Number.isFinite(ms))
+        .map((ms) => {
+          const d = new Date(ms);
+          return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+        })
+    )
+  ).sort((a, b) => a - b);
+
+  if (uniqueDays.length === 0) return { currentDays: 0, longestDays: 0 };
+
+  const dayMs = 86_400_000;
+  let longest = 1;
+  let run = 1;
+  for (let i = 1; i < uniqueDays.length; i++) {
+    const cur = uniqueDays[i];
+    const prev = uniqueDays[i - 1];
+    if (cur !== undefined && prev !== undefined && cur - prev === dayMs) {
+      run += 1;
+      if (run > longest) longest = run;
+    } else {
+      run = 1;
+    }
+  }
+
+  const nowDate = new Date(referenceNowMs);
+  const todayUtc = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
+  const latestDay = uniqueDays[uniqueDays.length - 1];
+  let current = 0;
+  if (latestDay !== undefined && todayUtc - latestDay <= dayMs) {
+    current = 1;
+    for (let i = uniqueDays.length - 2; i >= 0; i--) {
+      const next = uniqueDays[i + 1];
+      const cur = uniqueDays[i];
+      if (next !== undefined && cur !== undefined && next - cur === dayMs) current += 1;
+      else break;
+    }
+  }
+  return { currentDays: current, longestDays: longest };
+}
+
+function collectMilestoneBadgeIds(params: {
+  passedSlugs: Set<string>;
+  isSecurityMission: boolean;
+  totalAttempts: number;
+  score: number;
+  totalPoints: number;
+  challengesCompleted: number;
+  securityMissionsCompleted: number;
+  streakLongestDays: number;
+}): string[] {
+  const ids: string[] = ["first-verified-pass"];
+  if (params.isSecurityMission) ids.push("security-defender");
+  if (params.totalAttempts === 1 && params.score >= 95) ids.push("zero-hint-purist");
+
+  if (params.passedSlugs.has("erc20-token-vault") && params.passedSlugs.has("erc721-royalty-nft")) {
+    ids.push("evm-token-architect");
+  }
+  if (
+    params.passedSlugs.has("constant-product-amm") &&
+    params.passedSlugs.has("erc4626-tokenized-vault")
+  ) {
+    ids.push("defi-protocol-builder");
+  }
+  if (params.passedSlugs.has("near-counter-contract") && params.passedSlugs.has("near-dao-voting")) {
+    ids.push("near-ts-architect");
+  }
+
+  const ecosystems = new Set<string>();
+  for (const slug of params.passedSlugs) {
+    const eco = getPublicChallengeBySlug(slug)?.manifest.ecosystem;
+    if (eco) ecosystems.add(eco);
+  }
+  if (ecosystems.has("ethereum-evm") && ecosystems.has("near")) {
+    ids.push("cross-chain-polyglot");
+  }
+
+  if (params.securityMissionsCompleted >= 5) ids.push("security-arena-specialist");
+  if (params.securityMissionsCompleted >= 10) ids.push("legend-grand-auditor");
+  if (params.totalPoints >= 10_000) ids.push("legend-10k-titan");
+  if (params.challengesCompleted >= 20) ids.push("legend-consummate-architect");
+
+  if (params.streakLongestDays >= 3) ids.push("streak-spark-3");
+  if (params.streakLongestDays >= 7) ids.push("streak-iron-7");
+  if (params.streakLongestDays >= 30) ids.push("streak-inferno-30");
+  return ids;
+}
+
 export interface PublicProfileView {
   id: string;
   email: string;
@@ -23,6 +121,7 @@ export interface PublicProfileView {
   bio: string;
   githubUrl: string;
   websiteUrl: string;
+  avatarUrl: string;
   roles: RoleName[];
   totalPoints: number;
   challengesCompleted: number;
@@ -117,6 +216,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
       bio: profile.bio ?? "",
       githubUrl: profile.github_url ?? "",
       websiteUrl: profile.website_url ?? "",
+      avatarUrl: profile.avatar_url ?? "",
       roles: roles.length > 0 ? roles : ["developer"],
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
@@ -139,6 +239,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
     bio: u.bio,
     githubUrl: u.githubUrl,
     websiteUrl: u.websiteUrl,
+    avatarUrl: u.avatarUrl ?? "",
     roles: u.roles,
     totalPoints: u.totalPoints,
     challengesCompleted: u.challengesCompleted,
@@ -151,16 +252,23 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
 
 export async function updateUserProfileSafe(
   userId: string,
-  updates: { displayName?: string; bio?: string; githubUrl?: string; websiteUrl?: string }
+  updates: {
+    displayName?: string;
+    bio?: string;
+    githubUrl?: string;
+    websiteUrl?: string;
+    avatarUrl?: string;
+  }
 ): Promise<PublicProfileView | null> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
-    const patch: Record<string, string> = { updated_at: new Date().toISOString() };
+    const patch: Record<string, string | null> = { updated_at: new Date().toISOString() };
     if (updates.displayName !== undefined) patch.display_name = updates.displayName;
     if (updates.bio !== undefined) patch.bio = updates.bio;
     if (updates.githubUrl !== undefined) patch.github_url = updates.githubUrl;
     if (updates.websiteUrl !== undefined) patch.website_url = updates.websiteUrl;
+    if (updates.avatarUrl !== undefined) patch.avatar_url = updates.avatarUrl || null;
 
     await supabase.from("profiles").update(patch).eq("id", userId);
     return getUserProfileById(userId);
@@ -173,6 +281,7 @@ export async function updateUserProfileSafe(
   if (updates.bio !== undefined) user.bio = updates.bio;
   if (updates.githubUrl !== undefined) user.githubUrl = updates.githubUrl;
   if (updates.websiteUrl !== undefined) user.websiteUrl = updates.websiteUrl;
+  if (updates.avatarUrl !== undefined) user.avatarUrl = updates.avatarUrl || undefined;
   writeDb(db);
   return getUserProfileById(userId);
 }
@@ -376,19 +485,21 @@ export async function saveEvaluatedSubmission(
       .eq("id", submission.userId)
       .maybeSingle();
 
+    let nextPoints = Number(profile?.total_points ?? 0);
+    let nextCompleted = Number(profile?.challenges_completed ?? 0);
+    let nextSec = Number(profile?.security_missions_completed ?? 0);
+
     if (profile) {
-      const nextPoints =
+      nextPoints =
         submission.score > previousBest
-          ? Math.round(Number(profile.total_points ?? 0) + (submission.score - previousBest))
-          : Number(profile.total_points ?? 0);
-      const nextCompleted =
-        submission.passed && !previouslyPassed
-          ? Number(profile.challenges_completed ?? 0) + 1
-          : Number(profile.challenges_completed ?? 0);
-      const nextSec =
+          ? Math.round(nextPoints + (submission.score - previousBest))
+          : nextPoints;
+      nextCompleted =
+        submission.passed && !previouslyPassed ? nextCompleted + 1 : nextCompleted;
+      nextSec =
         submission.passed && !previouslyPassed && options.isSecurityMission
-          ? Number(profile.security_missions_completed ?? 0) + 1
-          : Number(profile.security_missions_completed ?? 0);
+          ? nextSec + 1
+          : nextSec;
 
       await supabase
         .from("profiles")
@@ -402,53 +513,54 @@ export async function saveEvaluatedSubmission(
     }
 
     if (submission.passed) {
+      const { data: userPassedRows } = await supabase
+        .from("submissions")
+        .select("created_at, challenges!inner(slug)")
+        .eq("user_id", submission.userId)
+        .eq("passed", true);
+
+      const passedSlugs = new Set<string>([submission.challengeSlug]);
+      const passedDates: string[] = [submission.createdAt];
+      for (const r of (userPassedRows ?? []) as Array<Record<string, unknown>>) {
+        const ch = (Array.isArray(r.challenges) ? r.challenges[0] : r.challenges) as
+          | { slug?: string }
+          | undefined;
+        if (ch?.slug) passedSlugs.add(ch.slug);
+        if (r.created_at) passedDates.push(String(r.created_at));
+      }
+      const streak = computeStreakStats(passedDates);
+      const badgeIds = collectMilestoneBadgeIds({
+        passedSlugs,
+        isSecurityMission: options.isSecurityMission,
+        totalAttempts,
+        score: submission.score,
+        totalPoints: nextPoints,
+        challengesCompleted: nextCompleted,
+        securityMissionsCompleted: nextSec,
+        streakLongestDays: streak.longestDays,
+      });
+
+      await supabase.from("achievements").upsert(
+        badgeIds.map((id) => {
+          const meta = getAchievementMeta(id);
+          return {
+            id: meta.id,
+            title: meta.title,
+            description: meta.description,
+            criteria_type: `server_verified_${meta.rarity.toLowerCase()}`,
+          };
+        }),
+        { onConflict: "id" }
+      );
+
       await supabase.from("user_achievements").upsert(
-        {
+        badgeIds.map((achievementId) => ({
           user_id: submission.userId,
-          achievement_id: "first-verified-pass",
+          achievement_id: achievementId,
           submission_id: submission.id,
-        },
+        })),
         { onConflict: "user_id,achievement_id" }
       );
-      if (options.isSecurityMission) {
-        await supabase.from("user_achievements").upsert(
-          {
-            user_id: submission.userId,
-            achievement_id: "security-defender",
-            submission_id: submission.id,
-          },
-          { onConflict: "user_id,achievement_id" }
-        );
-      }
-      if (
-        submission.challengeSlug === "near-counter-contract" ||
-        submission.challengeSlug === "near-dao-voting"
-      ) {
-        const { data: passedNearRows } = await supabase
-          .from("submissions")
-          .select("challenges!inner(slug)")
-          .eq("user_id", submission.userId)
-          .eq("passed", true)
-          .in("challenges.slug", ["near-counter-contract", "near-dao-voting"]);
-        const nearSet = new Set(
-          (passedNearRows ?? []).map((r: Record<string, unknown>) => {
-            const ch = (Array.isArray(r.challenges) ? r.challenges[0] : r.challenges) as
-              | { slug?: string }
-              | undefined;
-            return ch?.slug ?? "";
-          })
-        );
-        if (nearSet.has("near-counter-contract") && nearSet.has("near-dao-voting")) {
-          await supabase.from("user_achievements").upsert(
-            {
-              user_id: submission.userId,
-              achievement_id: "near-ts-architect",
-              submission_id: submission.id,
-            },
-            { onConflict: "user_id,achievement_id" }
-          );
-        }
-      }
     }
 
     // Update active Supabase contest_scores if user is registered in an active contest containing this challenge
@@ -575,7 +687,9 @@ export async function saveEvaluatedSubmission(
       if (options.isSecurityMission) {
         user.securityMissionsCompleted += 1;
       }
+    }
 
+    if (submission.passed) {
       const award = (achievementId: string) => {
         if (
           !db.achievements.some(
@@ -590,24 +704,25 @@ export async function saveEvaluatedSubmission(
         }
       };
 
-      award("first-verified-pass");
-      if (options.isSecurityMission) {
-        award("security-defender");
-      }
       const passedSlugs = new Set(
         db.unlocks.filter((u) => u.userId === user.id && u.passed).map((u) => u.challengeSlug)
       );
-      if (passedSlugs.has("erc20-token-vault") && passedSlugs.has("erc721-royalty-nft")) {
-        award("evm-token-architect");
-      }
-      if (passedSlugs.has("constant-product-amm") && passedSlugs.has("erc4626-tokenized-vault")) {
-        award("defi-protocol-builder");
-      }
-      if (passedSlugs.has("near-counter-contract") && passedSlugs.has("near-dao-voting")) {
-        award("near-ts-architect");
-      }
-      if (user.securityMissionsCompleted >= 5) {
-        award("security-arena-specialist");
+      const passedDates = db.submissions
+        .filter((s) => s.userId === user.id && s.passed)
+        .map((s) => s.createdAt);
+      const streak = computeStreakStats(passedDates);
+      const badgeIds = collectMilestoneBadgeIds({
+        passedSlugs,
+        isSecurityMission: options.isSecurityMission,
+        totalAttempts: unlock.attempts,
+        score: submission.score,
+        totalPoints: user.totalPoints,
+        challengesCompleted: user.challengesCompleted,
+        securityMissionsCompleted: user.securityMissionsCompleted,
+        streakLongestDays: streak.longestDays,
+      });
+      for (const badgeId of badgeIds) {
+        award(badgeId);
       }
     }
 
@@ -689,21 +804,28 @@ export async function getUserDashboardState(userId: string): Promise<{
   unlocks: StoredUnlock[];
   achievements: Array<{ achievementId: string; awardedAt: string }>;
   bookmarks: string[];
+  streak: StreakStats;
 }> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
-    const [{ data: unlockRows }, { data: achRows }, { data: bmRows }] = await Promise.all([
-      supabase
-        .from("challenge_unlocks")
-        .select("solution_unlocked, unlocked_at, challenges(slug)")
-        .eq("user_id", userId),
-      supabase
-        .from("user_achievements")
-        .select("achievement_id, awarded_at")
-        .eq("user_id", userId),
-      supabase.from("bookmarks").select("challenges(slug)").eq("user_id", userId),
-    ]);
+    const [{ data: unlockRows }, { data: achRows }, { data: bmRows }, { data: subDateRows }] =
+      await Promise.all([
+        supabase
+          .from("challenge_unlocks")
+          .select("solution_unlocked, unlocked_at, challenges(slug)")
+          .eq("user_id", userId),
+        supabase
+          .from("user_achievements")
+          .select("achievement_id, awarded_at")
+          .eq("user_id", userId),
+        supabase.from("bookmarks").select("challenges(slug)").eq("user_id", userId),
+        supabase
+          .from("submissions")
+          .select("created_at")
+          .eq("user_id", userId)
+          .eq("passed", true),
+      ]);
 
     return {
       unlocks: (unlockRows ?? []).map((r: Record<string, unknown>) => {
@@ -732,6 +854,9 @@ export async function getUserDashboardState(userId: string): Promise<{
           return chal?.slug ?? "";
         })
         .filter(Boolean),
+      streak: computeStreakStats(
+        (subDateRows ?? []).map((s: Record<string, unknown>) => String(s.created_at ?? ""))
+      ),
     };
   }
 
@@ -742,6 +867,9 @@ export async function getUserDashboardState(userId: string): Promise<{
       .filter((a) => a.userId === userId)
       .map((a) => ({ achievementId: a.achievementId, awardedAt: a.awardedAt })),
     bookmarks: db.bookmarks.filter((b) => b.userId === userId).map((b) => b.challengeSlug),
+    streak: computeStreakStats(
+      db.submissions.filter((s) => s.userId === userId && s.passed).map((s) => s.createdAt)
+    ),
   };
 }
 
@@ -874,9 +1002,11 @@ export interface PublicDeveloperPortfolio {
   bio: string;
   githubUrl: string;
   websiteUrl: string;
+  avatarUrl: string;
   totalPoints: number;
   challengesCompleted: number;
   securityMissionsCompleted: number;
+  streak: StreakStats;
   joinedAt: string;
   completedChallenges: Array<{ slug: string; title: string; difficulty: string; category: string }>;
   achievements: Array<{ achievementId: string; awardedAt: string }>;
@@ -899,21 +1029,27 @@ export async function getPublicDeveloperPortfolio(
       .maybeSingle();
     if (!profile) return null;
 
-    const [{ data: unlockRows }, { data: achRows }, { data: entryRows }] = await Promise.all([
-      supabase
-        .from("challenge_unlocks")
-        .select("solution_unlocked, challenges(slug, title, difficulty, category_id)")
-        .eq("user_id", profile.id)
-        .eq("solution_unlocked", true),
-      supabase
-        .from("user_achievements")
-        .select("achievement_id, awarded_at")
-        .eq("user_id", profile.id),
-      supabase
-        .from("contest_entries")
-        .select("contests(slug, title)")
-        .eq("user_id", profile.id),
-    ]);
+    const [{ data: unlockRows }, { data: achRows }, { data: entryRows }, { data: subDateRows }] =
+      await Promise.all([
+        supabase
+          .from("challenge_unlocks")
+          .select("solution_unlocked, challenges(slug, title, difficulty, category_id)")
+          .eq("user_id", profile.id)
+          .eq("solution_unlocked", true),
+        supabase
+          .from("user_achievements")
+          .select("achievement_id, awarded_at")
+          .eq("user_id", profile.id),
+        supabase
+          .from("contest_entries")
+          .select("contests(slug, title)")
+          .eq("user_id", profile.id),
+        supabase
+          .from("submissions")
+          .select("created_at")
+          .eq("user_id", profile.id)
+          .eq("passed", true),
+      ]);
 
     return {
       username: profile.username,
@@ -921,9 +1057,13 @@ export async function getPublicDeveloperPortfolio(
       bio: profile.bio ?? "",
       githubUrl: profile.github_url ?? "",
       websiteUrl: profile.website_url ?? "",
+      avatarUrl: profile.avatar_url ?? "",
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
       securityMissionsCompleted: profile.security_missions_completed ?? 0,
+      streak: computeStreakStats(
+        (subDateRows ?? []).map((s: Record<string, unknown>) => String(s.created_at ?? ""))
+      ),
       joinedAt: profile.created_at,
       completedChallenges: (unlockRows ?? []).map((r: Record<string, unknown>) => {
         const ch = (Array.isArray(r.challenges) ? r.challenges[0] : r.challenges) as
@@ -973,9 +1113,13 @@ export async function getPublicDeveloperPortfolio(
     bio: user.bio,
     githubUrl: user.githubUrl,
     websiteUrl: user.websiteUrl,
+    avatarUrl: user.avatarUrl ?? "",
     totalPoints: user.totalPoints,
     challengesCompleted: user.challengesCompleted,
     securityMissionsCompleted: user.securityMissionsCompleted,
+    streak: computeStreakStats(
+      db.submissions.filter((s) => s.userId === user.id && s.passed).map((s) => s.createdAt)
+    ),
     joinedAt: user.createdAt,
     completedChallenges,
     achievements: db.achievements

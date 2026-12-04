@@ -1,0 +1,64 @@
+import { ImageResponse } from "next/og";
+import { renderBadgeOgCard } from "@/components/badge-og-card";
+import { getAchievementMeta } from "@/lib/achievements";
+import { getPublicDeveloperPortfolio } from "@/lib/data-adapter";
+
+export const dynamic = "force-dynamic";
+
+const SAFE_USERNAME = /^[a-z0-9_-]{3,32}$/;
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const rawUser = (searchParams.get("username") ?? "").trim().toLowerCase();
+  const badgeId = (searchParams.get("badge") ?? "").trim();
+  const format = searchParams.get("format") === "square" ? "square" : "landscape";
+  const download = searchParams.get("download") === "1";
+
+  const width = format === "square" ? 1080 : 1200;
+  const height = format === "square" ? 1080 : 630;
+
+  const portfolio = SAFE_USERNAME.test(rawUser)
+    ? await getPublicDeveloperPortfolio(rawUser)
+    : null;
+  const meta = badgeId ? getAchievementMeta(badgeId) : null;
+
+  const displayName = portfolio?.displayName ?? (rawUser ? `@${rawUser}` : "Verified Builder");
+  const handle = portfolio ? `@${portfolio.username}` : rawUser ? `@${rawUser}` : "@consinzo";
+  const earnedEntry =
+    badgeId && portfolio
+      ? portfolio.achievements.find((a) => a.achievementId === badgeId)
+      : undefined;
+
+  const stats = portfolio
+    ? [
+        { label: "VERIFIED PTS", value: portfolio.totalPoints.toLocaleString("en-US") },
+        { label: "PASSED", value: String(portfolio.challengesCompleted) },
+        { label: "AUDITS", value: String(portfolio.securityMissionsCompleted) },
+        { label: "BADGES", value: String(portfolio.achievements.length) },
+      ]
+    : [
+        { label: "PLATFORM", value: "CONSINZO" },
+        { label: "EXECUTION", value: "EVM + NEAR" },
+        { label: "GRADING", value: "HIDDEN SUITES" },
+      ];
+
+  const filename = `consinzo-${badgeId || "profile"}-${portfolio?.username || "card"}.png`;
+
+  const response = new ImageResponse(
+    renderBadgeOgCard({
+      meta,
+      displayName,
+      handle,
+      awardedAt: earnedEntry?.awardedAt,
+      isSquare: format === "square",
+      stats,
+    }),
+    { width, height }
+  );
+
+  response.headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
+  if (download) {
+    response.headers.set("Content-Disposition", `attachment; filename="${filename}"`);
+  }
+  return response;
+}

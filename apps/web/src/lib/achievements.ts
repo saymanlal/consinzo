@@ -6,7 +6,26 @@ export type AchievementIcon =
   | "swords"
   | "trophy"
   | "braces"
-  | "star";
+  | "star"
+  | "flame"
+  | "zap"
+  | "crown"
+  | "gem"
+  | "sparkles"
+  | "target"
+  | "layers";
+
+export type AchievementRarity = "Core" | "Rare" | "Epic" | "Streak" | "Legend";
+
+export type AchievementTrack =
+  | "Milestone"
+  | "Engineering"
+  | "Security"
+  | "DeFi"
+  | "Competition"
+  | "Ecosystem"
+  | "Streak"
+  | "Mastery";
 
 export interface AchievementMeta {
   id: string;
@@ -14,75 +33,222 @@ export interface AchievementMeta {
   description: string;
   /** Short line used in share captions: what the holder actually did. */
   feat: string;
+  /** Concise unlock condition shown on 3D inspection cards. */
+  criteria: string;
   icon: AchievementIcon;
-  /** Two CSS colours for the medallion gradient. */
+  /** Primary & secondary metallic/foil gradient stops. */
   colors: [string, string];
-  track: "Milestone" | "Engineering" | "Security" | "DeFi" | "Competition" | "Ecosystem";
+  /** Tertiary prismatic highlight stop for Rare/Legend holographic rim. */
+  foilColor: string;
+  rarity: AchievementRarity;
+  track: AchievementTrack;
+  /** Serialized collector stamp prefix on 3D card & PNG export. */
+  code: string;
 }
+
+export const RARITY_ORDER: Record<AchievementRarity, number> = {
+  Legend: 5,
+  Streak: 4,
+  Epic: 3,
+  Rare: 2,
+  Core: 1,
+};
 
 export const ACHIEVEMENT_CATALOG: Record<string, AchievementMeta> = {
   "first-verified-pass": {
     id: "first-verified-pass",
     title: "First Verified Pass",
     description: "Passed all public and hidden evaluation tests on an engineering challenge.",
-    feat: "passed my first smart-contract challenge against both public and hidden test suites",
+    feat: "passed my first smart contract challenge against public and hidden test suites",
+    criteria: "Pass 1 verified challenge",
     icon: "check",
     colors: ["#34d399", "#22d3ee"],
+    foilColor: "#a7f3d0",
+    rarity: "Core",
     track: "Milestone",
-  },
-  "evm-token-architect": {
-    id: "evm-token-architect",
-    title: "Token Standard Architect",
-    description: "Completed ERC-20 and ERC-721 engineering challenges with verified tests.",
-    feat: "implemented ERC-20 and ERC-721 from scratch and passed the verified test suites",
-    icon: "coins",
-    colors: ["#fbbf24", "#f97316"],
-    track: "Engineering",
-  },
-  "security-defender": {
-    id: "security-defender",
-    title: "Invariant Defender",
-    description: "Identified and patched a critical smart contract vulnerability.",
-    feat: "found and patched a critical smart-contract vulnerability",
-    icon: "shield",
-    colors: ["#fb7185", "#a855f7"],
-    track: "Security",
-  },
-  "defi-protocol-builder": {
-    id: "defi-protocol-builder",
-    title: "DeFi Protocol Architect",
-    description: "Completed Constant Product AMM and ERC-4626 Yield Vault challenges.",
-    feat: "built a constant-product AMM and an ERC-4626 vault that hold their invariants",
-    icon: "landmark",
-    colors: ["#22d3ee", "#6366f1"],
-    track: "DeFi",
-  },
-  "security-arena-specialist": {
-    id: "security-arena-specialist",
-    title: "Security Arena Specialist",
-    description: "Completed 5 or more validated Security Arena missions.",
-    feat: "cleared 5+ exploit-and-patch security missions",
-    icon: "swords",
-    colors: ["#f43f5e", "#f59e0b"],
-    track: "Security",
+    code: "CZ-M01",
   },
   "contest-competitor": {
     id: "contest-competitor",
     title: "Contest Competitor",
     description: "Registered and scored in a timed CONSINZO engineering competition.",
-    feat: "scored in a timed smart-contract engineering competition",
+    feat: "scored in a timed smart contract engineering competition",
+    criteria: "Score > 0 in an active contest",
     icon: "trophy",
     colors: ["#a78bfa", "#ec4899"],
+    foilColor: "#f5d0fe",
+    rarity: "Core",
     track: "Competition",
+    code: "CZ-C02",
+  },
+  "evm-token-architect": {
+    id: "evm-token-architect",
+    title: "Token Standard Architect",
+    description: "Completed ERC-20 and ERC-721 engineering challenges with verified tests.",
+    feat: "implemented ERC-20 and ERC-721 from scratch and passed hidden verification",
+    criteria: "Pass ERC-20 Vault + ERC-721 Royalty NFT",
+    icon: "coins",
+    colors: ["#fbbf24", "#f97316"],
+    foilColor: "#fde68a",
+    rarity: "Rare",
+    track: "Engineering",
+    code: "CZ-R03",
+  },
+  "security-defender": {
+    id: "security-defender",
+    title: "Invariant Defender",
+    description: "Identified and patched a critical smart contract vulnerability.",
+    feat: "reproduced and patched a critical smart contract exploit",
+    criteria: "Clear 1 Security Arena mission",
+    icon: "shield",
+    colors: ["#fb7185", "#a855f7"],
+    foilColor: "#fecdd3",
+    rarity: "Rare",
+    track: "Security",
+    code: "CZ-R04",
+  },
+  "defi-protocol-builder": {
+    id: "defi-protocol-builder",
+    title: "DeFi Protocol Architect",
+    description: "Completed Constant Product AMM and ERC-4626 Yield Vault challenges.",
+    feat: "built a constant-product AMM and an ERC-4626 vault holding mathematical invariants",
+    criteria: "Pass Constant Product AMM + ERC-4626 Vault",
+    icon: "landmark",
+    colors: ["#22d3ee", "#6366f1"],
+    foilColor: "#bae6fd",
+    rarity: "Rare",
+    track: "DeFi",
+    code: "CZ-R05",
   },
   "near-ts-architect": {
     id: "near-ts-architect",
     title: "NEAR TypeScript Engineer",
     description: "Completed NEAR Counter and NEAR Weighted DAO Voting challenges.",
-    feat: "shipped NEAR smart contracts in TypeScript, including weighted DAO voting",
+    feat: "shipped NEAR smart contracts in TypeScript including weighted DAO governance",
+    criteria: "Pass NEAR Counter + NEAR DAO Voting",
     icon: "braces",
     colors: ["#2dd4bf", "#84cc16"],
+    foilColor: "#99f6e4",
+    rarity: "Rare",
     track: "Ecosystem",
+    code: "CZ-R06",
+  },
+  "zero-hint-purist": {
+    id: "zero-hint-purist",
+    title: "One-Shot Purist",
+    description: "Scored 95 or higher on the very first evaluated submission of a challenge.",
+    feat: "cleared a full hidden evaluation suite with 95+ points on the first attempt",
+    criteria: "Score 95+ on Attempt #1",
+    icon: "target",
+    colors: ["#38bdf8", "#818cf8"],
+    foilColor: "#e0f2fe",
+    rarity: "Rare",
+    track: "Engineering",
+    code: "CZ-R07",
+  },
+  "cross-chain-polyglot": {
+    id: "cross-chain-polyglot",
+    title: "Cross-Chain Polyglot",
+    description: "Shipped verified smart contracts on both Ethereum EVM (Solidity) and NEAR (TypeScript).",
+    feat: "passed verified contract engineering suites across both EVM Solidity and NEAR TypeScript",
+    criteria: "Pass EVM + NEAR challenges",
+    icon: "layers",
+    colors: ["#2dd4bf", "#3b82f6"],
+    foilColor: "#a5f3fc",
+    rarity: "Epic",
+    track: "Ecosystem",
+    code: "CZ-E08",
+  },
+  "security-arena-specialist": {
+    id: "security-arena-specialist",
+    title: "Security Arena Specialist",
+    description: "Completed 5 or more validated Security Arena missions.",
+    feat: "cleared 5+ exploit-and-patch security missions under hidden adversarial tests",
+    criteria: "Clear 5+ Security Arena missions",
+    icon: "swords",
+    colors: ["#f43f5e", "#f59e0b"],
+    foilColor: "#fda4af",
+    rarity: "Epic",
+    track: "Security",
+    code: "CZ-E09",
+  },
+  "streak-spark-3": {
+    id: "streak-spark-3",
+    title: "3-Day Build Streak",
+    description: "Maintained verified passing smart-contract commits across 3 consecutive UTC days.",
+    feat: "held a 3-day streak of verified smart contract builds",
+    criteria: "3 consecutive UTC days with a pass",
+    icon: "flame",
+    colors: ["#fb923c", "#ef4444"],
+    foilColor: "#fed7aa",
+    rarity: "Streak",
+    track: "Streak",
+    code: "CZ-S03",
+  },
+  "streak-iron-7": {
+    id: "streak-iron-7",
+    title: "7-Day Iron Streak",
+    description: "Sustained a full 7-day unbroken streak of verified engineering passes.",
+    feat: "maintained an unbroken 7-day streak shipping verified protocol code",
+    criteria: "7 consecutive UTC days with a pass",
+    icon: "zap",
+    colors: ["#f59e0b", "#dc2626"],
+    foilColor: "#fef08a",
+    rarity: "Streak",
+    track: "Streak",
+    code: "CZ-S07",
+  },
+  "streak-inferno-30": {
+    id: "streak-inferno-30",
+    title: "30-Day Chain Inferno",
+    description: "Unstoppable 30-day streak shipping server-verified smart contracts every single day.",
+    feat: "locked in a rare 30-day unbroken daily streak of verified contract engineering",
+    criteria: "30 consecutive UTC days with a pass",
+    icon: "flame",
+    colors: ["#fde047", "#f43f5e"],
+    foilColor: "#fef9c3",
+    rarity: "Streak",
+    track: "Streak",
+    code: "CZ-S30",
+  },
+  "legend-grand-auditor": {
+    id: "legend-grand-auditor",
+    title: "Grand Protocol Auditor",
+    description: "Elite legend tier awarded for clearing 10+ Security Arena exploit and defense missions.",
+    feat: "reached Grand Protocol Auditor by clearing 10+ live exploit and invariant missions",
+    criteria: "Clear 10+ Security Arena missions",
+    icon: "crown",
+    colors: ["#facc15", "#a855f7"],
+    foilColor: "#fef08a",
+    rarity: "Legend",
+    track: "Security",
+    code: "CZ-L10",
+  },
+  "legend-10k-titan": {
+    id: "legend-10k-titan",
+    title: "10K Verified Titan",
+    description: "Crossed 10,000 server-verified engineering points across hidden test evaluations.",
+    feat: "crossed 10,000 verified engineering points across compiled hidden test evaluations",
+    criteria: "Earn 10,000+ verified points",
+    icon: "gem",
+    colors: ["#e879f9", "#22d3ee"],
+    foilColor: "#f5d0fe",
+    rarity: "Legend",
+    track: "Mastery",
+    code: "CZ-L99",
+  },
+  "legend-consummate-architect": {
+    id: "legend-consummate-architect",
+    title: "Consummate Sovereign",
+    description: "Hall-of-Fame Legend crest for passing 20+ verified challenges across protocols & security.",
+    feat: "attained Consummate Sovereign after passing 20+ verified protocol & security challenges",
+    criteria: "Pass 20+ verified challenges",
+    icon: "sparkles",
+    colors: ["#fef08a", "#06b6d4"],
+    foilColor: "#ffffff",
+    rarity: "Legend",
+    track: "Mastery",
+    code: "CZ-L00",
   },
 };
 
@@ -95,9 +261,13 @@ export function getAchievementMeta(id: string): AchievementMeta {
       title: id,
       description: "Server-verified CONSINZO engineering milestone.",
       feat: "earned a server-verified engineering milestone",
+      criteria: "Verified challenge evaluation",
       icon: "star",
       colors: ["#a1a1aa", "#52525b"],
+      foilColor: "#e4e4e7",
+      rarity: "Core",
       track: "Milestone",
+      code: "CZ-VER",
     }
   );
 }

@@ -3,9 +3,10 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Bookmark, CheckCircle2, Code2, ExternalLink, History, Lock } from "lucide-react";
+import { Bookmark, Code2, ExternalLink, Flame, History, Lock } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
-import { getAchievementMeta } from "@/lib/achievements";
+import { Avatar } from "@/components/avatar";
+import { BadgeShowcase } from "@/components/badge-showcase";
 
 export default function DashboardPage() {
   const [subFilter, setSubFilter] = useState<"all" | "passed" | "failed">("all");
@@ -58,17 +59,26 @@ export default function DashboardPage() {
   const unlocks = meData.unlocks ?? [];
   const achievements = meData.achievements ?? [];
   const bookmarks: string[] = meData.bookmarks ?? [];
+  const streak = meData.streak ?? { currentDays: 0, longestDays: 0 };
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-6">
-        <div>
-          <h1 className="text-2xl font-semibold text-zinc-950">
-            Developer Dashboard — {user.displayName}
-          </h1>
-          <p className="mt-1 font-mono text-xs text-zinc-500">
-            @{user.username} · {user.email}
-          </p>
+        <div className="flex items-center gap-3.5">
+          <Avatar
+            username={user.username}
+            displayName={user.displayName}
+            avatarUrl={user.avatarUrl}
+            className="h-12 w-12 text-base"
+          />
+          <div>
+            <h1 className="text-2xl font-semibold text-zinc-950">
+              Developer Dashboard — {user.displayName}
+            </h1>
+            <p className="mt-1 font-mono text-xs text-zinc-500">
+              @{user.username} · {user.email}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -108,7 +118,15 @@ export default function DashboardPage() {
           </div>
         </Card>
         <Card className="p-4">
-          <div className="text-xs text-zinc-500">Verified Badges</div>
+          <div className="flex items-center justify-between text-xs text-zinc-500">
+            <span>Verified Badges</span>
+            {streak.currentDays > 0 && (
+              <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold text-orange-600">
+                <Flame className="h-3 w-3" />
+                {streak.currentDays}d
+              </span>
+            )}
+          </div>
           <div className="mt-1 font-mono text-2xl font-semibold text-zinc-950">
             {achievements.length}
           </div>
@@ -183,41 +201,6 @@ export default function DashboardPage() {
         <div className="space-y-6">
           <Card className="p-5">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
-              <Award className="h-4 w-4 text-amber-600" />
-              Verified Achievements
-            </div>
-            <div className="mt-3 space-y-2 text-xs">
-              {achievements.length === 0 ? (
-                <p className="text-zinc-500">
-                  Pass challenges to earn server-verified achievements.
-                </p>
-              ) : (
-                achievements.map((a: { achievementId: string; awardedAt: string }) => {
-                  const meta = getAchievementMeta(a.achievementId);
-                  return (
-                    <div
-                      key={a.achievementId}
-                      className="rounded border border-zinc-200 p-2.5 space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 font-semibold text-zinc-950">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                          {meta.title}
-                        </span>
-                        <span className="text-[11px] text-zinc-500 shrink-0">
-                          {new Date(a.awardedAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-zinc-600">{meta.description}</p>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </Card>
-
-          <Card className="p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
               <Bookmark className="h-4 w-4 text-zinc-700" />
               Bookmarked Challenges ({bookmarks.length})
             </div>
@@ -266,6 +249,20 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+
+      <section className="cz-dark rounded-2xl border border-zinc-800 p-6 shadow-xl">
+        <BadgeShowcase
+          profile={{
+            username: user.username,
+            displayName: user.displayName,
+            totalPoints: user.totalPoints,
+            challengesCompleted: user.challengesCompleted,
+            securityMissionsCompleted: user.securityMissionsCompleted,
+            streakDays: streak.currentDays,
+          }}
+          earned={achievements}
+        />
+      </section>
     </div>
   );
 }

@@ -34,12 +34,28 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     ? `${sharedBadge.description} Verified on ${SITE.name}.`
     : `${portfolio.displayName} on ${SITE.name}: ${portfolio.challengesCompleted} challenges passed, ${portfolio.securityMissionsCompleted} security missions cleared, ${portfolio.totalPoints} verified points, ${portfolio.achievements.length} badges.`;
   const path = `/u/${portfolio.username}`;
+  const cardImage = sharedBadge
+    ? `/api/v1/badges/image?username=${encodeURIComponent(portfolio.username)}&badge=${encodeURIComponent(sharedBadge.id)}`
+    : `/u/${portfolio.username}/opengraph-image`;
+
   return {
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { type: "profile", title, description, url: path, siteName: SITE.name },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: {
+      type: "profile",
+      title,
+      description,
+      url: sharedBadge ? `${path}?badge=${sharedBadge.id}` : path,
+      siteName: SITE.name,
+      images: [{ url: cardImage, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [cardImage],
+    },
   };
 }
 
@@ -61,7 +77,11 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
       <Container className="py-10 sm:py-14">
         <header className="cz-card p-6 sm:p-8">
           <div className="flex flex-wrap items-start gap-5">
-            <Avatar username={portfolio.username} displayName={portfolio.displayName} />
+            <Avatar
+              username={portfolio.username}
+              displayName={portfolio.displayName}
+              avatarUrl={portfolio.avatarUrl}
+            />
             <div className="min-w-0 flex-1">
               <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                 {portfolio.displayName}
@@ -111,6 +131,7 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
               totalPoints: portfolio.totalPoints,
               challengesCompleted: portfolio.challengesCompleted,
               securityMissionsCompleted: portfolio.securityMissionsCompleted,
+              streakDays: portfolio.streak.currentDays,
             }}
             earned={portfolio.achievements}
             highlightId={badge}

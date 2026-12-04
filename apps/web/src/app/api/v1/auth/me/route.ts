@@ -18,6 +18,7 @@ export async function GET() {
       bio: profile?.bio ?? "",
       githubUrl: profile?.githubUrl ?? "",
       websiteUrl: profile?.websiteUrl ?? "",
+      avatarUrl: profile?.avatarUrl ?? "",
       totalPoints: profile?.totalPoints ?? 0,
       challengesCompleted: profile?.challengesCompleted ?? 0,
       securityMissionsCompleted: profile?.securityMissionsCompleted ?? 0,
@@ -30,5 +31,6 @@ export async function GET() {
     unlocks: state.unlocks,
     achievements: state.achievements,
     bookmarks: state.bookmarks,
+    streak: state.streak,
   });
 }

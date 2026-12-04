@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENT_CATALOG } from "./achievements";
+import { AVATAR_PRESETS, getAvatarPreset, isValidAvatarValue } from "./avatars";
+import { computeStreakStats } from "./data-adapter";
 import {
   buildCaption,
+  buildRedditBody,
   buildShareTitle,
   CAPTION_TONES,
   SHARE_PLATFORMS,
+  toUnicodeBold,
   type ShareSubject,
 } from "./share";
 
@@ -15,19 +19,28 @@ const base: ShareSubject = {
   totalPoints: 1850,
   challengesCompleted: 12,
   securityMissionsCompleted: 5,
-  badgeCount: 4,
+  badgeCount: 6,
+  streakDays: 7,
 };
 
-describe("Share captions", () => {
-  it("stay inside every network's length budget, link included, for every badge and tone", () => {
+describe("Share captions & badge formatting", () => {
+  it("stays inside free-tier character limits for every network, badge, and tone", () => {
     const subjects: ShareSubject[] = [
       base,
-      { ...base, totalPoints: 0, challengesCompleted: 0, securityMissionsCompleted: 0, badgeCount: 0 },
+      {
+        ...base,
+        totalPoints: 0,
+        challengesCompleted: 0,
+        securityMissionsCompleted: 0,
+        badgeCount: 0,
+        streakDays: 0,
+      },
       ...Object.values(ACHIEVEMENT_CATALOG).map((m) => ({
         ...base,
-        badge: { title: m.title, feat: m.feat, track: m.track },
+        badge: { title: m.title, feat: m.feat, track: m.track, rarity: m.rarity },
       })),
     ];
+
     for (const subject of subjects) {
       for (const platform of SHARE_PLATFORMS) {
         for (const tone of CAPTION_TONES) {
@@ -38,13 +51,27 @@ describe("Share captions", () => {
           );
           expect(caption.trim().length).toBeGreaterThan(10);
           expect(caption).not.toMatch(/undefined|NaN|\[object/);
+          // Strictly forbid -- / em-dash / en-dash and markdown ** or __ bold
+          expect(caption).not.toMatch(/--|—|–/);
+          expect(caption).not.toContain("**");
+          expect(caption).not.toContain("__");
+          // First line uses Unicode Mathematical Bold characters
+          const firstLine = caption.split("\n")[0];
+          expect(firstLine).toMatch(/[\u{1D5D4}-\u{1D7F5}]/u);
         }
       }
     }
   });
 
-  it("only states numbers the profile has, and never invents activity for a new account", () => {
-    const fresh = { ...base, totalPoints: 0, challengesCompleted: 0, securityMissionsCompleted: 0, badgeCount: 0 };
+  it("only states verified numbers and never invents activity for a fresh profile", () => {
+    const fresh: ShareSubject = {
+      ...base,
+      totalPoints: 0,
+      challengesCompleted: 0,
+      securityMissionsCompleted: 0,
+      badgeCount: 0,
+      streakDays: 0,
+    };
     for (const tone of CAPTION_TONES) {
       const caption = buildCaption(fresh, "linkedin", tone.id, url);
       expect(caption).not.toMatch(/\d+ (challenge|security mission|verified point)/);
@@ -55,14 +82,59 @@ describe("Share captions", () => {
     expect(caption).toContain("1,850 verified points");
   });
 
-  it("uses hashtags only where they are idiomatic and builds valid composer links", () => {
+  it("supports LinkedIn, X, Instagram, Reddit, and composer links cleanly", () => {
     expect(buildCaption(base, "x", "proud", url)).toContain("#web3");
+    expect(buildCaption(base, "instagram", "proud", url)).toContain("#Web3Engineering");
     expect(buildCaption(base, "farcaster", "proud", url)).not.toContain("#");
+
+    const title = buildShareTitle(base);
+    expect(title.length).toBeLessThanOrEqual(300);
+    expect(title).not.toMatch(/--|—|–|\*\*/);
+
+    const redditBody = buildRedditBody(base, url);
+    expect(redditBody).not.toMatch(/--|—|–|\*\*/);
+    expect(redditBody.split("\n")[0]).toMatch(/[\u{1D5D4}-\u{1D7F5}]/u);
+
+    expect(toUnicodeBold("CONSINZO")).toBe("𝗖𝗢𝗡𝗦𝗜𝗡𝗭𝗢");
+
     for (const platform of SHARE_PLATFORMS) {
-      const link = platform.compose("Hello & goodbye #1", url, buildShareTitle(base));
+      const link = platform.compose("Hello & goodbye #1", url, title);
       expect(() => new URL(link)).not.toThrow();
       expect(link.startsWith("https://")).toBe(true);
-      expect(link).toContain(encodeURIComponent("sol_architect"));
     }
+  });
+
+  it("computes consecutive UTC streaks and catalog rare/streak/legend tiers", () => {
+    expect(Object.keys(ACHIEVEMENT_CATALOG).length).toBeGreaterThanOrEqual(15);
+    expect(ACHIEVEMENT_CATALOG["streak-spark-3"]?.rarity).toBe("Streak");
+    expect(ACHIEVEMENT_CATALOG["legend-grand-auditor"]?.rarity).toBe("Legend");
+    expect(ACHIEVEMENT_CATALOG["zero-hint-purist"]?.rarity).toBe("Rare");
+
+    const refNow = Date.UTC(2026, 11, 4, 15, 0, 0);
+    const streak = computeStreakStats(
+      [
+        "2026-12-01T10:00:00Z",
+        "2026-12-02T12:00:00Z",
+        "2026-12-02T18:00:00Z",
+        "2026-12-03T09:00:00Z",
+        "2026-12-04T11:00:00Z",
+      ],
+      refNow
+    );
+    expect(streak.currentDays).toBe(4);
+    expect(streak.longestDays).toBe(4);
+  });
+
+  it("validates curated aesthetic avatar presets and custom photo uploads safely", () => {
+    expect(AVATAR_PRESETS.length).toBeGreaterThanOrEqual(12);
+    expect(getAvatarPreset("preset:cyber-prism")?.label).toBe("Cyber Prism");
+    expect(isValidAvatarValue("")).toBe(true);
+    expect(isValidAvatarValue("preset:aurora-orb")).toBe(true);
+    expect(isValidAvatarValue("https://example.com/avatar.png")).toBe(true);
+    expect(isValidAvatarValue("data:image/webp;base64,UklGRh4AAABXRUJQ")).toBe(true);
+    // Reject unsafe SVG data URLs, javascript URLs, and plain http
+    expect(isValidAvatarValue("data:image/svg+xml;base64,PHN2Zz4=")).toBe(false);
+    expect(isValidAvatarValue("http://example.com/avatar.png")).toBe(false);
+    expect(isValidAvatarValue("javascript:alert(1)")).toBe(false);
   });
 });

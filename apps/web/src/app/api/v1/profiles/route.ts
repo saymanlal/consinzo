@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSessionUser } from "@/lib/auth";
+import { isValidAvatarValue } from "@/lib/avatars";
 import { getUserProfileById, updateUserProfileSafe } from "@/lib/data-adapter";
 import { handleApiError } from "@/lib/http";
 
@@ -9,6 +10,10 @@ const ProfileUpdateSchema = z.object({
   bio: z.string().max(400).optional(),
   githubUrl: z.string().url().or(z.literal("")).optional(),
   websiteUrl: z.string().url().or(z.literal("")).optional(),
+  avatarUrl: z
+    .string()
+    .refine(isValidAvatarValue, "Invalid avatar preset, HTTPS URL, or image file.")
+    .optional(),
 });
 
 export async function GET() {
