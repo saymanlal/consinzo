@@ -8,7 +8,7 @@ import {
 } from "@/lib/auth";
 import { getServerEnv } from "@/lib/env";
 import { handleApiError } from "@/lib/http";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 
 const RegisterSchema = z.object({
   email: z.string().email(),
@@ -19,7 +19,7 @@ const RegisterSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    enforceRateLimit(`register:${getClientIp(req)}`, 10, 60 * 60 * 1000, "sign-up attempts");
+    await enforceRateLimitGlobal(`register:${getClientIp(req)}`, 10, 60 * 60 * 1000, "sign-up attempts");
     const body = RegisterSchema.parse(await req.json());
     const env = getServerEnv();
 

@@ -7,7 +7,7 @@ import { getDifficultyMeta, normalizeDifficulty } from "@/lib/difficulty";
 import { getServerEnv } from "@/lib/env";
 import { ACCOUNT_RUNS_PER_HOUR, GUEST_LIMITS, isGuestTier } from "@/lib/guest-limits";
 import { handleApiError } from "@/lib/http";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 import { getEcosystemRunner } from "@/lib/runner-dispatch";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     }
 
     const limit = isGuest ? GUEST_LIMITS.RUNS_PER_HOUR : ACCOUNT_RUNS_PER_HOUR;
-    const quota = checkRateLimit(
+    const quota = await checkRateLimitGlobal(
       isGuest ? `guest-run:${getClientIp(req)}` : `run:${session.id}`,
       limit,
       HOUR_MS

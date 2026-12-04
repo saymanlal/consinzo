@@ -4,7 +4,7 @@ import { ConsinzoError } from "@consinzo/shared";
 import { getAuthMethodAvailability, getRequestOrigin, safeNextPath } from "@/lib/auth-methods";
 import { handleApiError } from "@/lib/http";
 import { createLocalOtp, OtpTargetSchema } from "@/lib/otp";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 import { getSupabaseServerAuthClient } from "@/lib/supabase";
 
 const StartSchema = z.object({ next: z.string().max(300).optional() }).passthrough();
@@ -26,8 +26,8 @@ export async function POST(req: Request) {
       );
     }
 
-    enforceRateLimit(`otp-start-ip:${getClientIp(req)}`, 10, 15 * 60 * 1000, "code requests");
-    enforceRateLimit(`otp-start:${target.identifier}`, 3, 15 * 60 * 1000, "code requests");
+    await enforceRateLimitGlobal(`otp-start-ip:${getClientIp(req)}`, 10, 15 * 60 * 1000, "code requests");
+    await enforceRateLimitGlobal(`otp-start:${target.identifier}`, 3, 15 * 60 * 1000, "code requests");
 
     if (methods.mode === "supabase") {
       const authClient = await getSupabaseServerAuthClient();

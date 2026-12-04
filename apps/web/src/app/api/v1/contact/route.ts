@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getServerEnv } from "@/lib/env";
 import { handleApiError } from "@/lib/http";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 import { readDb, writeDb } from "@/lib/store";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 
@@ -18,7 +18,7 @@ const ContactSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    enforceRateLimit(`contact:${getClientIp(req)}`, 5, 60 * 60 * 1000, "messages");
+    await enforceRateLimitGlobal(`contact:${getClientIp(req)}`, 5, 60 * 60 * 1000, "messages");
     const raw = (await req.json()) as Record<string, unknown>;
     if (typeof raw.company === "string" && raw.company.length > 0) {
       // Pretend success so bots get no signal.

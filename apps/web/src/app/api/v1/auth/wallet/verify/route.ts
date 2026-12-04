@@ -14,7 +14,7 @@ import {
 import { getRequestOrigin } from "@/lib/auth-methods";
 import { getServerEnv } from "@/lib/env";
 import { handleApiError } from "@/lib/http";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 
 const NONCE_COOKIE = "consinzo_wallet_nonce";
 
@@ -37,7 +37,7 @@ const invalid = () =>
  */
 export async function POST(req: Request) {
   try {
-    enforceRateLimit(`wallet-verify:${getClientIp(req)}`, 20, 10 * 60 * 1000, "sign-in attempts");
+    await enforceRateLimitGlobal(`wallet-verify:${getClientIp(req)}`, 20, 10 * 60 * 1000, "sign-in attempts");
     const body = VerifySchema.parse(await req.json());
 
     const cookieStore = await cookies();

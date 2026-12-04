@@ -5,7 +5,7 @@ import { ConsinzoError } from "@consinzo/shared";
 import { signTypedToken } from "@/lib/auth";
 import { getRequestOrigin } from "@/lib/auth-methods";
 import { handleApiError } from "@/lib/http";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 
 const WALLET_NONCE_COOKIE = "consinzo_wallet_nonce";
 const NONCE_TTL_MS = 10 * 60 * 1000;
@@ -13,7 +13,7 @@ const NONCE_TTL_MS = 10 * 60 * 1000;
 /** Step 1 of wallet sign-in: issue a one-time Sign-In with Ethereum (EIP-4361) message. */
 export async function GET(req: Request) {
   try {
-    enforceRateLimit(`wallet-nonce:${getClientIp(req)}`, 30, 10 * 60 * 1000, "sign-in attempts");
+    await enforceRateLimitGlobal(`wallet-nonce:${getClientIp(req)}`, 30, 10 * 60 * 1000, "sign-in attempts");
     const raw = new URL(req.url).searchParams.get("address") ?? "";
     if (!isAddress(raw)) {
       throw new ConsinzoError("INVALID_ADDRESS", "That is not a valid wallet address.", 400);

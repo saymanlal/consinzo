@@ -9,7 +9,7 @@ import {
 import { getUserProfileById } from "@/lib/data-adapter";
 import { getServerEnv } from "@/lib/env";
 import { handleApiError } from "@/lib/http";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 import { readDb } from "@/lib/store";
 import { getSupabaseServerAuthClient } from "@/lib/supabase";
 
@@ -20,7 +20,7 @@ const LoginSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    enforceRateLimit(`login:${getClientIp(req)}`, 20, 15 * 60 * 1000, "sign-in attempts");
+    await enforceRateLimitGlobal(`login:${getClientIp(req)}`, 20, 15 * 60 * 1000, "sign-in attempts");
     const body = LoginSchema.parse(await req.json());
     const env = getServerEnv();
 

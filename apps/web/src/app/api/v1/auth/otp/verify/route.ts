@@ -10,7 +10,7 @@ import {
 import { getAuthMethodAvailability } from "@/lib/auth-methods";
 import { handleApiError } from "@/lib/http";
 import { consumeLocalOtp, OtpTargetSchema } from "@/lib/otp";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 import { getSupabaseServerAuthClient } from "@/lib/supabase";
 
 const CodeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code") });
@@ -24,8 +24,8 @@ export async function POST(req: Request) {
     if (!(target.channel === "email" ? methods.emailCode : methods.phone)) {
       throw new ConsinzoError("AUTH_METHOD_UNAVAILABLE", "This sign-in method is not enabled.", 404);
     }
-    enforceRateLimit(`otp-verify-ip:${getClientIp(req)}`, 30, 15 * 60 * 1000, "attempts");
-    enforceRateLimit(`otp-verify:${target.identifier}`, 8, 15 * 60 * 1000, "attempts");
+    await enforceRateLimitGlobal(`otp-verify-ip:${getClientIp(req)}`, 30, 15 * 60 * 1000, "attempts");
+    await enforceRateLimitGlobal(`otp-verify:${target.identifier}`, 8, 15 * 60 * 1000, "attempts");
 
     if (methods.mode === "supabase") {
       const authClient = await getSupabaseServerAuthClient();

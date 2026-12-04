@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAdminRole } from "@/lib/auth";
 import { createCommercialInquiry, listCommercialInquiries } from "@/lib/company-adapter";
 import { handleApiError } from "@/lib/http";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 
 const InquirySchema = z.object({
   inquiryType: z.enum([
@@ -36,7 +36,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    enforceRateLimit(`inquiries:${getClientIp(req)}`, 8, 60 * 60 * 1000, "inquiries");
+    await enforceRateLimitGlobal(`inquiries:${getClientIp(req)}`, 8, 60 * 60 * 1000, "inquiries");
     const raw = (await req.json()) as Record<string, unknown>;
     if (typeof raw.websiteHoneypot === "string" && raw.websiteHoneypot.length > 0) {
       return NextResponse.json({ ok: true }, { status: 201 });
