@@ -13,9 +13,17 @@ import {
 
 function makeMockSupabase(handlers: {
   onFrom: (table: string) => Record<string, unknown>;
+  onRpc?: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
 }) {
   return {
     from: (table: string) => handlers.onFrom(table),
+    rpc: (fn: string, args: Record<string, unknown>) =>
+      handlers.onRpc
+        ? handlers.onRpc(fn, args)
+        : Promise.resolve({
+            data: [{ allowed: false, remaining: 0, reset_at: new Date().toISOString() }],
+            error: null,
+          }),
   } as unknown as ReturnType<typeof supabaseModule.getSupabaseAdminClient>;
 }
 
@@ -235,6 +243,22 @@ describe("company-adapter persistence & health", () => {
     expect(healthy.status).toBe("ok");
     expect(healthy.tablesOk).toBe(CRITICAL_DATABASE_TABLES.length);
     expect(healthy.missingOrUnavailable).toEqual([]);
+    expect(healthy.rateLimitRpcOk).toBe(true);
+
+    const rpcMissingClient = makeMockSupabase({
+      onFrom: () => ({
+        select: async () => ({ error: null }),
+      }),
+      onRpc: async () => ({
+        data: null,
+        error: { code: "42883", message: "function public.consume_rate_limit does not exist" },
+      }),
+    });
+    vi.spyOn(supabaseModule, "getSupabaseAdminClient").mockReturnValue(rpcMissingClient);
+
+    const rpcMissing = await checkDatabaseHealth();
+    expect(rpcMissing.status).toBe("degraded");
+    expect(rpcMissing.rateLimitRpcOk).toBe(false);
   });
 
   it("preserves local-dev fallback and deduplication in non-production mode", async () => {

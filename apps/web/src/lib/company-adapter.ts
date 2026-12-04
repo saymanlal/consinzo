@@ -25,6 +25,7 @@ export const CRITICAL_DATABASE_TABLES = [
   "funding_opportunities",
   "ecosystem_partnerships",
   "sales_prospects",
+  "rate_limit_buckets",
 ] as const;
 
 export interface DatabaseHealthReport {
@@ -33,6 +34,7 @@ export interface DatabaseHealthReport {
   tablesChecked: number;
   tablesOk: number;
   missingOrUnavailable: string[];
+  rateLimitRpcOk?: boolean;
 }
 
 function logDbEvent(
@@ -181,12 +183,35 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealthReport> {
   const missingOrUnavailable = results.filter((r) => !r.ok).map((r) => r.table);
   const tablesOk = results.length - missingOrUnavailable.length;
 
+  let rateLimitRpcOk = false;
+  try {
+    const { data, error } = await supabase.rpc("consume_rate_limit", {
+      p_key: "__health__",
+      p_limit: 0,
+      p_window_ms: 1000,
+    });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!error && row && typeof row.allowed === "boolean") {
+      rateLimitRpcOk = true;
+    } else {
+      logDbEvent("warn", "db_health_rpc_failed", {
+        operation: "consume_rate_limit",
+        errorCode: error?.code ?? "unexpected_response",
+      });
+    }
+  } catch {
+    logDbEvent("warn", "db_health_rpc_exception", {
+      operation: "consume_rate_limit",
+    });
+  }
+
   return {
     mode: "supabase",
-    status: missingOrUnavailable.length === 0 ? "ok" : "degraded",
+    status: missingOrUnavailable.length === 0 && rateLimitRpcOk ? "ok" : "degraded",
     tablesChecked: results.length,
     tablesOk,
     missingOrUnavailable,
+    rateLimitRpcOk,
   };
 }
 

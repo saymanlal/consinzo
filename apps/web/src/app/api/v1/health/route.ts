@@ -18,6 +18,9 @@ export async function GET() {
       status: dbHealth.status,
       tablesChecked: dbHealth.tablesChecked,
       tablesOk: dbHealth.tablesOk,
+      ...(typeof dbHealth.rateLimitRpcOk === "boolean"
+        ? { rateLimitRpcOk: dbHealth.rateLimitRpcOk }
+        : {}),
     },
     execution: {
       localEvmRunner: env.enableLocalEvmRunner,
