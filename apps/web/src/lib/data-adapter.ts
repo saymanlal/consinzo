@@ -1603,12 +1603,15 @@ export async function updateContestRecord(
     }
 
     if (patch.announcement) {
-      await supabase.from("contest_announcements").insert({
+      const { error: annError } = await supabase.from("contest_announcements").insert({
         contest_id: existing.id,
         author_id: actorId,
         title: patch.announcement.title,
         body: patch.announcement.body,
       });
+      if (annError) {
+        throw new ConsinzoError("ANNOUNCEMENT_CREATE_FAILED", annError.message, 400);
+      }
     }
 
     await writeAuditLog({
