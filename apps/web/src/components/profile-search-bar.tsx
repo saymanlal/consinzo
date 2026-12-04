@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { Loader2, MapPin, Search, ShieldCheck, Users, Wallet, X } from "lucide-react";
+import { Loader2, MapPin, Search, ShieldCheck, Sparkles, Users, Wallet, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import type { SearchableProfile } from "@/lib/profile-search";
 
@@ -12,6 +12,22 @@ function shortWallet(addr: string | null): string | null {
   if (!addr) return null;
   if (addr.length <= 12) return addr;
   return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+}
+
+function HighlightMatch({ text, query }: { text: string; query: string }) {
+  const q = query.trim().replace(/^@+/, "");
+  if (!q || q.length < 2) return <>{text}</>;
+  const token = q.includes(".") ? q.slice(0, q.indexOf(".")) : q;
+  if (!token) return <>{text}</>;
+  const idx = text.toLowerCase().indexOf(token.toLowerCase());
+  if (idx === -1) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="rounded bg-cyan-400/25 px-0.5 text-cyan-200">{text.slice(idx, idx + token.length)}</mark>
+      {text.slice(idx + token.length)}
+    </>
+  );
 }
 
 export function ProfileSearchBar() {
@@ -71,7 +87,7 @@ export function ProfileSearchBar() {
       } finally {
         setLoading(false);
       }
-    }, 100);
+    }, 90);
 
     return () => {
       window.clearTimeout(timer);
@@ -96,6 +112,8 @@ export function ProfileSearchBar() {
       openResult(results[activeIndex].username);
     }
   }
+
+  const trimmedQuery = query.trim();
 
   const modal =
     open && mounted
@@ -122,7 +140,7 @@ export function ProfileSearchBar() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Search @username, name, or 0x wallet address…"
+                  placeholder="Search name, handle (e.g. saymanlal.dev), or 0x address…"
                   className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
                 />
                 {query && (
@@ -148,84 +166,98 @@ export function ProfileSearchBar() {
                 {results.length === 0 ? (
                   <div className="px-4 py-8 text-center">
                     <p className="text-sm font-medium text-zinc-300">
-                      {loading ? "Searching index…" : "No matching builders found"}
+                      {loading ? "Searching builders…" : "No matching builders found"}
                     </p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Try an @username, builder name, or 0x public address.
+                      Type any username (no @ required), display name, handle like{" "}
+                      <span className="font-mono text-zinc-300">username.eth</span>, or 0x wallet address.
                     </p>
                   </div>
                 ) : (
-                  <ul role="listbox" className="space-y-1">
-                    {results.map((p, idx) => {
-                      const wallet = shortWallet(p.walletAddress ?? null);
-                      const location = [p.city, p.country].filter(Boolean).join(", ");
-                      const selected = idx === activeIndex;
-                      return (
-                        <li key={p.username}>
-                          <Link
-                            href={`/u/${p.username}`}
-                            onClick={() => setOpen(false)}
-                            onMouseEnter={() => setActiveIndex(idx)}
-                            className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition ${
-                              selected
-                                ? "border border-cyan-400/40 bg-cyan-400/10"
-                                : "border border-transparent hover:bg-white/[0.04]"
-                            }`}
-                          >
-                            <div className="flex min-w-0 flex-1 items-center gap-3">
-                              <Avatar
-                                username={p.username}
-                                displayName={p.displayName}
-                                avatarUrl={p.avatarUrl}
-                                className="h-9 w-9 shrink-0 rounded-xl"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                  <span className="truncate text-sm font-semibold text-white">
-                                    {p.displayName}
-                                  </span>
-                                  <span className="truncate font-mono text-xs text-zinc-400">
-                                    @{p.username}
-                                    {p.handleExtension ? (
-                                      <span className="text-cyan-300">{p.handleExtension}</span>
-                                    ) : null}
-                                  </span>
-                                </div>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-400">
-                                  {wallet && (
-                                    <span className="inline-flex items-center gap-1 font-mono text-zinc-300">
-                                      <Wallet className="h-3 w-3 text-cyan-300" />
-                                      {wallet}
+                  <>
+                    <div className="flex items-center justify-between px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                      <span>{trimmedQuery ? "Matching builders & references" : "Top verified builders"}</span>
+                      <span>{results.length} shown</span>
+                    </div>
+                    <ul role="listbox" className="space-y-1">
+                      {results.map((p, idx) => {
+                        const wallet = shortWallet(p.walletAddress ?? null);
+                        const location = [p.city, p.country].filter(Boolean).join(", ");
+                        const selected = idx === activeIndex;
+                        const isTopHit = Boolean(trimmedQuery) && idx === 0;
+                        return (
+                          <li key={p.username}>
+                            <Link
+                              href={`/u/${p.username}`}
+                              onClick={() => setOpen(false)}
+                              onMouseEnter={() => setActiveIndex(idx)}
+                              className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition ${
+                                selected
+                                  ? "border border-cyan-400/40 bg-cyan-400/10"
+                                  : "border border-transparent hover:bg-white/[0.04]"
+                              }`}
+                            >
+                              <div className="flex min-w-0 flex-1 items-center gap-3">
+                                <Avatar
+                                  username={p.username}
+                                  displayName={p.displayName}
+                                  avatarUrl={p.avatarUrl}
+                                  className="h-9 w-9 shrink-0 rounded-xl"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                    <span className="truncate text-sm font-semibold text-white">
+                                      <HighlightMatch text={p.displayName} query={query} />
                                     </span>
-                                  )}
-                                  {location && (
-                                    <span className="inline-flex items-center gap-1 truncate">
-                                      <MapPin className="h-3 w-3 shrink-0" />
-                                      {location}
+                                    <span className="truncate font-mono text-xs text-zinc-400">
+                                      <HighlightMatch text={p.username} query={query} />
+                                      {p.handleExtension ? (
+                                        <span className="text-cyan-300">{p.handleExtension}</span>
+                                      ) : null}
                                     </span>
-                                  )}
-                                  <span className="inline-flex items-center gap-1">
-                                    <Users className="h-3 w-3 shrink-0" />
-                                    {p.challengesCompleted} builds
-                                  </span>
+                                    {isTopHit && (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-cyan-200">
+                                        <Sparkles className="h-2.5 w-2.5" />
+                                        Best match
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-400">
+                                    {wallet && (
+                                      <span className="inline-flex items-center gap-1 font-mono text-zinc-300">
+                                        <Wallet className="h-3 w-3 text-cyan-300" />
+                                        {wallet}
+                                      </span>
+                                    )}
+                                    {location && (
+                                      <span className="inline-flex items-center gap-1 truncate">
+                                        <MapPin className="h-3 w-3 shrink-0" />
+                                        {location}
+                                      </span>
+                                    )}
+                                    <span className="inline-flex items-center gap-1">
+                                      <Users className="h-3 w-3 shrink-0" />
+                                      {p.challengesCompleted} builds
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
 
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
-                              <ShieldCheck className="h-3 w-3 text-emerald-300" />
-                              {p.totalPoints.toLocaleString("en-US")} pts
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+                                <ShieldCheck className="h-3 w-3 text-emerald-300" />
+                                {p.totalPoints.toLocaleString("en-US")} pts
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
               </div>
 
               <div className="flex items-center justify-between border-t border-white/10 bg-black/40 px-4 py-2 text-[11px] text-zinc-500">
-                <span className="truncate">@handle · display name · 0x address</span>
+                <span className="truncate">No @ required · username, name, .ext or 0x address</span>
                 <span className="shrink-0">↵ open</span>
               </div>
             </div>
@@ -239,12 +271,12 @@ export function ProfileSearchBar() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Search builders by username, name, or 0x address"
+        aria-label="Search builders by username, handle extension, name, or 0x address"
         className="cz-focus inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 text-xs text-zinc-300 transition hover:border-white/30 hover:bg-white/10 hover:text-white md:w-44 lg:w-52 md:justify-between"
       >
         <span className="inline-flex items-center gap-1.5 truncate">
           <Search className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
-          <span className="hidden md:inline truncate text-zinc-400">Search builders…</span>
+          <span className="hidden truncate text-zinc-400 md:inline">Search builders…</span>
         </span>
         <kbd className="hidden rounded border border-white/15 bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 md:inline">
           ⌘K

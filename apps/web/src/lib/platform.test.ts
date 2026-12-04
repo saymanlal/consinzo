@@ -374,6 +374,28 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
       })
     );
 
+    await patchProfile(
+      new Request("http://localhost/api/v1/profiles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ handleExtension: ".dev" }),
+      })
+    );
+
+    const searchHandleRes = await searchProfilesRoute(
+      new Request("http://localhost/api/v1/profiles/search?q=alice_dev.dev")
+    );
+    expect(searchHandleRes.status).toBe(200);
+    const searchHandleJson = await searchHandleRes.json();
+    expect(searchHandleJson.profiles[0]?.username).toBe("alice_dev");
+
+    const searchPartialRes = await searchProfilesRoute(
+      new Request("http://localhost/api/v1/profiles/search?q=ali")
+    );
+    expect(searchPartialRes.status).toBe(200);
+    const searchPartialJson = await searchPartialRes.json();
+    expect(searchPartialJson.profiles[0]?.username).toBe("alice_dev");
+
     const searchAddrRes = await searchProfilesRoute(
       new Request(
         "http://localhost/api/v1/profiles/search?q=0x999999999999999999999999999999999999aaaa"

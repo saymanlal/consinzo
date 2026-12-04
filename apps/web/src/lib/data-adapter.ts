@@ -806,45 +806,11 @@ export async function searchDeveloperProfiles(
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
 
-  if (env.isSupabaseConfigured && supabase) {
-    if (!cleaned) {
-      const { data } = await supabase
-        .from("profiles")
-        .select(
-          "username, handle_extension, display_name, avatar_url, city, country, wallet_address, total_points, challenges_completed"
-        )
-        .order("total_points", { ascending: false })
-        .limit(limit);
-
-      return (data ?? []).map((p) => ({
-        username: String(p.username),
-        handleExtension: String(p.handle_extension ?? ""),
-        displayName: String(p.display_name ?? p.username),
-        avatarUrl: String(p.avatar_url ?? ""),
-        city: String(p.city ?? ""),
-        country: String(p.country ?? ""),
-        walletAddress: p.wallet_address ? String(p.wallet_address) : undefined,
-        totalPoints: Number(p.total_points ?? 0),
-        challengesCompleted: Number(p.challenges_completed ?? 0),
-      }));
-    }
-
-    const safeToken = cleaned.replace(/[%_,()]/g, "");
-    const { data } = await supabase
-      .from("profiles")
-      .select(
-        "username, handle_extension, display_name, avatar_url, city, country, wallet_address, total_points, challenges_completed"
-      )
-      .or(
-        `username.ilike.%${safeToken}%,display_name.ilike.%${safeToken}%,wallet_address.ilike.%${safeToken}%`
-      )
-      .order("total_points", { ascending: false })
-      .limit(limit * 3);
-
-    const mapped: SearchableProfile[] = (data ?? []).map((p) => ({
-      username: String(p.username),
+  const mapSupabaseRows = (rows: Array<Record<string, unknown>> | null): SearchableProfile[] =>
+    (rows ?? []).map((p) => ({
+      username: String(p.username ?? ""),
       handleExtension: String(p.handle_extension ?? ""),
-      displayName: String(p.display_name ?? p.username),
+      displayName: String(p.display_name ?? p.username ?? ""),
       avatarUrl: String(p.avatar_url ?? ""),
       city: String(p.city ?? ""),
       country: String(p.country ?? ""),
@@ -852,6 +818,93 @@ export async function searchDeveloperProfiles(
       totalPoints: Number(p.total_points ?? 0),
       challengesCompleted: Number(p.challenges_completed ?? 0),
     }));
+
+  if (env.isSupabaseConfigured && supabase) {
+    const fullCols =
+      "username, handle_extension, display_name, avatar_url, city, country, wallet_address, total_points, challenges_completed";
+    const baseCols =
+      "username, display_name, avatar_url, wallet_address, total_points, challenges_completed";
+
+    if (!cleaned) {
+      let { data, error } = await supabase
+        .from("profiles")
+        .select(fullCols)
+        .order("total_points", { ascending: false })
+        .limit(limit);
+      if (error) {
+        const fb = await supabase
+          .from("profiles")
+          .select(baseCols)
+          .order("total_points", { ascending: false })
+          .limit(limit);
+        data = fb.data as typeof data;
+      }
+      return mapSupabaseRows(data as Array<Record<string, unknown>> | null);
+    }
+
+    const safeToken = cleaned.replace(/[%_,()]/g, "").trim();
+    const compactToken = safeToken.replace(/[^a-zA-Z0-9]/g, "");
+    const dotIdx = safeToken.indexOf(".");
+    const basePart = dotIdx > 0 ? safeToken.slice(0, dotIdx) : "";
+    const extPart = dotIdx >= 0 ? safeToken.slice(dotIdx) : "";
+    const firstWord = safeToken.split(/\s+/)[0] ?? "";
+
+    const filters = new Set<string>([
+      `username.ilike.%${safeToken}%`,
+      `display_name.ilike.%${safeToken}%`,
+      `wallet_address.ilike.%${safeToken}%`,
+      `handle_extension.ilike.%${safeToken}%`,
+    ]);
+    if (compactToken && compactToken !== safeToken) {
+      filters.add(`username.ilike.%${compactToken}%`);
+    }
+    if (basePart) {
+      filters.add(`username.ilike.%${basePart}%`);
+      filters.add(`display_name.ilike.%${basePart}%`);
+    }
+    if (extPart) {
+      filters.add(`handle_extension.ilike.%${extPart}%`);
+    }
+    if (firstWord && firstWord.length >= 2 && firstWord !== safeToken) {
+      filters.add(`username.ilike.%${firstWord}%`);
+      filters.add(`display_name.ilike.%${firstWord}%`);
+    }
+
+    const orExpr = Array.from(filters).join(",");
+    let { data, error } = await supabase
+      .from("profiles")
+      .select(fullCols)
+      .or(orExpr)
+      .order("total_points", { ascending: false })
+      .limit(Math.max(limit * 4, 40));
+
+    if (error) {
+      const fbFilters = [
+        `username.ilike.%${basePart || compactToken || safeToken}%`,
+        `display_name.ilike.%${basePart || firstWord || safeToken}%`,
+        `wallet_address.ilike.%${safeToken}%`,
+      ].join(",");
+      const fb = await supabase
+        .from("profiles")
+        .select(baseCols)
+        .or(fbFilters)
+        .order("total_points", { ascending: false })
+        .limit(Math.max(limit * 4, 40));
+      data = fb.data as typeof data;
+    }
+
+    let mapped = mapSupabaseRows(data as Array<Record<string, unknown>> | null);
+
+    // If strict SQL filter missed close fuzzy matches (e.g. typo or partial handle), pull top candidates for client-side fuzzy ranking
+    if (mapped.length === 0) {
+      const fallbackTop = await supabase
+        .from("profiles")
+        .select(error ? baseCols : fullCols)
+        .order("total_points", { ascending: false })
+        .limit(200);
+      mapped = mapSupabaseRows(fallbackTop.data as Array<Record<string, unknown>> | null);
+    }
+
     return new ProfileSearchEngine(mapped).search(rawQuery, limit);
   }
 

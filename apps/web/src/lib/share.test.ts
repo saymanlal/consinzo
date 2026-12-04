@@ -199,12 +199,12 @@ describe("Share captions & badge formatting", () => {
     expect(cardCaption.length + 24).toBeLessThanOrEqual(280);
   });
 
-  it("indexes profiles for O(1) handle/0x lookup and Top-K Trie prefix search", () => {
+  it("indexes profiles for no-@ handle.ext lookup, partial prefixes, and close fuzzy references", () => {
     const sample: SearchableProfile[] = [
       {
-        username: "sayman_lal",
+        username: "saymanlal",
         displayName: "Sayman Lal",
-        handleExtension: ".eth",
+        handleExtension: ".dev",
         avatarUrl: "",
         walletAddress: "0xAbC1230000000000000000000000000000009999",
         city: "Bengaluru",
@@ -239,15 +239,19 @@ describe("Share captions & badge formatting", () => {
     // O(1) exact address lookup (case-insensitive)
     const byWallet = engine.search("0xabc1230000000000000000000000000000009999", 5);
     expect(byWallet).toHaveLength(1);
-    expect(byWallet[0]?.username).toBe("sayman_lal");
+    expect(byWallet[0]?.username).toBe("saymanlal");
 
-    // O(1) exact handle lookup with optional extension
-    const byHandle = engine.search("@sayman_lal.eth", 5);
-    expect(byHandle[0]?.username).toBe("sayman_lal");
+    // Direct handle.extension lookup WITHOUT @ prefix
+    const byFullHandle = engine.search("saymanlal.dev", 5);
+    expect(byFullHandle[0]?.username).toBe("saymanlal");
 
-    // Prefix trie search sorted by exact/score rank
+    // Prefix search "say" puts highest-ranked best match first + references below
     const byPrefix = engine.search("say", 5);
-    expect(byPrefix.map((p) => p.username)).toEqual(["sayman_lal", "sayman_rust"]);
+    expect(byPrefix.map((p) => p.username)).toEqual(["saymanlal", "sayman_rust"]);
+
+    // Close fuzzy typo reference ("saymn" -> finds saymanlal & sayman_rust)
+    const byTypo = engine.search("saymn", 5);
+    expect(byTypo[0]?.username).toBe("saymanlal");
 
     // Name token prefix lookup
     const byName = engine.search("protocol", 5);
