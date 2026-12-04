@@ -64,6 +64,40 @@ export async function signInWithInjectedWallet(): Promise<string> {
   return address;
 }
 
+/** Links an injected browser wallet (MetaMask, Rabby, etc.) to the currently signed-in account. */
+export async function linkInjectedWalletToAccount(): Promise<string> {
+  const provider = getInjectedProvider();
+  if (!provider) {
+    throw new WalletError("No browser wallet extension detected.");
+  }
+  const { getAddress, toHex } = await import("viem");
+  let accounts: string[];
+  try {
+    accounts = (await provider.request({ method: "eth_requestAccounts" })) as string[];
+  } catch {
+    throw new WalletError("Wallet connection rejected.");
+  }
+  if (!accounts?.[0]) throw new WalletError("No wallet account returned.");
+  const address = getAddress(accounts[0]);
+  const message = await fetchSignInMessage(address);
+  let signature: string;
+  try {
+    signature = (await provider.request({
+      method: "personal_sign",
+      params: [toHex(message), address],
+    })) as string;
+  } catch {
+    throw new WalletError("Wallet signature rejected.");
+  }
+  const res = await fetch("/api/v1/account", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "link_wallet", message, signature }),
+  });
+  if (!res.ok) await apiError(res, "Failed to link wallet.");
+  return address;
+}
+
 /** Generate a new 12-word wallet entirely in this browser. */
 export async function generateWallet(): Promise<{ mnemonic: string; address: string }> {
   const { english, generateMnemonic, mnemonicToAccount } = await import("viem/accounts");

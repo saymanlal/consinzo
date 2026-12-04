@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Settings,
   Shield,
   Terminal,
   Trophy,
@@ -20,7 +21,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { BrandLogo } from "@/components/brand-logo";
-import { ThemeSelector } from "@/components/theme-selector";
+import { useI18n } from "@/components/i18n-provider";
 import { formatDeveloperHandle } from "@/lib/handle-extensions";
 
 interface MeResponse {
@@ -95,6 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isWorkspaceRoute = pathname?.startsWith("/workspace/");
@@ -166,9 +168,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden sm:flex">
-              <ThemeSelector variant="compact" />
-            </div>
+            <Link
+              href="/settings"
+              aria-label={t("nav.settings")}
+              title={t("nav.settings")}
+              aria-current={pathname === "/settings" ? "page" : undefined}
+              className={`cz-focus inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                pathname === "/settings"
+                  ? "border-white bg-white text-zinc-950"
+                  : "border-white/15 bg-white/5 text-zinc-200 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t("nav.settings")}</span>
+            </Link>
             {user ? (
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
@@ -271,7 +284,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-              <ThemeSelector variant="compact" />
+              <Link
+                href="/settings"
+                className="flex items-center justify-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-white"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                {t("nav.settings")}
+              </Link>
               {user ? (
                 <>
                   <Link

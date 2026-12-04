@@ -2,16 +2,18 @@
 
 import React from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
 import { useTheme, type ThemePreference } from "@/components/theme-provider";
 
 const OPTIONS: Array<{
   value: ThemePreference;
-  label: string;
+  labelKey: string;
+  fallback: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+  { value: "light", labelKey: "theme.light", fallback: "Light", icon: Sun },
+  { value: "dark", labelKey: "theme.dark", fallback: "Dark", icon: Moon },
+  { value: "system", labelKey: "theme.system", fallback: "System", icon: Monitor },
 ];
 
 export function ThemeSelector({
@@ -20,6 +22,7 @@ export function ThemeSelector({
   variant?: "compact" | "labeled";
 }) {
   const { preference, setPreference, isMarketingHome } = useTheme();
+  const { t } = useI18n();
 
   // Never render a theme toggle on the public homepage
   if (isMarketingHome) return null;
@@ -37,14 +40,15 @@ export function ThemeSelector({
       {OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const active = preference === opt.value;
+        const label = t(opt.labelKey, opt.fallback);
         return (
           <button
             key={opt.value}
             type="button"
             onClick={() => setPreference(opt.value)}
             aria-pressed={active}
-            aria-label={`${opt.label} theme`}
-            title={`${opt.label} theme`}
+            aria-label={label}
+            title={label}
             className={
               variant === "compact"
                 ? `cz-focus inline-flex items-center justify-center rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
@@ -60,7 +64,7 @@ export function ThemeSelector({
             }
           >
             <Icon className="h-3.5 w-3.5" />
-            {variant === "labeled" && <span>{opt.label}</span>}
+            {variant === "labeled" && <span>{label}</span>}
           </button>
         );
       })}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Editor, { type Monaco, type OnMount } from "@monaco-editor/react";
 
 export interface EditorDiagnostic {
@@ -43,6 +43,31 @@ export function ConsinzoMonacoEditor({
 }: CodeEditorProps) {
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
+  const [editorPrefs, setEditorPrefs] = useState<{
+    fontSize: number;
+    tabSize: number;
+    wordWrap: "on" | "off";
+  }>({ fontSize: 13.5, tabSize: 4, wordWrap: "off" });
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("consinzo-editor-prefs");
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          fontSize?: number;
+          tabSize?: number;
+          wordWrap?: boolean;
+        };
+        setEditorPrefs({
+          fontSize: typeof parsed.fontSize === "number" ? parsed.fontSize : 13.5,
+          tabSize: parsed.tabSize === 2 ? 2 : 4,
+          wordWrap: parsed.wordWrap ? "on" : "off",
+        });
+      }
+    } catch {
+      /* ignore restricted storage */
+    }
+  }, []);
 
   const handleMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
@@ -174,13 +199,13 @@ export function ConsinzoMonacoEditor({
         onChange={(v) => onChange?.(v ?? "")}
         options={{
           readOnly,
-          fontSize: 13.5,
+          fontSize: editorPrefs.fontSize,
           fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           automaticLayout: true,
-          tabSize: 4,
-          wordWrap: "off",
+          tabSize: editorPrefs.tabSize,
+          wordWrap: editorPrefs.wordWrap,
           renderLineHighlight: "line",
           padding: { top: 12, bottom: 12 },
         }}

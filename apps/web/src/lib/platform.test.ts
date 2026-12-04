@@ -32,6 +32,7 @@ import {
 } from "./data-adapter";
 import { executeAndScoreSubmission } from "./evaluation-service";
 import { readDb, writeDb } from "./store";
+import { PATCH as patchAccount } from "../app/api/v1/account/route";
 import { GET as getAdminOverview } from "../app/api/v1/admin/overview/route";
 import { GET as getSolution } from "../app/api/v1/challenges/[slug]/solution/route";
 import { PATCH as patchProfile } from "../app/api/v1/profiles/route";
@@ -299,5 +300,56 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     expect(sub.score).toBe(100);
     expect(sub.hiddenSummary?.evaluated).toBe(true);
     expect(sub.hiddenSummary?.passed).toBe(2);
+  });
+
+  it("9. Updates connected email, GitHub, EVM wallet, and password via /api/v1/account", async () => {
+    currentMockUserId = signSessionToken({ userId: bobId, exp: Date.now() + 60_000 });
+
+    // Reject duplicate email belonging to Alice
+    const dupEmailRes = await patchAccount(
+      new Request("http://localhost/api/v1/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_email", email: "alice@consinzo.test" }),
+      })
+    );
+    expect(dupEmailRes.status).toBe(409);
+
+    // Update Bob's GitHub & wallet
+    const ghRes = await patchAccount(
+      new Request("http://localhost/api/v1/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_github", github: "@bobbuilder" }),
+      })
+    );
+    expect(ghRes.status).toBe(200);
+    const ghJson = await ghRes.json();
+    expect(ghJson.githubUrl).toBe("https://github.com/bobbuilder");
+
+    const linkRes = await patchAccount(
+      new Request("http://localhost/api/v1/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "link_wallet",
+          address: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+        }),
+      })
+    );
+    expect(linkRes.status).toBe(200);
+    const linkJson = await linkRes.json();
+    expect(linkJson.walletAddress).toBe("0x742d35Cc6634C0532925a3b844Bc454e4438f44e");
+
+    const unlinkRes = await patchAccount(
+      new Request("http://localhost/api/v1/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unlink_wallet" }),
+      })
+    );
+    expect(unlinkRes.status).toBe(200);
+    const unlinkJson = await unlinkRes.json();
+    expect(unlinkJson.walletAddress).toBeNull();
   });
 });

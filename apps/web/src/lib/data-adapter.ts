@@ -324,6 +324,138 @@ export async function updateUserProfileSafe(
   return getUserProfileById(userId);
 }
 
+export async function updateAccountEmail(userId: string, rawEmail: string): Promise<string> {
+  const normEmail = rawEmail.trim().toLowerCase();
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const { error } = await supabase.auth.admin.updateUserById(userId, {
+      email: normEmail,
+      email_confirm: true,
+    });
+    if (error) {
+      const conflict = /already|exists|registered/i.test(error.message);
+      throw new ConsinzoError(
+        conflict ? "EMAIL_EXISTS" : "EMAIL_UPDATE_FAILED",
+        conflict ? "An account with this email already exists." : error.message,
+        conflict ? 409 : 400
+      );
+    }
+    return normEmail;
+  }
+
+  const db = readDb();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new ConsinzoError("NOT_FOUND", "User not found.", 404);
+  if (db.users.some((u) => u.id !== userId && u.email === normEmail)) {
+    throw new ConsinzoError("EMAIL_EXISTS", "An account with this email already exists.", 409);
+  }
+  user.email = normEmail;
+  writeDb(db);
+  return normEmail;
+}
+
+export async function updateAccountWallet(
+  userId: string,
+  address: string | null
+): Promise<string | null> {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    if (address) {
+      const { data: existing } = await supabase
+        .from("profiles")
+        .select("id")
+        .ilike("wallet_address", address)
+        .neq("id", userId)
+        .maybeSingle();
+      if (existing) {
+        throw new ConsinzoError(
+          "WALLET_IN_USE",
+          "This wallet address is already connected to another account.",
+          409
+        );
+      }
+    } else {
+      const { data: authRes } = await supabase.auth.admin.getUserById(userId);
+      const email = authRes?.user?.email ?? "";
+      const phone = authRes?.user?.phone ?? "";
+      if ((!email || email.endsWith("@wallet.consinzo.local")) && !phone) {
+        throw new ConsinzoError(
+          "CANNOT_UNLINK_LAST_AUTH",
+          "Add an email address before disconnecting your only wallet sign-in.",
+          400
+        );
+      }
+    }
+    await supabase
+      .from("profiles")
+      .update({ wallet_address: address, updated_at: new Date().toISOString() })
+      .eq("id", userId);
+    return address;
+  }
+
+  const db = readDb();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new ConsinzoError("NOT_FOUND", "User not found.", 404);
+
+  if (address) {
+    const taken = db.users.some(
+      (u) => u.id !== userId && u.walletAddress?.toLowerCase() === address.toLowerCase()
+    );
+    if (taken) {
+      throw new ConsinzoError(
+        "WALLET_IN_USE",
+        "This wallet address is already connected to another account.",
+        409
+      );
+    }
+    user.walletAddress = address;
+  } else {
+    const hasRealEmail = Boolean(user.email && !user.email.endsWith("@wallet.consinzo.local"));
+    if (!hasRealEmail && !user.phone) {
+      throw new ConsinzoError(
+        "CANNOT_UNLINK_LAST_AUTH",
+        "Add an email address before disconnecting your only wallet sign-in.",
+        400
+      );
+    }
+    user.walletAddress = undefined;
+  }
+  writeDb(db);
+  return address;
+}
+
+export async function getUserPasswordHashLocal(userId: string): Promise<string | null> {
+  const db = readDb();
+  const user = db.users.find((u) => u.id === userId);
+  return user?.passwordHash ?? null;
+}
+
+export async function setAccountPassword(
+  userId: string,
+  newPasswordPlain: string,
+  newPasswordHash: string
+): Promise<void> {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const { error } = await supabase.auth.admin.updateUserById(userId, {
+      password: newPasswordPlain,
+    });
+    if (error) {
+      throw new ConsinzoError("PASSWORD_UPDATE_FAILED", error.message, 400);
+    }
+    return;
+  }
+
+  const db = readDb();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new ConsinzoError("NOT_FOUND", "User not found.", 404);
+  user.passwordHash = newPasswordHash;
+  writeDb(db);
+}
+
 export async function countRecentSubmissions(userId: string, sinceIso: string): Promise<number> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
