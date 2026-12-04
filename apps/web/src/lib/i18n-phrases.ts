@@ -1,6 +1,5 @@
 import type { LanguageCode } from "./i18n-catalog";
-
-type TargetLang = Exclude<LanguageCode, "en">;
+import { buildLanguageLexicon, type TargetLang } from "./i18n-lexicon";
 
 const EXACT_PHRASES: Record<TargetLang, Record<string, string>> = {
   hi: {
@@ -1525,15 +1524,18 @@ function escapeRegex(s: string): string {
 }
 
 const COMPILED_GLOSSARY = new Map<TargetLang, { regex: RegExp; map: Record<string, string> }>();
-for (const [lang, map] of Object.entries(RAW_GLOSSARY) as Array<[TargetLang, Record<string, string>]>) {
-  const keys = Object.keys(map).sort((a, b) => b.length - a.length);
+for (const [lang, rawMap] of Object.entries(RAW_GLOSSARY) as Array<[TargetLang, Record<string, string>]>) {
+  const merged = { ...buildLanguageLexicon(lang), ...rawMap };
+  const keys = Object.keys(merged)
+    .filter((k) => k.length > 0)
+    .sort((a, b) => b.length - a.length);
   const pattern = new RegExp(`\\b(${keys.map(escapeRegex).join("|")})\\b`, "gi");
-  COMPILED_GLOSSARY.set(lang, { regex: pattern, map });
+  COMPILED_GLOSSARY.set(lang, { regex: pattern, map: merged });
 }
 
-// Strings matching technical code, hex addresses, handles, CLI commands, or slugs stay untranslated
+// Strings matching technical code, hex addresses, handles, CLI commands, or snake_case identifiers stay untranslated
 const NON_UI_CODE_PATTERN =
-  /^(https?:\/\/|0x[0-9a-fA-F]{4,}|@[a-z0-9_.-]+|[a-z0-9]+(?:-[a-z0-9]+){1,}|[A-Z0-9_]{2,}|consinzo\s+.*|.*\(\).*|.*\{.*\}.*)$/;
+  /^(https?:\/\/\S+|0x[0-9a-fA-F]{4,}|@[a-z0-9_.-]+|[a-z]+_[a-z0-9_]+|[A-Z]{2,}[0-9]+|consinzo\s+[a-z0-9-]+.*|.*\(\)\s*$|.*\{.*\}.*)$/;
 
 const PROTECTED_TERMS_RE =
   /\b(CONSINZO|Solidity|TypeScript|JavaScript|Vyper|Rust|Cairo|Move|Yul|EVM|NEAR|Solana|Ethereum|Polygon|Arbitrum|Optimism|Base|Monad|Robinhood|Sui|Aptos|Bitcoin|ERC-20|ERC-721|ERC-1155|ERC-4626|NEP-141|AMM|DeFi|DAO|ZK|SNARK|STARK|MEV|RPC|API|SDK|CLI|IDE|VM|solc|Foundry|GitHub|LinkedIn|Instagram|Reddit|Farcaster|Discord|Telegram|WhatsApp|MetaMask|JSON|PNG|SVG|WebP|HTTPS|URL|UTC)\b/g;
@@ -1546,20 +1548,23 @@ export function translateUiText(raw: string, lang: LanguageCode): string {
   if (lang === "en" || !raw) return raw;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length < 2) return raw;
-  if (/^[\d\s.,:%/+·|—–\-•()[\]]+$/.test(trimmed)) return raw;
+  if (/^[\d\s.,:%/+·|—–\-•()[\]⌘↵↑↓]+$/.test(trimmed)) return raw;
   if (NON_UI_CODE_PATTERN.test(trimmed)) return raw;
 
   const leading = raw.slice(0, raw.indexOf(trimmed));
   const trailing = raw.slice(raw.indexOf(trimmed) + trimmed.length);
 
-  const exact = EXACT_PHRASES[lang][trimmed];
+  const normalized = trimmed.replace(/\s+/g, " ");
+  const exact =
+    EXACT_PHRASES[lang][trimmed] ??
+    EXACT_PHRASES[lang][normalized];
   if (exact) return `${leading}${exact}${trailing}`;
 
   const compiled = COMPILED_GLOSSARY.get(lang);
   if (!compiled) return raw;
 
   const placeholders: string[] = [];
-  let text = trimmed.replace(PROTECTED_TERMS_RE, (m) => {
+  let text = normalized.replace(PROTECTED_TERMS_RE, (m) => {
     const idx = placeholders.length;
     placeholders.push(m);
     return `__CZ_TOK_${idx}__`;
@@ -1568,6 +1573,9 @@ export function translateUiText(raw: string, lang: LanguageCode): string {
   // Single-pass alternation: longest phrase/word matches cleanly without cascading over-replacement
   text = text.replace(compiled.regex, (matched) => compiled.map[matched.toLowerCase()] ?? matched);
 
-  text = text.replace(/__CZ_TOK_(\d+)__/g, (_, i) => placeholders[Number(i)] ?? "");
+  text = text
+    .replace(/__CZ_TOK_(\d+)__/g, (_, i) => placeholders[Number(i)] ?? "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   return `${leading}${text}${trailing}`;
 }

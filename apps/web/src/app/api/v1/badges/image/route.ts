@@ -87,7 +87,7 @@ export async function GET(req: Request) {
     { width, height }
   );
 
-  response.headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
+  response.headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
   if (download) {
     response.headers.set("Content-Disposition", `attachment; filename="${filename}"`);
   }

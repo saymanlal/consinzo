@@ -120,8 +120,8 @@ async function compressAvatarFile(file: File): Promise<string> {
     const sy = Math.max(0, Math.floor((img.naturalHeight - side) / 2));
     ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
 
-    for (const mime of ["image/webp", "image/jpeg"]) {
-      for (const quality of [0.88, 0.72, 0.54]) {
+    for (const mime of ["image/jpeg", "image/png"]) {
+      for (const quality of [0.86, 0.72, 0.56]) {
         const dataUrl = canvas.toDataURL(mime, quality);
         if (dataUrl.startsWith(`data:${mime};base64,`) && dataUrl.length <= MAX_CUSTOM_PHOTO_LENGTH) {
           return dataUrl;

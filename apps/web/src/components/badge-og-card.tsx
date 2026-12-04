@@ -1,4 +1,5 @@
 import React from "react";
+import { AvatarPresetSvg } from "@/components/avatar-svg";
 import { BRAND_MARK_PATH } from "@/components/brand-mark-path";
 import type { AchievementMeta } from "@/lib/achievements";
 import { getAvatarPreset } from "@/lib/avatars";
@@ -64,9 +65,12 @@ export function renderBadgeOgCard(props: {
   // Collectible Developer Profile Card mode (when meta is null)
   if (!meta) {
     const canEmbedRaster =
+      !preset &&
       Boolean(profile?.avatarUrl) &&
       (/^data:image\/(png|jpeg);base64,/.test(profile!.avatarUrl!) ||
         /^https:\/\//.test(profile!.avatarUrl!));
+    const avatarBoxSize = isSquare ? 170 : 156;
+    const avatarInnerSize = isSquare ? 162 : 148;
     const initials = displayName
       .trim()
       .split(/\s+/)
@@ -141,26 +145,35 @@ export function renderBadgeOgCard(props: {
             background: "rgba(15,17,26,0.84)",
           }}
         >
-          {/* Avatar Tile */}
+          {/* Avatar Tile: Presets render crisp vector artwork; uploaded photos render rounded raster */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              width: isSquare ? 170 : 156,
-              height: isSquare ? 170 : 156,
+              width: avatarBoxSize,
+              height: avatarBoxSize,
               borderRadius: 34,
               border: `3px solid ${accent1}`,
               background: `linear-gradient(145deg, ${preset?.bg[0] ?? "#111827"} 0%, ${preset?.bg[1] ?? "#1e1b4b"} 100%)`,
+              overflow: "hidden",
               flexShrink: 0,
             }}
           >
-            {canEmbedRaster ? (
+            {preset ? (
+              <AvatarPresetSvg
+                preset={preset}
+                uid="og-profile-av"
+                width={avatarInnerSize}
+                height={avatarInnerSize}
+                forOg
+              />
+            ) : canEmbedRaster ? (
               <img
                 src={profile!.avatarUrl!}
                 alt={displayName}
-                width={isSquare ? 162 : 148}
-                height={isSquare ? 162 : 148}
+                width={avatarInnerSize}
+                height={avatarInnerSize}
                 style={{ borderRadius: 30, objectFit: "cover" }}
               />
             ) : (

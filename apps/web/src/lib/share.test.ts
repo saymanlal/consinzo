@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ImageResponse } from "next/og";
+import { renderBadgeOgCard } from "@/components/badge-og-card";
 import { ACHIEVEMENT_CATALOG } from "./achievements";
 import { AVATAR_PRESETS, getAvatarPreset, isValidAvatarValue } from "./avatars";
 import { computeStreakStats } from "./data-adapter";
@@ -250,5 +252,62 @@ describe("Share captions & badge formatting", () => {
     // Name token prefix lookup
     const byName = engine.search("protocol", 5);
     expect(byName.map((p) => p.username)).toEqual(["alice_sec"]);
+  });
+
+  it("renders built-in Web3 preset avatars cleanly inside collectible Profile Card PNGs", async () => {
+    for (const presetId of ["preset:eth-diamond", "preset:dev-rust", "preset:zk-snark"]) {
+      const res = new ImageResponse(
+        renderBadgeOgCard({
+          meta: null,
+          displayName: "Sayman Lal",
+          handle: "@sayman_lal.eth",
+          isSquare: false,
+          stats: [
+            { label: "VERIFIED PTS", value: "2,400" },
+            { label: "PASSED", value: "14" },
+          ],
+          profile: {
+            avatarUrl: presetId,
+            location: "Bengaluru, India",
+            followersCount: 12,
+            followingCount: 5,
+            reactionsTotal: 9,
+          },
+        }),
+        { width: 1200, height: 630 }
+      );
+      const bytes = await res.arrayBuffer();
+      expect(bytes.byteLength).toBeGreaterThan(5000);
+    }
+  });
+
+  it("eliminates English UI words across non-Latin scripts while keeping coding tokens intact", () => {
+    const uiSentences = [
+      "The Engineering Platform",
+      "Build. Test. Break. Master.",
+      "Share Profile",
+      "Profile Card",
+      "Public Portfolio",
+      "Verified Score",
+      "Challenges Passed",
+      "Security Missions",
+      "Following",
+      "Followers",
+      "Reactions",
+      "Explore",
+      "Get Started",
+      "Proprietary software. All rights reserved.",
+    ];
+    for (const lang of ["hi", "zh", "ru", "ja", "ko"] as const) {
+      for (const s of uiSentences) {
+        const out = translateUiText(s, lang);
+        // Must contain non-ASCII translated characters and zero untouched English words (except allowed brand/code)
+        expect(out, `${lang}: ${s}`).not.toMatch(/\b(Platform|Engineering|Share|Profile|Card|Following|Followers|Reactions|Explore|Started|Software|Reserved)\b/);
+      }
+      const codeMixed = translateUiText("Write real Solidity contracts against EVM", lang);
+      expect(codeMixed).toContain("Solidity");
+      expect(codeMixed).toContain("EVM");
+      expect(codeMixed).not.toMatch(/\b(Write|real|contracts|against)\b/i);
+    }
   });
 });

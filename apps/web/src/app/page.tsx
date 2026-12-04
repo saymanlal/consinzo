@@ -21,10 +21,10 @@ import {
   Container,
   DarkBand,
   Eyebrow,
-  LogoOrb,
   SectionHeading,
 } from "@/components/marketing/blocks";
-import { CountUp, Reveal, TerminalDemo, type TerminalLine } from "@/components/marketing/motion";
+import { HeroExecutionMatrix } from "@/components/marketing/hero-execution-matrix";
+import { CountUp, Reveal } from "@/components/marketing/motion";
 import { JsonLd } from "@/components/json-ld";
 import { describeSignInMethods } from "@/lib/auth-methods";
 import { listPublishedChallenges } from "@/lib/challenges";
@@ -33,19 +33,6 @@ import { DIFFICULTY_META, DIFFICULTY_TIERS, normalizeDifficulty } from "@/lib/di
 import { KNOWLEDGE_ENTRIES, PROTOCOL_LABS } from "@/lib/knowledge";
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } };
-
-const TERMINAL_LINES: TerminalLine[] = [
-  { text: "consinzo test erc20-token-vault", tone: "cmd" },
-  { text: "Compiling 2 files with solc 0.8.28 … done", tone: "muted" },
-  { text: "[PASS] testMetadata()", tone: "ok" },
-  { text: "[PASS] testMintAndTransfer()", tone: "ok" },
-  { text: "[PASS] testApproveAndTransferFrom()", tone: "ok" },
-  { text: "[PASS] testBurnReducesSupply()", tone: "ok" },
-  { text: "Public suite 4/4 · hidden suite evaluated on submit", tone: "accent" },
-  { text: "consinzo submit", tone: "cmd" },
-  { text: "Score = correctness + invariants + efficiency + quality", tone: "muted" },
-  { text: "✔ Verified pass — reference solution unlocked", tone: "ok" },
-];
 
 const PILLARS = [
   {
@@ -226,10 +213,7 @@ export default function OverviewPage() {
         </div>
 
         <Reveal delay={200} className="relative min-w-0">
-          <LogoOrb className="pointer-events-none absolute -right-10 -top-24 hidden w-72 opacity-70 lg:grid" />
-          <div className="relative lg:mt-24">
-            <TerminalDemo lines={TERMINAL_LINES} title="erc20-token-vault — example run" />
-          </div>
+          <HeroExecutionMatrix />
         </Reveal>
       </Container>
 
