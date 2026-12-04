@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     "@consinzo/runner-evm",
     "@consinzo/runner-near",
   ],
-  serverExternalPackages: ["solc"],
+  serverExternalPackages: ["solc", "typescript"],
   poweredByHeader: false,
   async headers() {
     return [
@@ -43,7 +43,10 @@ const nextConfig: NextConfig = {
     "/challenges": ["../../content/challenges/**/*"],
     "/challenges/[slug]": ["../../content/challenges/**/*"],
     "/workspace/[slug]": ["../../content/challenges/**/*"],
-    "/api/v1/**": ["../../content/challenges/**/*"],
+    "/api/v1/**": [
+      "../../content/challenges/**/*",
+      "../../node_modules/typescript/lib/lib.*.d.ts",
+    ],
   },
 };
 
