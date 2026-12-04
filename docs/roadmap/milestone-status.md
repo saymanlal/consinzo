@@ -10,5 +10,5 @@
 | **M5** | Commercial systems (Enterprise, Institutions, Pricing, Inquiries API) | **Complete** |
 | **M6** | Ecosystem partnerships (`/partnerships` + CRM schema) | **Complete** |
 | **M7** | Funding intelligence & Founder Operating Dashboard (`/founder`) | **Complete** |
-| **M8** | Global distribution & growth analytics | **Planned** |
+| **M8** | Production persistence hardening, DB health checks & shared global rate limiting (`88459a3`, `66f9724`) | **Complete** |
 | **M9** | Advanced infrastructure (Mode C workers, optional on-chain credentials) | **Planned** |
