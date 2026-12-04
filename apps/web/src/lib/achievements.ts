@@ -33,7 +33,7 @@ export interface AchievementMeta {
   description: string;
   /** Short line used in share captions: what the holder actually did. */
   feat: string;
-  /** Concise unlock condition shown on 3D inspection cards. */
+  /** Concise unlock condition shown in badge inspection. */
   criteria: string;
   icon: AchievementIcon;
   /** Primary & secondary metallic/foil gradient stops. */
@@ -42,7 +42,7 @@ export interface AchievementMeta {
   foilColor: string;
   rarity: AchievementRarity;
   track: AchievementTrack;
-  /** Serialized collector stamp prefix on 3D card & PNG export. */
+  /** Serialized collector stamp prefix on crest & PNG export. */
   code: string;
 }
 

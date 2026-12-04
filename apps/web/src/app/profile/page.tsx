@@ -8,6 +8,7 @@ import {
   Check,
   ExternalLink,
   Fingerprint,
+  Flame,
   Github,
   Globe,
   Link2,
@@ -16,13 +17,14 @@ import {
   MapPin,
   Pencil,
   RotateCcw,
+  Settings,
   Smartphone,
   Sparkles,
   Upload,
   Wallet,
   X,
 } from "lucide-react";
-import { Button, Card, Input, Textarea } from "@consinzo/ui";
+import { Button, Input, Textarea } from "@consinzo/ui";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
 import { Container, DarkBand } from "@/components/marketing/blocks";
@@ -31,6 +33,7 @@ import { WalletCard } from "@/components/wallet-card";
 import {
   AVATAR_CATEGORY_LABELS,
   AVATAR_PRESETS,
+  getAvatarPreset,
   isValidAvatarValue,
   MAX_CUSTOM_PHOTO_LENGTH,
   type AvatarCategory,
@@ -75,7 +78,6 @@ const PROVIDER_LABEL: Record<string, string> = {
   github: "GitHub",
 };
 
-/** Normalizes `@handle` or bare handles into canonical HTTPS URLs when a user omits `https://`. */
 function normalizeSocialUrl(raw: string, base: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
@@ -84,7 +86,6 @@ function normalizeSocialUrl(raw: string, base: string): string {
   return `${base}/${trimmed}`;
 }
 
-/** Center-crops and compresses a user photo to a crisp 256x256 WebP/JPEG data URL. */
 async function compressAvatarFile(file: File): Promise<string> {
   if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
     throw new Error("Upload a PNG, JPG, or WebP image.");
@@ -135,6 +136,7 @@ export default function ProfilePage() {
   const user = data?.user ?? null;
 
   const [isEditing, setIsEditing] = useState(false);
+  const [activeTab, setActiveTab] = useState<"badges" | "account">("badges");
   const [avatarCategory, setAvatarCategory] = useState<"all" | AvatarCategory>("all");
 
   const [displayName, setDisplayName] = useState("");
@@ -173,9 +175,7 @@ export default function ProfilePage() {
       setXUrl(user.xUrl ?? "");
       setLinkedinUrl(user.linkedinUrl ?? "");
       setAvatarUrl(user.avatarUrl ?? "");
-      setCustomUrlInput(
-        user.avatarUrl?.startsWith("https://") ? user.avatarUrl : ""
-      );
+      setCustomUrlInput(user.avatarUrl?.startsWith("https://") ? user.avatarUrl : "");
     }
   }, [user?.username]);
 
@@ -273,8 +273,8 @@ export default function ProfilePage() {
         <Container className="py-24 text-center">
           <h1 className="text-3xl font-semibold text-white">Your profile lives here</h1>
           <p className="mx-auto mt-3 max-w-md text-sm text-zinc-400">
-            Sign in to pick your Web3/developer avatar, set a chain handle extension, and share your
-            3D badges.
+            Sign in to customize your Web3/developer avatar, set a chain handle extension, and share
+            your verified achievements.
           </p>
           <Link href="/auth?next=/profile" className="cz-btn cz-btn-primary mt-8">
             Sign in or create an account
@@ -300,352 +300,364 @@ export default function ProfilePage() {
     avatarUrl.startsWith("data:image/") || avatarUrl.startsWith("https://");
   const locationPreview = [city, country].filter(Boolean).join(", ");
   const extMeta = getHandleExtensionMeta(handleExtension);
+  const preset = getAvatarPreset(avatarUrl);
+  const bannerA = preset ? preset.accent : "#22d3ee";
+  const bannerB = preset ? preset.secondary : "#8b5cf6";
   const filteredAvatars =
     avatarCategory === "all"
       ? AVATAR_PRESETS
       : AVATAR_PRESETS.filter((p) => p.category === avatarCategory);
 
   return (
-    <>
-      {/* Sleek Profile Hero with Top-Right Pencil Edit Trigger */}
-      <DarkBand>
-        <Container className="py-8 sm:py-10">
-          <div className="cz-card relative p-6 sm:p-8">
-            {/* Top-right action icons: Public link + Pencil edit toggle */}
-            <div className="absolute right-4 top-4 flex items-center gap-2 sm:right-6 sm:top-6">
-              <Link
-                href={`/u/${user.username}`}
-                aria-label="Open public portfolio"
-                title="View public social portfolio"
-                className="cz-focus inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:bg-white/10 hover:text-white"
-              >
-                <span className="hidden sm:inline">Public Profile</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
-              <button
-                type="button"
-                onClick={() => setIsEditing((v) => !v)}
-                aria-label={isEditing ? "Close profile editor" : "Edit profile details"}
-                title={isEditing ? "Close editor" : "Edit profile, handle extension & avatar"}
-                className={`cz-focus grid h-9 w-9 cursor-pointer place-items-center rounded-xl border transition ${
-                  isEditing
-                    ? "border-cyan-400 bg-cyan-400/20 text-white"
-                    : "border-white/15 bg-white/5 text-zinc-200 hover:border-cyan-400/50 hover:bg-cyan-400/15 hover:text-white"
-                }`}
-              >
-                {isEditing ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-start gap-5 pr-20 sm:pr-44">
-              <button
-                type="button"
-                onClick={() => setIsEditing(true)}
-                title="Change Web3/developer avatar or photo"
-                className="group relative cursor-pointer rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-400/60"
-              >
-                <Avatar
-                  username={user.username}
-                  displayName={displayName || user.displayName}
-                  avatarUrl={avatarUrl}
-                  className="h-20 w-20 sm:h-24 sm:w-24 text-2xl transition group-hover:brightness-110"
-                />
-                <span className="absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border border-white/25 bg-zinc-900 text-zinc-200 shadow-lg transition group-hover:border-cyan-400 group-hover:text-cyan-300">
-                  <Pencil className="h-3.5 w-3.5" />
-                </span>
-              </button>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                    {displayName || user.displayName}
-                  </h1>
-                  {extMeta && (
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${extMeta.badgeColor}`}
-                    >
-                      {extMeta.ext} · {extMeta.ecosystem}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-zinc-400">
-                  <span>
-                    @{user.username}
-                    {extMeta ? <span className="text-cyan-300">{extMeta.ext}</span> : null}
-                  </span>
-                  {locationPreview && (
-                    <span className="inline-flex items-center gap-1 font-sans text-zinc-300">
-                      <MapPin className="h-3.5 w-3.5 text-cyan-300" />
-                      {locationPreview}
-                    </span>
-                  )}
-                </div>
-
-                {bio ? (
-                  <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-300">{bio}</p>
-                ) : (
-                  <p className="mt-3 text-xs text-zinc-500">
-                    Click the pencil icon in the top-right to add your bio, city/country, social
-                    links, Web3 handle extension, or custom photo.
-                  </p>
-                )}
-
-                {(githubUrl || linkedinUrl || xUrl || websiteUrl) && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {githubUrl && (
-                      <a
-                        href={githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
-                      >
-                        <Github className="h-3.5 w-3.5" /> GitHub
-                      </a>
-                    )}
-                    {linkedinUrl && (
-                      <a
-                        href={linkedinUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
-                      >
-                        <Linkedin className="h-3.5 w-3.5" /> LinkedIn
-                      </a>
-                    )}
-                    {xUrl && (
-                      <a
-                        href={xUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" /> X
-                      </a>
-                    )}
-                    {websiteUrl && (
-                      <a
-                        href={websiteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
-                      >
-                        <Globe className="h-3.5 w-3.5" /> Website
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {status && !isEditing && (
-              <p
-                role="status"
-                className={`mt-4 rounded-lg border px-3 py-2 text-xs font-medium ${
-                  status.ok
-                    ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
-                    : "border-rose-400/30 bg-rose-500/10 text-rose-200"
-                }`}
-              >
-                {status.text}
-              </p>
-            )}
-
-            <dl className="mt-7 grid grid-cols-2 gap-3 border-t border-white/10 pt-6 sm:grid-cols-4">
-              {[
-                { label: "Verified score", value: user.totalPoints.toLocaleString("en-US") },
-                { label: "Challenges passed", value: user.challengesCompleted },
-                { label: "Security missions", value: user.securityMissionsCompleted },
-                { label: "Badges", value: data?.achievements?.length ?? 0 },
-              ].map((s) => (
-                <div key={s.label}>
-                  <dt className="text-xs text-zinc-500">{s.label}</dt>
-                  <dd className="mt-1 font-mono text-2xl font-semibold text-white">{s.value}</dd>
-                </div>
-              ))}
-            </dl>
+    <DarkBand aurora={false}>
+      <div className="mx-auto min-h-screen max-w-4xl border-x border-white/10 bg-[#09090B]">
+        {/* X-style top sticky bar with Public Link + Top-Right Pencil Edit Trigger */}
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-bold text-white sm:text-lg">
+              {displayName || user.displayName}
+            </h1>
+            <p className="font-mono text-[11px] text-zinc-400">
+              {user.challengesCompleted} verified builds · {user.totalPoints.toLocaleString("en-US")}{" "}
+              pts
+            </p>
           </div>
-        </Container>
-      </DarkBand>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/u/${user.username}`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
+            >
+              <span>Public Portfolio</span>
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsEditing((v) => !v)}
+              aria-label={isEditing ? "Close profile editor" : "Edit profile"}
+              title={isEditing ? "Close editor" : "Edit profile, avatar & handle extension"}
+              className={`cz-focus grid h-8 w-8 cursor-pointer place-items-center rounded-full border transition ${
+                isEditing
+                  ? "border-cyan-400 bg-cyan-400/20 text-white"
+                  : "border-white/15 bg-white/5 text-zinc-200 hover:border-cyan-400/50 hover:text-white"
+              }`}
+            >
+              {isEditing ? <X className="h-4 w-4" /> : <Pencil className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        </div>
 
-      {/* Expandable Edit Mode Studio opened by Top-Right Pencil Icon */}
-      {isEditing && (
+        {/* Atmospheric Banner */}
         <div
-          id="edit-profile"
-          className="mx-auto max-w-[1200px] px-5 pt-8 sm:px-6"
+          className="relative h-32 border-b border-white/10 sm:h-40"
+          style={{
+            backgroundImage: `radial-gradient(circle at 20% 25%, ${bannerA}38, transparent 52%), radial-gradient(circle at 82% 75%, ${bannerB}38, transparent 52%), linear-gradient(135deg, #111118 0%, #09090c 100%)`,
+          }}
         >
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-            {/* Web3 & Developer Avatar Studio */}
-            <Card className="p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-200 pb-4">
-                <div className="flex items-center gap-3.5">
-                  <Avatar
-                    username={user.username}
-                    displayName={displayName || user.displayName}
-                    avatarUrl={avatarUrl}
-                    className="h-14 w-14 text-lg"
-                  />
-                  <div>
-                    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-950">
-                      <Sparkles className="h-4 w-4 text-blue-600" />
-                      Web3 &amp; Developer Avatars ({AVATAR_PRESETS.length}) + Custom Photo
-                    </h2>
-                    <p className="mt-0.5 text-xs text-zinc-500">
-                      Protocol-inspired geometric avatars or your own photo. Updates instantly.
-                    </p>
-                  </div>
+          <div
+            aria-hidden
+            className="absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.12) 1px, transparent 1px)",
+              backgroundSize: "36px 36px",
+            }}
+          />
+        </div>
+
+        {/* Overlapping Avatar + Identity Section */}
+        <div className="px-5 pb-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              title="Change Web3/developer avatar or photo"
+              className="group relative z-10 -mt-12 cursor-pointer rounded-2xl bg-[#09090B] p-1 ring-4 ring-[#09090B] focus:outline-none focus:ring-cyan-400/70 sm:-mt-14"
+            >
+              <Avatar
+                username={user.username}
+                displayName={displayName || user.displayName}
+                avatarUrl={avatarUrl}
+                className="h-24 w-24 text-2xl transition group-hover:brightness-110 sm:h-28 sm:w-28"
+              />
+              <span className="absolute bottom-2 right-2 grid h-7 w-7 place-items-center rounded-full border border-white/25 bg-zinc-950/90 text-zinc-200 shadow-lg transition group-hover:border-cyan-400 group-hover:text-cyan-300">
+                <Pencil className="h-3 w-3" />
+              </span>
+            </button>
+
+            <div className="flex flex-wrap items-center gap-2 pt-3">
+              {githubUrl && (
+                <a
+                  href={githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200 hover:border-white/30 hover:text-white"
+                >
+                  <Github className="h-3.5 w-3.5" /> GitHub
+                </a>
+              )}
+              {linkedinUrl && (
+                <a
+                  href={linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200 hover:border-white/30 hover:text-white"
+                >
+                  <Linkedin className="h-3.5 w-3.5" /> LinkedIn
+                </a>
+              )}
+              {xUrl && (
+                <a
+                  href={xUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200 hover:border-white/30 hover:text-white"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> X
+                </a>
+              )}
+              {websiteUrl && (
+                <a
+                  href={websiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200 hover:border-white/30 hover:text-white"
+                >
+                  <Globe className="h-3.5 w-3.5" /> Website
+                </a>
+              )}
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200 hover:border-white/30 hover:text-white"
+              >
+                <Settings className="h-3.5 w-3.5" /> Settings
+              </Link>
+            </div>
+          </div>
+
+          {/* Display Name & Username with extension ONLY on username */}
+          <div className="mt-3">
+            <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+              {displayName || user.displayName}
+            </h2>
+            <p className="font-mono text-sm text-zinc-400">
+              @{user.username}
+              {extMeta ? <span className="font-semibold text-cyan-300">{extMeta.ext}</span> : null}
+            </p>
+          </div>
+
+          {bio ? (
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-200">{bio}</p>
+          ) : (
+            <p className="mt-3 text-xs text-zinc-500">
+              Use the pencil icon at the top-right to add your bio, city/country, social links,
+              handle extension, or custom avatar.
+            </p>
+          )}
+
+          {locationPreview && (
+            <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs text-zinc-400">
+              <MapPin className="h-3.5 w-3.5 text-zinc-500" />
+              {locationPreview}
+            </p>
+          )}
+
+          {/* X-style inline metrics strip */}
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <span>
+              <strong className="font-mono text-sm text-white">
+                {user.totalPoints.toLocaleString("en-US")}
+              </strong>{" "}
+              <span className="text-zinc-400">Verified Points</span>
+            </span>
+            <span>
+              <strong className="font-mono text-sm text-white">{user.challengesCompleted}</strong>{" "}
+              <span className="text-zinc-400">Challenges</span>
+            </span>
+            <span>
+              <strong className="font-mono text-sm text-white">
+                {user.securityMissionsCompleted}
+              </strong>{" "}
+              <span className="text-zinc-400">Audits</span>
+            </span>
+            <span>
+              <strong className="font-mono text-sm text-white">
+                {data?.achievements?.length ?? 0}
+              </strong>{" "}
+              <span className="text-zinc-400">Badges</span>
+            </span>
+            {(data?.streak?.currentDays ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 text-orange-300">
+                <Flame className="h-3.5 w-3.5" />
+                <strong className="font-mono text-sm">{data?.streak?.currentDays}d</strong>{" "}
+                <span className="text-zinc-400">Streak</span>
+              </span>
+            )}
+          </div>
+
+          {status && !isEditing && (
+            <p
+              role="status"
+              className={`mt-4 border px-3 py-2 text-xs font-medium ${
+                status.ok
+                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
+                  : "border-rose-400/30 bg-rose-500/10 text-rose-200"
+              }`}
+            >
+              {status.text}
+            </p>
+          )}
+        </div>
+
+        {/* Inline Edit Drawer / Studio opened cleanly via Top-Right Pencil */}
+        {isEditing && (
+          <div id="edit-profile" className="border-y border-white/15 bg-zinc-950/90 p-5 sm:p-6">
+            <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+              {/* Web3 & Developer Avatar Studio */}
+              <div>
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                    <Sparkles className="h-4 w-4 text-cyan-300" />
+                    Web3 &amp; Developer Avatars ({AVATAR_PRESETS.length}) + Custom Photo
+                  </h3>
                 </div>
-              </div>
 
-              {/* Category Filter Tabs */}
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {AVATAR_CATEGORY_LABELS.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setAvatarCategory(cat.id)}
-                    className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                      avatarCategory === cat.id
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900"
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Sleek Dark Grid Gallery */}
-              <div className="mt-3.5 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-                {filteredAvatars.map((preset) => {
-                  const selected = avatarUrl === preset.id;
-                  return (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {AVATAR_CATEGORY_LABELS.map((cat) => (
                     <button
-                      key={preset.id}
+                      key={cat.id}
                       type="button"
-                      onClick={() => void saveAvatarValue(preset.id, `Applied "${preset.label}".`)}
-                      className={`group relative flex cursor-pointer flex-col items-center rounded-xl border p-2 text-center transition ${
-                        selected
-                          ? "border-blue-600 bg-zinc-950 ring-2 ring-blue-500/40"
-                          : "border-zinc-800 bg-zinc-950/90 hover:border-zinc-500"
+                      onClick={() => setAvatarCategory(cat.id)}
+                      className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                        avatarCategory === cat.id
+                          ? "border-cyan-400 bg-cyan-400/20 text-white"
+                          : "border-white/10 text-zinc-400 hover:border-white/25 hover:text-white"
                       }`}
                     >
-                      <Avatar
-                        username={user.username}
-                        displayName={displayName || user.displayName}
-                        avatarUrl={preset.id}
-                        className="h-12 w-12 text-xs transition group-hover:scale-105"
-                      />
-                      <span className="mt-1.5 w-full truncate text-[10px] font-semibold text-zinc-100">
-                        {preset.label}
-                      </span>
-                      <span className="w-full truncate text-[9px] text-zinc-400">
-                        {preset.vibe}
-                      </span>
-                      {selected && (
-                        <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-blue-600 text-white">
-                          <Check className="h-2.5 w-2.5" />
-                        </span>
-                      )}
+                      {cat.label}
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
 
-              {/* Upload Custom Photo + HTTPS URL + Reset */}
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-4 text-xs">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleFileSelect}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload Custom Photo
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowUrlBox((v) => !v)}
-                >
-                  <Link2 className="h-3.5 w-3.5" />
-                  {isCustomPhoto && avatarUrl.startsWith("https://")
-                    ? "Edit Photo URL"
-                    : "Use Image URL"}
-                </Button>
-                {avatarUrl && (
-                  <Button
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                  {filteredAvatars.map((p) => {
+                    const selected = avatarUrl === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => void saveAvatarValue(p.id, `Applied "${p.label}".`)}
+                        className={`group relative flex cursor-pointer flex-col items-center rounded-xl border p-2 text-center transition ${
+                          selected
+                            ? "border-cyan-400 bg-white/[0.06] ring-1 ring-cyan-400/50"
+                            : "border-white/10 bg-white/[0.02] hover:border-white/30"
+                        }`}
+                      >
+                        <Avatar
+                          username={user.username}
+                          displayName={displayName || user.displayName}
+                          avatarUrl={p.id}
+                          className="h-12 w-12 text-xs transition group-hover:scale-105"
+                        />
+                        <span className="mt-1.5 w-full truncate text-[10px] font-semibold text-zinc-100">
+                          {p.label}
+                        </span>
+                        <span className="w-full truncate text-[9px] text-zinc-500">{p.vibe}</span>
+                        {selected && (
+                          <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-cyan-400 text-zinc-950">
+                            <Check className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 text-xs">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleFileSelect}
+                    className="hidden"
+                  />
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void saveAvatarValue("", "Reset to initial monogram.")}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/30 hover:text-white"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Reset
-                  </Button>
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload Photo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowUrlBox((v) => !v)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/30 hover:text-white"
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    {isCustomPhoto && avatarUrl.startsWith("https://") ? "Edit URL" : "Image URL"}
+                  </button>
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => void saveAvatarValue("", "Reset to initial monogram.")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/30 hover:text-white"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                {showUrlBox && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Input
+                      type="url"
+                      value={customUrlInput}
+                      onChange={(e) => setCustomUrlInput(e.target.value)}
+                      placeholder="https://avatars.githubusercontent.com/u/..."
+                      className="h-9 flex-1 border-white/15 bg-black/50 text-xs text-white"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        void saveAvatarValue(customUrlInput.trim(), "Custom photo URL applied.")
+                      }
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      Apply
+                    </Button>
+                  </div>
+                )}
+
+                {avatarStatus && (
+                  <p
+                    role="status"
+                    className={`mt-2 text-xs font-medium ${
+                      avatarStatus.ok ? "text-emerald-300" : "text-rose-300"
+                    }`}
+                  >
+                    {avatarStatus.text}
+                  </p>
                 )}
               </div>
 
-              {showUrlBox && (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Input
-                    type="url"
-                    value={customUrlInput}
-                    onChange={(e) => setCustomUrlInput(e.target.value)}
-                    placeholder="https://avatars.githubusercontent.com/u/..."
-                    className="h-9 flex-1 text-xs"
-                  />
-                  <Button
+              {/* Profile Fields + Web3 Username Extensions */}
+              <form onSubmit={handleSave} className="space-y-3.5 text-xs">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <h3 className="text-sm font-semibold text-white">
+                    Profile Details &amp; Handle Extension
+                  </h3>
+                  <button
                     type="button"
-                    size="sm"
-                    onClick={() =>
-                      void saveAvatarValue(customUrlInput.trim(), "Custom photo URL applied.")
-                    }
+                    onClick={() => setIsEditing(false)}
+                    className="cursor-pointer text-zinc-400 hover:text-white"
                   >
-                    <Camera className="h-3.5 w-3.5" />
-                    Apply
-                  </Button>
+                    Done
+                  </button>
                 </div>
-              )}
 
-              {avatarStatus && (
-                <p
-                  role="status"
-                  className={`mt-2.5 text-xs font-medium ${
-                    avatarStatus.ok ? "text-emerald-700" : "text-red-700"
-                  }`}
-                >
-                  {avatarStatus.text}
-                </p>
-              )}
-            </Card>
-
-            {/* Profile Details + Web3 Username Extension Form */}
-            <Card className="p-6">
-              <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-3">
-                <h2 className="text-sm font-semibold text-zinc-950">
-                  Edit Details, Handle Extension &amp; Socials
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  aria-label="Close edit form"
-                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSave} className="mt-4 space-y-3.5 text-xs">
-                <label className="block font-medium text-zinc-700">
+                <label className="block font-medium text-zinc-300">
                   Display name
                   <Input
                     required
@@ -653,17 +665,14 @@ export default function ProfilePage() {
                     maxLength={60}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="mt-1"
+                    className="mt-1 border-white/15 bg-black/50 text-white"
                   />
                 </label>
 
-                {/* Optional Web3 Username Extension */}
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-zinc-700">
-                      Optional Web3 Handle Extension
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-blue-700">
+                    <span className="font-medium text-zinc-300">Username Extension</span>
+                    <span className="font-mono text-[11px] font-semibold text-cyan-300">
                       @{user.username}
                       {handleExtension}
                     </span>
@@ -677,10 +686,10 @@ export default function ProfilePage() {
                           type="button"
                           title={item.ecosystem}
                           onClick={() => setHandleExtension(item.ext)}
-                          className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition ${
                             active
-                              ? "border-blue-600 bg-blue-600 text-white"
-                              : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400"
+                              ? "border-cyan-400 bg-cyan-400/20 text-white"
+                              : "border-white/15 bg-white/[0.03] text-zinc-400 hover:border-white/30 hover:text-zinc-200"
                           }`}
                         >
                           {item.label}
@@ -690,7 +699,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                <label className="block font-medium text-zinc-700">
+                <label className="block font-medium text-zinc-300">
                   Bio
                   <Textarea
                     rows={3}
@@ -698,74 +707,74 @@ export default function ProfilePage() {
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder="Smart contract security researcher and DeFi protocol engineer…"
-                    className="mt-1"
+                    className="mt-1 border-white/15 bg-black/50 text-white"
                   />
                 </label>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block font-medium text-zinc-700">
+                  <label className="block font-medium text-zinc-300">
                     City
                     <Input
                       maxLength={80}
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="Bengaluru, SF, Zurich"
-                      className="mt-1"
+                      className="mt-1 border-white/15 bg-black/50 text-white"
                     />
                   </label>
-                  <label className="block font-medium text-zinc-700">
+                  <label className="block font-medium text-zinc-300">
                     Country
                     <Input
                       maxLength={80}
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
                       placeholder="India, USA, Switzerland"
-                      className="mt-1"
+                      className="mt-1 border-white/15 bg-black/50 text-white"
                     />
                   </label>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block font-medium text-zinc-700">
+                  <label className="block font-medium text-zinc-300">
                     GitHub URL
                     <Input
                       type="url"
                       value={githubUrl}
                       onChange={(e) => setGithubUrl(e.target.value)}
                       placeholder="https://github.com/username"
-                      className="mt-1"
+                      className="mt-1 border-white/15 bg-black/50 text-white"
                     />
                   </label>
-                  <label className="block font-medium text-zinc-700">
+                  <label className="block font-medium text-zinc-300">
                     LinkedIn URL
                     <Input
                       type="url"
                       value={linkedinUrl}
                       onChange={(e) => setLinkedinUrl(e.target.value)}
                       placeholder="https://linkedin.com/in/username"
-                      className="mt-1"
+                      className="mt-1 border-white/15 bg-black/50 text-white"
                     />
                   </label>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block font-medium text-zinc-700">
+                  <label className="block font-medium text-zinc-300">
                     X / Twitter URL or @handle
                     <Input
                       value={xUrl}
                       onChange={(e) => setXUrl(e.target.value)}
                       placeholder="https://x.com/handle or @handle"
-                      className="mt-1"
+                      className="mt-1 border-white/15 bg-black/50 text-white"
                     />
                   </label>
-                  <label className="block font-medium text-zinc-700">
-                    Website
+                  <label className="block font-medium text-zinc-300">
+                    Personal Website
                     <Input
                       type="url"
                       value={websiteUrl}
                       onChange={(e) => setWebsiteUrl(e.target.value)}
                       placeholder="https://example.dev"
-                      className="mt-1"
+                      className="mt-1 border-white/15 bg-black/50 text-white"
                     />
                   </label>
                 </div>
@@ -773,7 +782,7 @@ export default function ProfilePage() {
                 {status && (
                   <p
                     role="status"
-                    className={`font-medium ${status.ok ? "text-emerald-700" : "text-red-700"}`}
+                    className={`font-medium ${status.ok ? "text-emerald-300" : "text-rose-300"}`}
                   >
                     {status.text}
                   </p>
@@ -783,20 +792,47 @@ export default function ProfilePage() {
                   <Button type="submit" disabled={saving}>
                     {saving ? "Saving…" : "Save Changes"}
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setIsEditing(false)}>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(false)}
+                    className="cursor-pointer rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-white"
+                  >
                     Cancel
-                  </Button>
+                  </button>
                 </div>
               </form>
-            </Card>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 3D Achievement Vault Showcase */}
-      <div id="badges-section" className="mt-6">
-        <DarkBand>
-          <Container className="py-10 sm:py-12">
+        {/* X-style Segmented Profile Tabs */}
+        <div className="flex border-y border-white/10">
+          <button
+            type="button"
+            onClick={() => setActiveTab("badges")}
+            className={`relative flex-1 cursor-pointer py-3 text-center text-xs font-semibold transition ${
+              activeTab === "badges"
+                ? "text-white after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-cyan-400"
+                : "text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200"
+            }`}
+          >
+            Badges ({data?.achievements?.length ?? 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("account")}
+            className={`relative flex-1 cursor-pointer py-3 text-center text-xs font-semibold transition ${
+              activeTab === "account"
+                ? "text-white after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-cyan-400"
+                : "text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200"
+            }`}
+          >
+            Appearance &amp; Identities
+          </button>
+        </div>
+
+        {activeTab === "badges" ? (
+          <div id="badges-section" className="px-5 py-7">
             <BadgeShowcase
               profile={{
                 username: user.username,
@@ -808,50 +844,50 @@ export default function ProfilePage() {
               }}
               earned={data?.achievements ?? []}
             />
-          </Container>
-        </DarkBand>
-      </div>
-
-      {/* Account Appearance & Sign-in Details */}
-      <div className="mx-auto grid max-w-[1200px] gap-6 px-5 py-10 sm:px-6 lg:grid-cols-2">
-        <Card className="p-6">
-          <h2 className="text-sm font-semibold text-zinc-950">Appearance</h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Choose Light, Dark, or follow your system preference across the engineering workspace.
-          </p>
-          <div className="mt-3">
-            <ThemeSelector variant="labeled" />
           </div>
-        </Card>
-
-        <Card className="p-6">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
-            <Fingerprint className="h-4 w-4 text-blue-700" />
-            Sign-in Identities
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Account created with: {PROVIDER_LABEL[user.authProvider] ?? user.authProvider}. These
-            details are private and never shown on your public portfolio.
-          </p>
-          <ul className="mt-3 space-y-2 text-xs">
-            {identities.map((i) => (
-              <li
-                key={i.label}
-                className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2"
-              >
-                <i.icon className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                <span className="text-zinc-500">{i.label}</span>
-                <span className="ml-auto truncate font-mono text-zinc-900">{i.value}</span>
-              </li>
-            ))}
-          </ul>
-          {user.walletAddress && (
-            <div className="mt-4">
-              <WalletCard address={user.walletAddress} />
+        ) : (
+          <div className="divide-y divide-white/10">
+            <div className="p-6">
+              <h2 className="text-sm font-semibold text-white">Appearance</h2>
+              <p className="mt-1 text-xs text-zinc-400">
+                Choose Light, Dark, or System appearance. Manage connected accounts and languages in{" "}
+                <Link href="/settings" className="text-cyan-300 hover:underline">
+                  Settings
+                </Link>
+                .
+              </p>
+              <div className="mt-3">
+                <ThemeSelector variant="labeled" />
+              </div>
             </div>
-          )}
-        </Card>
+
+            <div className="p-6">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Fingerprint className="h-4 w-4 text-cyan-300" />
+                Sign-in Identities
+              </h2>
+              <p className="mt-1 text-xs text-zinc-400">
+                Created via {PROVIDER_LABEL[user.authProvider] ?? user.authProvider}. Private and
+                hidden from public profiles.
+              </p>
+              <ul className="mt-3 divide-y divide-white/10 border border-white/10 text-xs">
+                {identities.map((i) => (
+                  <li key={i.label} className="flex items-center gap-2 px-3.5 py-2.5">
+                    <i.icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <span className="text-zinc-400">{i.label}</span>
+                    <span className="ml-auto truncate font-mono text-white">{i.value}</span>
+                  </li>
+                ))}
+              </ul>
+              {user.walletAddress && (
+                <div className="mt-4">
+                  <WalletCard address={user.walletAddress} />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-    </>
+    </DarkBand>
   );
 }

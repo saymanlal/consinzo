@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Eye, Flame, Share2, Sparkles, X } from "lucide-react";
 import {
   AchievementMedal,
-  Badge3DStage,
+  BadgePreviewStage,
   RARITY_PILL_STYLE,
 } from "@/components/achievement-badge";
 import { ShareDialog } from "@/components/share-dialog";
@@ -28,9 +28,8 @@ export interface ShowcaseProfile {
 type FilterTab = "all" | "earned" | "Legend" | "Streak" | "rare_epic";
 
 /**
- * Interactive 3D badge vault: every verified, rare, streak, and legend achievement
- * rendered with holographic foil rims, rarity filters, a live 3D slab inspector modal,
- * and direct PNG-attached social drafting.
+ * Architectural Web3 Achievement Vault: showcases sculpted collectibles with rarity tiers,
+ * dynamic component-level Preview (no card wrapper or 3D copy), and direct PNG share drafting.
  */
 export function BadgeShowcase({
   profile,
@@ -85,6 +84,7 @@ export function BadgeShowcase({
     { id: "rare_epic", label: "Rare & Epic" },
   ];
 
+  const previewMeta = previewId ? getAchievementMeta(previewId) : null;
   const previewAwardedAt = previewId ? earnedMap.get(previewId) : undefined;
 
   return (
@@ -92,8 +92,8 @@ export function BadgeShowcase({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 id="badges-heading" className="text-lg font-semibold text-white">
-              3D Achievement Vault
+            <h2 id="badges-heading" className="text-base font-semibold text-white sm:text-lg">
+              Achievement Vault
             </h2>
             {typeof profile.streakDays === "number" && profile.streakDays > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/40 bg-orange-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-orange-200">
@@ -104,30 +104,31 @@ export function BadgeShowcase({
           </div>
           <p className="mt-0.5 text-xs text-zinc-400">
             {earnedMap.size} of {sortedIds.length} unlocked across Core, Rare, Epic, Streak, and
-            Legend tiers. Click any badge for interactive 3D preview &amp; social image card export.
+            Legend tiers. Select any crest to preview or share.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setSharing({})}
-          className="cz-btn cz-btn-ghost px-3 py-2 text-xs"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-cyan-400/50 hover:text-white"
         >
           <Share2 className="h-3.5 w-3.5" />
           Share profile card
         </button>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Badge tier filters">
+      {/* X-style hairline underline filter strip */}
+      <div className="mt-4 flex flex-wrap gap-1 border-b border-white/10" role="group" aria-label="Badge tier filters">
         {filters.map((f) => (
           <button
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+            className={`relative cursor-pointer px-3.5 py-2.5 text-xs font-medium transition ${
               filter === f.id
-                ? "border-cyan-400/60 bg-cyan-400/15 text-white"
-                : "border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
+                ? "text-white after:absolute after:bottom-0 after:left-2 after:right-2 after:h-0.5 after:rounded-full after:bg-cyan-400"
+                : "text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200"
             }`}
           >
             {f.label}
@@ -136,12 +137,12 @@ export function BadgeShowcase({
       </div>
 
       {visibleIds.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center text-xs text-zinc-400">
+        <div className="border-b border-white/10 py-10 text-center text-xs text-zinc-400">
           No badges match this filter yet. Pass verified engineering &amp; security challenges to
           unlock higher tiers.
         </div>
       ) : (
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 border-l border-white/10 sm:grid-cols-3 lg:grid-cols-4">
           {visibleIds.map((id) => {
             const meta = getAchievementMeta(id);
             const awardedAt = earnedMap.get(id);
@@ -153,20 +154,20 @@ export function BadgeShowcase({
                 style={
                   isEarned
                     ? ({
-                        backgroundImage: `radial-gradient(circle at 50% 0%, ${meta.colors[0]}1f, transparent 60%)`,
+                        backgroundImage: `radial-gradient(circle at 50% 25%, ${meta.colors[0]}1c, transparent 62%)`,
                       } as React.CSSProperties)
                     : undefined
                 }
-                className={`cz-card group relative flex flex-col items-center p-4 text-center ${
-                  isEarned ? "cz-card-hover" : ""
-                } ${highlighted ? "ring-2 ring-cyan-400/70" : ""}`}
+                className={`group relative flex flex-col items-center border-b border-r border-white/10 p-5 text-center transition hover:bg-white/[0.03] ${
+                  highlighted ? "ring-1 ring-inset ring-cyan-400/70" : ""
+                }`}
               >
                 <div className="flex w-full items-center justify-between gap-1 text-[9px] font-mono uppercase tracking-wider">
                   <span
                     className={`rounded-full border px-2 py-0.5 font-semibold ${
                       isEarned
                         ? RARITY_PILL_STYLE[meta.rarity]
-                        : "border-white/10 bg-white/[0.03] text-zinc-500"
+                        : "border-white/10 bg-white/[0.02] text-zinc-500"
                     }`}
                   >
                     {meta.rarity}
@@ -177,13 +178,13 @@ export function BadgeShowcase({
                 <button
                   type="button"
                   onClick={() => setPreviewId(id)}
-                  className="mt-3 cursor-pointer rounded-xl p-1 transition focus:outline-none focus:ring-2 focus:ring-cyan-400/60"
-                  aria-label={`Preview ${meta.title} in 3D`}
+                  className="mt-4 cursor-pointer rounded-full p-1 transition focus:outline-none focus:ring-2 focus:ring-cyan-400/60"
+                  aria-label={`Preview ${meta.title}`}
                 >
                   <AchievementMedal id={id} earned={isEarned} isNew={highlighted} />
                 </button>
 
-                <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+                <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
                   {meta.track}
                 </p>
                 <h3
@@ -199,7 +200,7 @@ export function BadgeShowcase({
 
                 {isEarned ? (
                   <>
-                    <p className="mt-2 text-[11px] text-emerald-300">
+                    <p className="mt-2.5 text-[11px] text-emerald-300">
                       Earned{" "}
                       <time dateTime={awardedAt}>
                         {new Date(awardedAt!).toLocaleDateString("en-US", {
@@ -217,7 +218,7 @@ export function BadgeShowcase({
                         className="cz-focus inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-white/35 hover:text-white"
                       >
                         <Eye className="h-3 w-3" />
-                        3D
+                        Preview
                       </button>
                       <button
                         type="button"
@@ -238,7 +239,7 @@ export function BadgeShowcase({
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/10 px-2.5 py-0.5 text-[10px] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                     >
                       <Sparkles className="h-2.5 w-2.5" />
-                      Preview 3D
+                      Preview
                     </button>
                   </div>
                 )}
@@ -248,53 +249,65 @@ export function BadgeShowcase({
         </ul>
       )}
 
-      {previewId && (
+      {/* Minimal Floating Crest Component Preview Modal (no slab card wrapper) */}
+      {previewId && previewMeta && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
           onMouseDown={(e) => e.target === e.currentTarget && setPreviewId(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="3D Badge Preview"
-            className="cz-dark relative w-full max-w-md rounded-2xl border border-white/15 p-6 shadow-2xl"
+            aria-label="Badge Preview"
+            className="relative flex w-full max-w-md flex-col items-center px-6 py-8 text-center"
           >
             <button
               type="button"
               onClick={() => setPreviewId(null)}
               aria-label="Close preview"
-              className="cz-focus absolute right-4 top-4 grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-white/10 text-zinc-400 hover:text-white"
+              className="cz-focus absolute right-2 top-2 grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-white/5 text-zinc-300 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
 
-            <Badge3DStage
-              id={previewId}
-              earned={Boolean(previewAwardedAt)}
-              awardedAt={previewAwardedAt}
-              username={profile.username}
-            />
+            <BadgePreviewStage id={previewId} earned={Boolean(previewAwardedAt)} />
 
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {previewAwardedAt ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = previewId;
-                    setPreviewId(null);
-                    setSharing({ badgeId: id });
-                  }}
-                  className="cz-btn cz-btn-primary text-xs"
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                  Draft Social Post + Attach Badge Image
-                </button>
-              ) : (
-                <span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 font-mono text-[11px] text-zinc-400">
-                  Unlock requirement: {getAchievementMeta(previewId).criteria}
-                </span>
-              )}
+            <div className="mt-5 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em]">
+              <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${RARITY_PILL_STYLE[previewMeta.rarity]}`}>
+                {previewMeta.rarity}
+              </span>
+              <span className="text-zinc-400">{previewMeta.code}</span>
             </div>
+
+            <h3 className="mt-2.5 text-xl font-bold tracking-tight text-white">
+              {previewMeta.title}
+            </h3>
+            <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-zinc-300">
+              {previewMeta.description}
+            </p>
+            <p className="mt-2 font-mono text-[11px] text-zinc-400">
+              {previewAwardedAt
+                ? `@${profile.username} · Verified ${new Date(previewAwardedAt).toLocaleDateString(
+                    "en-US",
+                    { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }
+                  )}`
+                : `Requirement: ${previewMeta.criteria}`}
+            </p>
+
+            {previewAwardedAt && (
+              <button
+                type="button"
+                onClick={() => {
+                  const id = previewId;
+                  setPreviewId(null);
+                  setSharing({ badgeId: id });
+                }}
+                className="cz-btn cz-btn-primary mt-5 text-xs"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Draft Social Post + Attach Badge Image
+              </button>
+            )}
           </div>
         </div>
       )}

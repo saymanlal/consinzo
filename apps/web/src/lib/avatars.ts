@@ -310,7 +310,7 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
   {
     id: "preset:mesh-cybergrid",
     label: "Horizon Vector",
-    vibe: "3D Wireframe",
+    vibe: "Perspective Mesh",
     category: "aesthetic",
     bg: ["#0e071c", "#210b36"],
     accent: "#f472b6",
