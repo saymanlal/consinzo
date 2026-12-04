@@ -10,8 +10,12 @@ export interface StoredUser {
   username: string;
   displayName: string;
   bio: string;
+  city?: string;
+  country?: string;
   githubUrl: string;
   websiteUrl: string;
+  xUrl?: string;
+  linkedinUrl?: string;
   avatarUrl?: string;
   passwordHash: string;
   /** Checksummed EVM address when the account signs in with a wallet. Public data only. */

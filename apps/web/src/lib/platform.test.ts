@@ -99,6 +99,12 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         displayName: "Alice Updated",
+        bio: "Solidity auditor & protocol engineer",
+        city: "Bengaluru",
+        country: "India",
+        xUrl: "https://x.com/alice_dev",
+        linkedinUrl: "https://www.linkedin.com/in/alice-dev",
+        avatarUrl: "preset:cyber-prism",
         totalPoints: 999999,
         challengesCompleted: 500,
       }),
@@ -107,6 +113,11 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.profile.displayName).toBe("Alice Updated");
+    expect(json.profile.city).toBe("Bengaluru");
+    expect(json.profile.country).toBe("India");
+    expect(json.profile.xUrl).toBe("https://x.com/alice_dev");
+    expect(json.profile.linkedinUrl).toBe("https://www.linkedin.com/in/alice-dev");
+    expect(json.profile.avatarUrl).toBe("preset:cyber-prism");
     expect(json.profile.totalPoints).toBe(0);
     expect(json.profile.challengesCompleted).toBe(0);
   });
@@ -251,6 +262,11 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
 
     const portfolio = await getPublicDeveloperPortfolio("alice_dev");
     expect(portfolio).not.toBeNull();
+    expect(portfolio!.city).toBe("Bengaluru");
+    expect(portfolio!.country).toBe("India");
+    expect(portfolio!.xUrl).toBe("https://x.com/alice_dev");
+    expect(portfolio!.linkedinUrl).toBe("https://www.linkedin.com/in/alice-dev");
+    expect(portfolio!.avatarUrl).toBe("preset:cyber-prism");
     expect(portfolio!.completedChallenges.some((c) => c.slug === "erc20-token-vault")).toBe(true);
     expect(portfolio!.completedChallenges.some((c) => c.slug === "reentrancy-vault-defense")).toBe(true);
     expect(portfolio!.achievements.some((a) => a.achievementId === "contest-competitor")).toBe(true);

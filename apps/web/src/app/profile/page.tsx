@@ -4,12 +4,15 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Award,
   Camera,
   Check,
   ExternalLink,
   Fingerprint,
   Link2,
   Mail,
+  MapPin,
+  Pencil,
   RotateCcw,
   Smartphone,
   Sparkles,
@@ -40,8 +43,12 @@ interface MeData {
     challengesCompleted: number;
     securityMissionsCompleted: number;
     bio: string;
+    city?: string;
+    country?: string;
     githubUrl: string;
     websiteUrl: string;
+    xUrl?: string;
+    linkedinUrl?: string;
     avatarUrl?: string;
   } | null;
   achievements?: Array<{ achievementId: string; awardedAt: string }>;
@@ -57,6 +64,15 @@ const PROVIDER_LABEL: Record<string, string> = {
   google: "Google",
   github: "GitHub",
 };
+
+/** Normalizes `@handle` or bare handles into canonical HTTPS URLs when a user omits `https://`. */
+function normalizeSocialUrl(raw: string, base: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("@")) return `${base}/${trimmed.slice(1)}`;
+  return `${base}/${trimmed}`;
+}
 
 /** Center-crops and compresses a user photo to a crisp 256x256 WebP/JPEG data URL. */
 async function compressAvatarFile(file: File): Promise<string> {
@@ -110,8 +126,12 @@ export default function ProfilePage() {
 
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
+  const [xUrl, setXUrl] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [customUrlInput, setCustomUrlInput] = useState("");
   const [showUrlBox, setShowUrlBox] = useState(false);
@@ -124,8 +144,12 @@ export default function ProfilePage() {
     if (user) {
       setDisplayName(user.displayName ?? "");
       setBio(user.bio ?? "");
+      setCity(user.city ?? "");
+      setCountry(user.country ?? "");
       setGithubUrl(user.githubUrl ?? "");
       setWebsiteUrl(user.websiteUrl ?? "");
+      setXUrl(user.xUrl ?? "");
+      setLinkedinUrl(user.linkedinUrl ?? "");
       setAvatarUrl(user.avatarUrl ?? "");
       setCustomUrlInput(
         user.avatarUrl?.startsWith("https://") ? user.avatarUrl : ""
@@ -182,16 +206,31 @@ export default function ProfilePage() {
     setStatus(null);
     setSaving(true);
     try {
+      const normalizedX = xUrl.trim() ? normalizeSocialUrl(xUrl, "https://x.com") : "";
       const res = await fetch("/api/v1/profiles", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName, bio, githubUrl, websiteUrl, avatarUrl }),
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          bio: bio.trim(),
+          city: city.trim(),
+          country: country.trim(),
+          githubUrl: githubUrl.trim(),
+          websiteUrl: websiteUrl.trim(),
+          xUrl: normalizedX,
+          linkedinUrl: linkedinUrl.trim(),
+          avatarUrl,
+        }),
       });
       if (res.ok) {
-        setStatus({ ok: true, text: "Profile saved." });
+        setXUrl(normalizedX);
+        setStatus({ ok: true, text: "Profile, location, social links, and avatar saved." });
         await queryClient.invalidateQueries({ queryKey: ["auth-me"] });
       } else {
-        setStatus({ ok: false, text: "Could not save. Check that links start with https://." });
+        setStatus({
+          ok: false,
+          text: "Could not save. Check that all social/website URLs start with https://.",
+        });
       }
     } catch {
       setStatus({ ok: false, text: "Network error. Try again." });
@@ -210,7 +249,7 @@ export default function ProfilePage() {
         <Container className="py-24 text-center">
           <h1 className="text-3xl font-semibold text-white">Your profile lives here</h1>
           <p className="mx-auto mt-3 max-w-md text-sm text-zinc-400">
-            Sign in to see your badges, share them, and manage your portfolio links.
+            Sign in to customize your avatar, bio, location, social links, and 3D badges.
           </p>
           <Link href="/auth?next=/profile" className="cz-btn cz-btn-primary mt-8">
             Sign in or create an account
@@ -234,30 +273,52 @@ export default function ProfilePage() {
 
   const isCustomPhoto =
     avatarUrl.startsWith("data:image/") || avatarUrl.startsWith("https://");
+  const locationPreview = [city, country].filter(Boolean).join(", ");
 
   return (
     <>
+      {/* Compact Dark Profile Hero */}
       <DarkBand>
-        <Container className="py-10 sm:py-14">
-          <header className="flex flex-wrap items-center gap-5">
+        <Container className="py-8 sm:py-10">
+          <header className="flex flex-wrap items-start gap-5">
             <Avatar
               username={user.username}
-              displayName={user.displayName}
+              displayName={displayName || user.displayName}
               avatarUrl={avatarUrl}
+              className="h-20 w-20 sm:h-24 sm:w-24 text-2xl"
             />
             <div className="min-w-0 flex-1">
               <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                {user.displayName}
+                {displayName || user.displayName}
               </h1>
-              <p className="mt-1 font-mono text-xs text-zinc-500">@{user.username}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-zinc-400">
+                <span>@{user.username}</span>
+                {locationPreview && (
+                  <span className="inline-flex items-center gap-1 font-sans text-zinc-300">
+                    <MapPin className="h-3.5 w-3.5 text-cyan-300" />
+                    {locationPreview}
+                  </span>
+                )}
+              </div>
+              {bio && <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-zinc-300">{bio}</p>}
             </div>
-            <Link href={`/u/${user.username}`} className="cz-btn cz-btn-ghost px-3 py-2 text-xs">
-              View public portfolio
-              <ExternalLink className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <a href="#edit-profile" className="cz-btn cz-btn-primary px-3.5 py-2 text-xs">
+                <Pencil className="h-3.5 w-3.5" />
+                Edit Profile &amp; Photo
+              </a>
+              <a href="#badges-section" className="cz-btn cz-btn-ghost px-3 py-2 text-xs">
+                <Award className="h-3.5 w-3.5" />
+                3D Badges ({data?.achievements?.length ?? 0})
+              </a>
+              <Link href={`/u/${user.username}`} className="cz-btn cz-btn-ghost px-3 py-2 text-xs">
+                Public Portfolio
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </header>
 
-          <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <dl className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               { label: "Verified score", value: user.totalPoints.toLocaleString("en-US") },
               { label: "Challenges passed", value: user.challengesCompleted },
@@ -270,31 +331,21 @@ export default function ProfilePage() {
               </div>
             ))}
           </dl>
-
-          <div className="mt-10">
-            <BadgeShowcase
-              profile={{
-                username: user.username,
-                displayName: user.displayName,
-                totalPoints: user.totalPoints,
-                challengesCompleted: user.challengesCompleted,
-                securityMissionsCompleted: user.securityMissionsCompleted,
-                streakDays: data?.streak?.currentDays ?? 0,
-              }}
-              earned={data?.achievements ?? []}
-            />
-          </div>
         </Container>
       </DarkBand>
 
-      <div className="mx-auto grid max-w-[1200px] gap-6 px-5 py-10 sm:px-6 lg:grid-cols-[1.2fr_0.8fr]">
+      {/* Primary Profile Editor + Avatar Studio immediately visible */}
+      <div
+        id="edit-profile"
+        className="mx-auto grid max-w-[1200px] gap-6 px-5 py-10 sm:px-6 lg:grid-cols-[1.25fr_0.75fr]"
+      >
         <div className="space-y-6">
           <Card className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
               <div className="flex items-center gap-4">
                 <Avatar
                   username={user.username}
-                  displayName={user.displayName}
+                  displayName={displayName || user.displayName}
                   avatarUrl={avatarUrl}
                   className="h-16 w-16 text-xl"
                 />
@@ -304,14 +355,13 @@ export default function ProfilePage() {
                     Aesthetic Avatars &amp; Custom Photo
                   </h2>
                   <p className="mt-0.5 text-xs text-zinc-500">
-                    Choose a curated engineering artwork or upload your own photo. Updates
-                    immediately across your portfolio and dashboard.
+                    Choose a curated engineering artwork or upload your own photo. Updates your
+                    navbar, dashboard, and public social portfolio.
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Curated Aesthetic Presets Grid */}
             <div className="mt-4">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                 Curated Aesthetic Gallery ({AVATAR_PRESETS.length})
@@ -332,7 +382,7 @@ export default function ProfilePage() {
                     >
                       <Avatar
                         username={user.username}
-                        displayName={user.displayName}
+                        displayName={displayName || user.displayName}
                         avatarUrl={preset.id}
                         className="h-12 w-12 text-sm transition group-hover:scale-105"
                       />
@@ -350,7 +400,6 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Custom Photo Upload + URL + Monogram Reset */}
             <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-4 text-xs">
               <input
                 ref={fileInputRef}
@@ -425,7 +474,12 @@ export default function ProfilePage() {
           </Card>
 
           <Card className="p-6">
-            <h2 className="text-sm font-semibold text-zinc-950">Public details</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-zinc-950">
+                Edit Public Bio, Location &amp; Social Profile
+              </h2>
+              <span className="font-mono text-[11px] text-zinc-400">Shown on /u/{user.username}</span>
+            </div>
             <form onSubmit={handleSave} className="mt-4 space-y-4 text-xs">
               <label className="block font-medium text-zinc-700">
                 Display name
@@ -438,6 +492,7 @@ export default function ProfilePage() {
                   className="mt-1"
                 />
               </label>
+
               <label className="block font-medium text-zinc-700">
                 Bio
                 <Textarea
@@ -449,6 +504,30 @@ export default function ProfilePage() {
                   className="mt-1"
                 />
               </label>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block font-medium text-zinc-700">
+                  City
+                  <Input
+                    maxLength={80}
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="e.g. Bengaluru, San Francisco, Zurich"
+                    className="mt-1"
+                  />
+                </label>
+                <label className="block font-medium text-zinc-700">
+                  Country
+                  <Input
+                    maxLength={80}
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    placeholder="e.g. India, United States, Switzerland"
+                    className="mt-1"
+                  />
+                </label>
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block font-medium text-zinc-700">
                   GitHub URL
@@ -461,7 +540,29 @@ export default function ProfilePage() {
                   />
                 </label>
                 <label className="block font-medium text-zinc-700">
-                  Website
+                  LinkedIn URL
+                  <Input
+                    type="url"
+                    value={linkedinUrl}
+                    onChange={(e) => setLinkedinUrl(e.target.value)}
+                    placeholder="https://www.linkedin.com/in/username"
+                    className="mt-1"
+                  />
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block font-medium text-zinc-700">
+                  X / Twitter URL or @handle
+                  <Input
+                    value={xUrl}
+                    onChange={(e) => setXUrl(e.target.value)}
+                    placeholder="https://x.com/username or @username"
+                    className="mt-1"
+                  />
+                </label>
+                <label className="block font-medium text-zinc-700">
+                  Personal Website
                   <Input
                     type="url"
                     value={websiteUrl}
@@ -471,9 +572,10 @@ export default function ProfilePage() {
                   />
                 </label>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Button type="submit" disabled={saving}>
-                  {saving ? "Saving…" : "Save profile"}
+                  {saving ? "Saving…" : "Save Profile Changes"}
                 </Button>
                 {status && (
                   <span
@@ -502,7 +604,7 @@ export default function ProfilePage() {
           <Card className="p-6">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
               <Fingerprint className="h-4 w-4 text-blue-700" />
-              Sign-in
+              Sign-in Identities
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
               Account created with: {PROVIDER_LABEL[user.authProvider] ?? user.authProvider}. These
@@ -523,6 +625,25 @@ export default function ProfilePage() {
           </Card>
           {user.walletAddress && <WalletCard address={user.walletAddress} />}
         </div>
+      </div>
+
+      {/* 3D Achievement Vault Showcase */}
+      <div id="badges-section">
+        <DarkBand>
+          <Container className="py-10 sm:py-12">
+            <BadgeShowcase
+              profile={{
+                username: user.username,
+                displayName: displayName || user.displayName,
+                totalPoints: user.totalPoints,
+                challengesCompleted: user.challengesCompleted,
+                securityMissionsCompleted: user.securityMissionsCompleted,
+                streakDays: data?.streak?.currentDays ?? 0,
+              }}
+              earned={data?.achievements ?? []}
+            />
+          </Container>
+        </DarkBand>
       </div>
     </>
   );

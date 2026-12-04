@@ -119,8 +119,12 @@ export interface PublicProfileView {
   username: string;
   displayName: string;
   bio: string;
+  city: string;
+  country: string;
   githubUrl: string;
   websiteUrl: string;
+  xUrl: string;
+  linkedinUrl: string;
   avatarUrl: string;
   roles: RoleName[];
   totalPoints: number;
@@ -214,8 +218,12 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
       username: profile.username,
       displayName: profile.display_name,
       bio: profile.bio ?? "",
+      city: profile.city ?? "",
+      country: profile.country ?? "",
       githubUrl: profile.github_url ?? "",
       websiteUrl: profile.website_url ?? "",
+      xUrl: profile.x_url ?? "",
+      linkedinUrl: profile.linkedin_url ?? "",
       avatarUrl: profile.avatar_url ?? "",
       roles: roles.length > 0 ? roles : ["developer"],
       totalPoints: profile.total_points ?? 0,
@@ -237,8 +245,12 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
     username: u.username,
     displayName: u.displayName,
     bio: u.bio,
+    city: u.city ?? "",
+    country: u.country ?? "",
     githubUrl: u.githubUrl,
     websiteUrl: u.websiteUrl,
+    xUrl: u.xUrl ?? "",
+    linkedinUrl: u.linkedinUrl ?? "",
     avatarUrl: u.avatarUrl ?? "",
     roles: u.roles,
     totalPoints: u.totalPoints,
@@ -255,22 +267,36 @@ export async function updateUserProfileSafe(
   updates: {
     displayName?: string;
     bio?: string;
+    city?: string;
+    country?: string;
     githubUrl?: string;
     websiteUrl?: string;
+    xUrl?: string;
+    linkedinUrl?: string;
     avatarUrl?: string;
   }
 ): Promise<PublicProfileView | null> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
-    const patch: Record<string, string | null> = { updated_at: new Date().toISOString() };
-    if (updates.displayName !== undefined) patch.display_name = updates.displayName;
-    if (updates.bio !== undefined) patch.bio = updates.bio;
-    if (updates.githubUrl !== undefined) patch.github_url = updates.githubUrl;
-    if (updates.websiteUrl !== undefined) patch.website_url = updates.websiteUrl;
-    if (updates.avatarUrl !== undefined) patch.avatar_url = updates.avatarUrl || null;
+    const basePatch: Record<string, string | null> = { updated_at: new Date().toISOString() };
+    if (updates.displayName !== undefined) basePatch.display_name = updates.displayName;
+    if (updates.bio !== undefined) basePatch.bio = updates.bio;
+    if (updates.githubUrl !== undefined) basePatch.github_url = updates.githubUrl;
+    if (updates.websiteUrl !== undefined) basePatch.website_url = updates.websiteUrl;
+    if (updates.avatarUrl !== undefined) basePatch.avatar_url = updates.avatarUrl || null;
 
-    await supabase.from("profiles").update(patch).eq("id", userId);
+    const fullPatch: Record<string, string | null> = { ...basePatch };
+    if (updates.city !== undefined) fullPatch.city = updates.city;
+    if (updates.country !== undefined) fullPatch.country = updates.country;
+    if (updates.xUrl !== undefined) fullPatch.x_url = updates.xUrl;
+    if (updates.linkedinUrl !== undefined) fullPatch.linkedin_url = updates.linkedinUrl;
+
+    const { error } = await supabase.from("profiles").update(fullPatch).eq("id", userId);
+    if (error && Object.keys(basePatch).length > 1) {
+      // Fallback if 0008_profile_location_socials migration has not yet run on Supabase
+      await supabase.from("profiles").update(basePatch).eq("id", userId);
+    }
     return getUserProfileById(userId);
   }
 
@@ -279,8 +305,12 @@ export async function updateUserProfileSafe(
   if (!user) return null;
   if (updates.displayName !== undefined) user.displayName = updates.displayName;
   if (updates.bio !== undefined) user.bio = updates.bio;
+  if (updates.city !== undefined) user.city = updates.city;
+  if (updates.country !== undefined) user.country = updates.country;
   if (updates.githubUrl !== undefined) user.githubUrl = updates.githubUrl;
   if (updates.websiteUrl !== undefined) user.websiteUrl = updates.websiteUrl;
+  if (updates.xUrl !== undefined) user.xUrl = updates.xUrl;
+  if (updates.linkedinUrl !== undefined) user.linkedinUrl = updates.linkedinUrl;
   if (updates.avatarUrl !== undefined) user.avatarUrl = updates.avatarUrl || undefined;
   writeDb(db);
   return getUserProfileById(userId);
@@ -1000,8 +1030,12 @@ export interface PublicDeveloperPortfolio {
   username: string;
   displayName: string;
   bio: string;
+  city: string;
+  country: string;
   githubUrl: string;
   websiteUrl: string;
+  xUrl: string;
+  linkedinUrl: string;
   avatarUrl: string;
   totalPoints: number;
   challengesCompleted: number;
@@ -1055,8 +1089,12 @@ export async function getPublicDeveloperPortfolio(
       username: profile.username,
       displayName: profile.display_name,
       bio: profile.bio ?? "",
+      city: profile.city ?? "",
+      country: profile.country ?? "",
       githubUrl: profile.github_url ?? "",
       websiteUrl: profile.website_url ?? "",
+      xUrl: profile.x_url ?? "",
+      linkedinUrl: profile.linkedin_url ?? "",
       avatarUrl: profile.avatar_url ?? "",
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
@@ -1111,8 +1149,12 @@ export async function getPublicDeveloperPortfolio(
     username: user.username,
     displayName: user.displayName,
     bio: user.bio,
+    city: user.city ?? "",
+    country: user.country ?? "",
     githubUrl: user.githubUrl,
     websiteUrl: user.websiteUrl,
+    xUrl: user.xUrl ?? "",
+    linkedinUrl: user.linkedinUrl ?? "",
     avatarUrl: user.avatarUrl ?? "",
     totalPoints: user.totalPoints,
     challengesCompleted: user.challengesCompleted,

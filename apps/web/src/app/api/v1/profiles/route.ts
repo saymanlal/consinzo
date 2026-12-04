@@ -8,8 +8,12 @@ import { handleApiError } from "@/lib/http";
 const ProfileUpdateSchema = z.object({
   displayName: z.string().min(2).max(60).optional(),
   bio: z.string().max(400).optional(),
+  city: z.string().max(80).optional(),
+  country: z.string().max(80).optional(),
   githubUrl: z.string().url().or(z.literal("")).optional(),
   websiteUrl: z.string().url().or(z.literal("")).optional(),
+  xUrl: z.string().url().or(z.literal("")).optional(),
+  linkedinUrl: z.string().url().or(z.literal("")).optional(),
   avatarUrl: z
     .string()
     .refine(isValidAvatarValue, "Invalid avatar preset, HTTPS URL, or image file.")

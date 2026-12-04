@@ -16,9 +16,9 @@ import {
   Shield,
   Terminal,
   Trophy,
-  User,
   X,
 } from "lucide-react";
+import { Avatar } from "@/components/avatar";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeSelector } from "@/components/theme-selector";
 
@@ -28,6 +28,7 @@ interface MeResponse {
     email: string;
     username: string;
     displayName: string;
+    avatarUrl?: string;
     roles: string[];
     totalPoints: number;
     challengesCompleted: number;
@@ -177,9 +178,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
                 <Link
                   href="/profile"
-                  className="cz-focus inline-flex max-w-[15rem] items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 hover:bg-white/10"
+                  title="Edit Profile & Avatar"
+                  className="cz-focus inline-flex max-w-[16rem] items-center gap-2 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-white/10"
                 >
-                  <User className="h-3.5 w-3.5 shrink-0" />
+                  <Avatar
+                    username={user.username}
+                    displayName={user.displayName}
+                    avatarUrl={user.avatarUrl}
+                    className="h-5 w-5 rounded-md text-[9px]"
+                  />
                   <span className="truncate font-mono">{user.username}</span>
                   <span className="text-zinc-600">|</span>
                   <span className="shrink-0">{user.totalPoints} pts</span>
@@ -268,9 +275,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                   <Link
                     href="/profile"
-                    className="flex-1 truncate rounded-md border border-white/15 px-3 py-2.5 text-center text-xs font-medium text-white"
+                    className="flex flex-1 items-center justify-center gap-1.5 truncate rounded-md border border-white/15 px-3 py-2 text-xs font-medium text-white"
                   >
-                    {user.username}
+                    <Avatar
+                      username={user.username}
+                      displayName={user.displayName}
+                      avatarUrl={user.avatarUrl}
+                      className="h-5 w-5 rounded-md text-[9px]"
+                    />
+                    <span className="truncate">{user.username}</span>
                   </Link>
                   <button
                     type="button"

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Bookmark, Code2, ExternalLink, Flame, History, Lock } from "lucide-react";
+import { Bookmark, Code2, ExternalLink, Flame, History, Lock, MapPin, Pencil } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
@@ -75,12 +75,27 @@ export default function DashboardPage() {
             <h1 className="text-2xl font-semibold text-zinc-950">
               Developer Dashboard — {user.displayName}
             </h1>
-            <p className="mt-1 font-mono text-xs text-zinc-500">
-              @{user.username} · {user.email}
+            <p className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-500">
+              <span>@{user.username}</span>
+              {user.email ? <span>· {user.email}</span> : null}
+              {(user.city || user.country) && (
+                <span className="inline-flex items-center gap-1 font-sans text-zinc-600">
+                  · <MapPin className="h-3 w-3" />
+                  {[user.city, user.country].filter(Boolean).join(", ")}
+                </span>
+              )}
             </p>
+            {user.bio && <p className="mt-1.5 max-w-2xl text-xs text-zinc-600">{user.bio}</p>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/profile"
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Profile &amp; Photo
+          </Link>
           <Link
             href={`/u/${user.username}`}
             className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-900 hover:bg-zinc-50"

@@ -16,8 +16,12 @@ export async function GET() {
     user: {
       ...session,
       bio: profile?.bio ?? "",
+      city: profile?.city ?? "",
+      country: profile?.country ?? "",
       githubUrl: profile?.githubUrl ?? "",
       websiteUrl: profile?.websiteUrl ?? "",
+      xUrl: profile?.xUrl ?? "",
+      linkedinUrl: profile?.linkedinUrl ?? "",
       avatarUrl: profile?.avatarUrl ?? "",
       totalPoints: profile?.totalPoints ?? 0,
       challengesCompleted: profile?.challengesCompleted ?? 0,

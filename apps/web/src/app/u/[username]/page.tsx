@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, ExternalLink, Github, Trophy } from "lucide-react";
+import { CheckCircle2, ExternalLink, Github, Globe, Linkedin, MapPin, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { Container, DarkBand } from "@/components/marketing/blocks";
+import { PortfolioOwnerActions } from "@/components/portfolio-owner-bar";
 import { getAchievementMeta } from "@/lib/achievements";
 import { getPublicDeveloperPortfolio } from "@/lib/data-adapter";
 import { SITE } from "@/lib/site";
@@ -30,9 +31,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const title = sharedBadge
     ? `${portfolio.displayName} earned “${sharedBadge.title}”`
     : `${portfolio.displayName} (@${portfolio.username})`;
+  const locationLabel = [portfolio.city, portfolio.country].filter(Boolean).join(", ");
   const description = sharedBadge
     ? `${sharedBadge.description} Verified on ${SITE.name}.`
-    : `${portfolio.displayName} on ${SITE.name}: ${portfolio.challengesCompleted} challenges passed, ${portfolio.securityMissionsCompleted} security missions cleared, ${portfolio.totalPoints} verified points, ${portfolio.achievements.length} badges.`;
+    : `${portfolio.displayName}${locationLabel ? ` (${locationLabel})` : ""} on ${SITE.name}: ${portfolio.challengesCompleted} challenges passed, ${portfolio.securityMissionsCompleted} security missions cleared, ${portfolio.totalPoints} verified points, ${portfolio.achievements.length} badges.`;
   const path = `/u/${portfolio.username}`;
   const cardImage = sharedBadge
     ? `/api/v1/badges/image?username=${encodeURIComponent(portfolio.username)}&badge=${encodeURIComponent(sharedBadge.id)}`
@@ -72,6 +74,8 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
     { label: "Badges", value: portfolio.achievements.length },
   ];
 
+  const locationLabel = [portfolio.city, portfolio.country].filter(Boolean).join(", ");
+
   return (
     <DarkBand>
       <Container className="py-10 sm:py-14">
@@ -81,33 +85,60 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
               username={portfolio.username}
               displayName={portfolio.displayName}
               avatarUrl={portfolio.avatarUrl}
+              className="h-20 w-20 sm:h-24 sm:w-24 text-2xl"
             />
             <div className="min-w-0 flex-1">
-              <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                {portfolio.displayName}
-              </h1>
-              <p className="mt-1 font-mono text-xs text-zinc-500">
-                @{portfolio.username} · Joined{" "}
-                <time dateTime={portfolio.joinedAt}>
-                  {new Date(portfolio.joinedAt).toLocaleDateString("en-US", {
-                    year: "numeric",
-                    month: "short",
-                    timeZone: "UTC",
-                  })}
-                </time>
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                    {portfolio.displayName}
+                  </h1>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-zinc-400">
+                    <span>@{portfolio.username}</span>
+                    {locationLabel && (
+                      <span className="inline-flex items-center gap-1 font-sans text-zinc-300">
+                        <MapPin className="h-3.5 w-3.5 text-cyan-300" />
+                        {locationLabel}
+                      </span>
+                    )}
+                    <span>
+                      Joined{" "}
+                      <time dateTime={portfolio.joinedAt}>
+                        {new Date(portfolio.joinedAt).toLocaleDateString("en-US", {
+                          year: "numeric",
+                          month: "short",
+                          timeZone: "UTC",
+                        })}
+                      </time>
+                    </span>
+                  </div>
+                </div>
+                <PortfolioOwnerActions username={portfolio.username} />
+              </div>
+
               {portfolio.bio && (
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-300">{portfolio.bio}</p>
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-200">{portfolio.bio}</p>
               )}
+
               <div className="mt-4 flex flex-wrap gap-2">
                 {portfolio.githubUrl && (
                   <a href={portfolio.githubUrl} target="_blank" rel="noopener noreferrer nofollow" className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs">
                     <Github className="h-3.5 w-3.5" /> GitHub
                   </a>
                 )}
+                {portfolio.linkedinUrl && (
+                  <a href={portfolio.linkedinUrl} target="_blank" rel="noopener noreferrer nofollow" className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs">
+                    <Linkedin className="h-3.5 w-3.5" /> LinkedIn
+                  </a>
+                )}
+                {portfolio.xUrl && (
+                  <a href={portfolio.xUrl} target="_blank" rel="noopener noreferrer nofollow" className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs">
+                    <ExternalLink className="h-3.5 w-3.5" /> X / Twitter
+                  </a>
+                )}
                 {portfolio.websiteUrl && (
                   <a href={portfolio.websiteUrl} target="_blank" rel="noopener noreferrer nofollow" className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs">
-                    <ExternalLink className="h-3.5 w-3.5" /> Website
+                    <Globe className="h-3.5 w-3.5" /> Website
                   </a>
                 )}
               </div>
