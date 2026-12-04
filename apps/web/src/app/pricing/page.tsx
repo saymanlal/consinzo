@@ -15,7 +15,13 @@ export const metadata: Metadata = pageMetadata({
 export const dynamic = "force-dynamic";
 
 export default async function PricingPage() {
-  const plans = await listSubscriptionPlans();
+  let plans: Awaited<ReturnType<typeof listSubscriptionPlans>> = [];
+  let loadError = false;
+  try {
+    plans = await listSubscriptionPlans();
+  } catch {
+    loadError = true;
+  }
 
   return (
     <DarkBand>
@@ -31,6 +37,16 @@ export default async function PricingPage() {
       />
 
       <Container className="pb-24">
+        {loadError ? (
+          <div className="mb-8 rounded-2xl border border-amber-400/25 bg-amber-500/10 p-6 text-sm text-amber-200">
+            Subscription plans are temporarily unavailable because persistent storage could not be
+            reached. Please try again shortly or{" "}
+            <Link href="/enterprise" className="underline underline-offset-4">
+              contact us directly
+            </Link>
+            .
+          </div>
+        ) : null}
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const isCustom = plan.billingMode === "custom_contract";

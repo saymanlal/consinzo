@@ -52,7 +52,10 @@ export async function POST(req: Request) {
       teamSize: body.teamSize,
       message: body.message,
     });
-    return NextResponse.json({ ok: true, id: inquiry.id }, { status: 201 });
+    return NextResponse.json(
+      { ok: true, id: inquiry.id, deduplicated: Boolean(inquiry.deduplicated) },
+      { status: 201 }
+    );
   } catch (err) {
     return handleApiError(err);
   }
