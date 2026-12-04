@@ -234,12 +234,13 @@ export class ProfileSearchEngine {
       // Close reference matching (subsequence + bigram Dice similarity across handle, words & displayName)
       const nameWords = normName.split(/[\s._-]+/).filter(Boolean);
       const bestWordSim = nameWords.reduce(
-        (best, w) => Math.max(best, similarityScore(compact, w)),
+        (best, w) => Math.max(best, similarityScore(baseQuery || compact, w)),
         0
       );
       const sim = Math.max(
         similarityScore(compact, fullHandle),
         similarityScore(compact, normUser),
+        baseQuery ? similarityScore(baseQuery, normUser) : 0,
         similarityScore(compact, compactName),
         similarityScore(cleaned, normName),
         bestWordSim

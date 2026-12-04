@@ -80,12 +80,16 @@ export function ProfileSearchBar() {
         );
         if (!res.ok) return;
         const data = (await res.json()) as { profiles?: SearchableProfile[] };
-        setResults(data.profiles ?? []);
-        setActiveIndex(0);
+        if (!controller.signal.aborted) {
+          setResults(data.profiles ?? []);
+          setActiveIndex(0);
+        }
       } catch {
         /* request aborted or offline */
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }, 90);
 

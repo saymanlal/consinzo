@@ -228,20 +228,25 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
         })
         .filter((x): x is RoleName => Boolean(x)) || [];
 
+    const meta = (authData?.user?.user_metadata ?? {}) as Record<string, unknown>;
+
     return {
       id: profile.id,
       email: authData?.user?.email ?? "",
       username: profile.username,
       displayName: profile.display_name,
       bio: profile.bio ?? "",
-      city: profile.city ?? "",
-      country: profile.country ?? "",
+      city: profile.city ?? (typeof meta.city === "string" ? meta.city : ""),
+      country: profile.country ?? (typeof meta.country === "string" ? meta.country : ""),
       githubUrl: profile.github_url ?? "",
       websiteUrl: profile.website_url ?? "",
-      xUrl: profile.x_url ?? "",
-      linkedinUrl: profile.linkedin_url ?? "",
+      xUrl: profile.x_url ?? (typeof meta.x_url === "string" ? meta.x_url : ""),
+      linkedinUrl:
+        profile.linkedin_url ?? (typeof meta.linkedin_url === "string" ? meta.linkedin_url : ""),
       avatarUrl: profile.avatar_url ?? "",
-      handleExtension: profile.handle_extension ?? "",
+      handleExtension:
+        profile.handle_extension ??
+        (typeof meta.handle_extension === "string" ? meta.handle_extension : ""),
       roles: roles.length > 0 ? roles : ["developer"],
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
@@ -313,9 +318,26 @@ export async function updateUserProfileSafe(
     if (updates.handleExtension !== undefined) fullPatch.handle_extension = updates.handleExtension;
 
     const { error } = await supabase.from("profiles").update(fullPatch).eq("id", userId);
-    if (error && Object.keys(basePatch).length > 1) {
-      // Fallback if 0008/0009 profile columns have not yet run on Supabase
-      await supabase.from("profiles").update(basePatch).eq("id", userId);
+    if (error) {
+      if (Object.keys(basePatch).length > 1) {
+        // Fallback if 0008/0009 profile columns have not yet run on Supabase
+        await supabase.from("profiles").update(basePatch).eq("id", userId);
+      }
+      // Preserve extended fields in auth user_metadata until migrations 0008/0009 run
+      const { data: existingAuth } = await supabase.auth.admin.getUserById(userId);
+      const prevMeta = (existingAuth?.user?.user_metadata ?? {}) as Record<string, unknown>;
+      await supabase.auth.admin.updateUserById(userId, {
+        user_metadata: {
+          ...prevMeta,
+          ...(updates.city !== undefined ? { city: updates.city } : {}),
+          ...(updates.country !== undefined ? { country: updates.country } : {}),
+          ...(updates.xUrl !== undefined ? { x_url: updates.xUrl } : {}),
+          ...(updates.linkedinUrl !== undefined ? { linkedin_url: updates.linkedinUrl } : {}),
+          ...(updates.handleExtension !== undefined
+            ? { handle_extension: updates.handleExtension }
+            : {}),
+        },
+      });
     }
     await maybeAwardSocialConnector(userId);
     return getUserProfileById(userId);
@@ -819,27 +841,52 @@ export async function searchDeveloperProfiles(
       challengesCompleted: Number(p.challenges_completed ?? 0),
     }));
 
-  if (env.isSupabaseConfigured && supabase) {
-    const fullCols =
-      "username, handle_extension, display_name, avatar_url, city, country, wallet_address, total_points, challenges_completed";
-    const baseCols =
-      "username, display_name, avatar_url, wallet_address, total_points, challenges_completed";
+  const enrichMissingSchemaExtensions = async (
+    rawRows: Array<Record<string, unknown>> | null,
+    targets: SearchableProfile[]
+  ): Promise<SearchableProfile[]> => {
+    if (!supabase || !rawRows || rawRows.length === 0 || targets.length === 0) return targets;
+    const missingSchemaExtension = !Object.prototype.hasOwnProperty.call(
+      rawRows[0]!,
+      "handle_extension"
+    );
+    if (!missingSchemaExtension) return targets;
 
+    const idByUser = new Map<string, string>();
+    for (const r of rawRows) {
+      if (typeof r.username === "string" && typeof r.id === "string") {
+        idByUser.set(r.username, r.id);
+      }
+    }
+    await Promise.all(
+      targets.map(async (item) => {
+        const uid = idByUser.get(item.username);
+        if (!uid) return;
+        try {
+          const { data: authRes } = await supabase.auth.admin.getUserById(uid);
+          const meta = (authRes?.user?.user_metadata ?? {}) as Record<string, unknown>;
+          if (!item.handleExtension && typeof meta.handle_extension === "string") {
+            item.handleExtension = meta.handle_extension;
+          }
+          if (!item.city && typeof meta.city === "string") item.city = meta.city;
+          if (!item.country && typeof meta.country === "string") item.country = meta.country;
+        } catch {
+          /* ignore metadata lookup error */
+        }
+      })
+    );
+    return targets;
+  };
+
+  if (env.isSupabaseConfigured && supabase) {
     if (!cleaned) {
-      let { data, error } = await supabase
+      const { data } = await supabase
         .from("profiles")
-        .select(fullCols)
+        .select("*")
         .order("total_points", { ascending: false })
         .limit(limit);
-      if (error) {
-        const fb = await supabase
-          .from("profiles")
-          .select(baseCols)
-          .order("total_points", { ascending: false })
-          .limit(limit);
-        data = fb.data as typeof data;
-      }
-      return mapSupabaseRows(data as Array<Record<string, unknown>> | null);
+      const raw = (data as Array<Record<string, unknown>> | null) ?? null;
+      return enrichMissingSchemaExtensions(raw, mapSupabaseRows(raw));
     }
 
     const safeToken = cleaned.replace(/[%_,()]/g, "").trim();
@@ -873,39 +920,52 @@ export async function searchDeveloperProfiles(
     const orExpr = Array.from(filters).join(",");
     let { data, error } = await supabase
       .from("profiles")
-      .select(fullCols)
+      .select("*")
       .or(orExpr)
       .order("total_points", { ascending: false })
       .limit(Math.max(limit * 4, 40));
 
     if (error) {
-      const fbFilters = [
-        `username.ilike.%${basePart || compactToken || safeToken}%`,
-        `display_name.ilike.%${basePart || firstWord || safeToken}%`,
-        `wallet_address.ilike.%${safeToken}%`,
-      ].join(",");
+      // Fallback safely to guaranteed base 0001 columns (username + display_name) when 0003/0008/0009 aren't migrated
+      const baseTokens = Array.from(
+        new Set(
+          [safeToken, compactToken, basePart, firstWord].filter((token) => token.length > 0)
+        )
+      );
+      const fbFilters = (baseTokens.length > 0 ? baseTokens : [safeToken])
+        .flatMap((token) => [`username.ilike.%${token}%`, `display_name.ilike.%${token}%`])
+        .join(",");
       const fb = await supabase
         .from("profiles")
-        .select(baseCols)
+        .select("*")
         .or(fbFilters)
         .order("total_points", { ascending: false })
         .limit(Math.max(limit * 4, 40));
       data = fb.data as typeof data;
+      error = fb.error;
     }
 
     let mapped = mapSupabaseRows(data as Array<Record<string, unknown>> | null);
 
-    // If strict SQL filter missed close fuzzy matches (e.g. typo or partial handle), pull top candidates for client-side fuzzy ranking
-    if (mapped.length === 0) {
+    // If strict SQL filter missed close fuzzy matches (e.g. typo or partial handle) or query failed, pull top candidates for Trie & fuzzy ranking
+    if (error || mapped.length === 0) {
       const fallbackTop = await supabase
         .from("profiles")
-        .select(error ? baseCols : fullCols)
+        .select("*")
         .order("total_points", { ascending: false })
         .limit(200);
+      data = fallbackTop.data as typeof data;
       mapped = mapSupabaseRows(fallbackTop.data as Array<Record<string, unknown>> | null);
     }
 
-    return new ProfileSearchEngine(mapped).search(rawQuery, limit);
+    const rawRows = (data as Array<Record<string, unknown>> | null) ?? [];
+    if (rawRows.length > 0 && rawRows.length <= 25) {
+      await enrichMissingSchemaExtensions(rawRows, mapped);
+      return new ProfileSearchEngine(mapped).search(rawQuery, limit);
+    }
+
+    const ranked = new ProfileSearchEngine(mapped).search(rawQuery, limit);
+    return enrichMissingSchemaExtensions(rawRows, ranked);
   }
 
   const db = readDb();
@@ -1675,7 +1735,7 @@ export async function getPublicDeveloperPortfolio(
       .maybeSingle();
     if (!profile) return null;
 
-    const [{ data: unlockRows }, { data: achRows }, { data: entryRows }, { data: subDateRows }, social] =
+    const [{ data: unlockRows }, { data: achRows }, { data: entryRows }, { data: subDateRows }, social, authFallback] =
       await Promise.all([
         supabase
           .from("challenge_unlocks")
@@ -1696,21 +1756,30 @@ export async function getPublicDeveloperPortfolio(
           .eq("user_id", profile.id)
           .eq("passed", true),
         getProfileSocialGraph(profile.id),
+        profile.handle_extension === undefined
+          ? supabase.auth.admin.getUserById(profile.id).catch(() => ({ data: { user: null } }))
+          : Promise.resolve({ data: { user: null } }),
       ]);
+
+    const authMeta = (authFallback?.data?.user?.user_metadata ?? {}) as Record<string, unknown>;
 
     return {
       id: String(profile.id),
       username: profile.username,
       displayName: profile.display_name,
       bio: profile.bio ?? "",
-      city: profile.city ?? "",
-      country: profile.country ?? "",
+      city: profile.city ?? (typeof authMeta.city === "string" ? authMeta.city : ""),
+      country: profile.country ?? (typeof authMeta.country === "string" ? authMeta.country : ""),
       githubUrl: profile.github_url ?? "",
       websiteUrl: profile.website_url ?? "",
-      xUrl: profile.x_url ?? "",
-      linkedinUrl: profile.linkedin_url ?? "",
+      xUrl: profile.x_url ?? (typeof authMeta.x_url === "string" ? authMeta.x_url : ""),
+      linkedinUrl:
+        profile.linkedin_url ??
+        (typeof authMeta.linkedin_url === "string" ? authMeta.linkedin_url : ""),
       avatarUrl: profile.avatar_url ?? "",
-      handleExtension: profile.handle_extension ?? "",
+      handleExtension:
+        profile.handle_extension ??
+        (typeof authMeta.handle_extension === "string" ? authMeta.handle_extension : ""),
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
       securityMissionsCompleted: profile.security_missions_completed ?? 0,

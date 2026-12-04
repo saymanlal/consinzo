@@ -396,6 +396,14 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     const searchPartialJson = await searchPartialRes.json();
     expect(searchPartialJson.profiles[0]?.username).toBe("alice_dev");
 
+    // Typo + extension query and .dev-when-extension-empty compatibility
+    const searchTypoExtRes = await searchProfilesRoute(
+      new Request("http://localhost/api/v1/profiles/search?q=alcie_dv.dev")
+    );
+    expect(searchTypoExtRes.status).toBe(200);
+    const searchTypoExtJson = await searchTypoExtRes.json();
+    expect(searchTypoExtJson.profiles[0]?.username).toBe("alice_dev");
+
     const searchAddrRes = await searchProfilesRoute(
       new Request(
         "http://localhost/api/v1/profiles/search?q=0x999999999999999999999999999999999999aaaa"
