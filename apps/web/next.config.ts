@@ -46,6 +46,7 @@ const nextConfig: NextConfig = {
     "/api/v1/**": [
       "../../content/challenges/**/*",
       "../../node_modules/typescript/lib/lib.*.d.ts",
+      "../../node_modules/.pnpm/typescript@*/node_modules/typescript/lib/lib.*.d.ts",
     ],
   },
 };
