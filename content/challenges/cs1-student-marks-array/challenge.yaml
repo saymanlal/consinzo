@@ -1,0 +1,62 @@
+id: cs1-student-marks-array
+slug: cs1-student-marks-array
+title: "Student Marks Array"
+description: "Store 5 subject marks in a fixed-size array `uint256[5]` and calculate total and integer average marks."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-student-marks-array
+estimated_minutes: 20
+learning_objectives:
+  - "Use fixed arrays `uint256[5]` cleanly"
+  - "Bounds-check index updates and compute totals"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing subject index >= 5 causing array out-of-bounds panic without clear check"
+difficulty: intermediate
+category: smart-contract-engineering
+tags:
+  - "complete-solidity-1"
+  - "medium"
+  - "fixed-array"
+  - "arrays"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/MarksCard.sol
+  editable_files:
+    - src/MarksCard.sol
+  readonly_files:
+    - test/MarksCard.t.sol
+tests:
+  public_suite: evaluation/public/MarksCard.t.sol
+  hidden_suite: evaluation/hidden/MarksCardHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Set `marks[subjectIndex] = score;` after checking `subjectIndex < 5 && score <= 100`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

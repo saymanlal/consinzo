@@ -1,0 +1,63 @@
+id: cs1-favorite-number
+slug: cs1-favorite-number
+title: "Favorite Number"
+description: "Build a contract storing each user's favorite number using a mapping from user address to uint256."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-favorite-number
+estimated_minutes: 15
+learning_objectives:
+  - "Use `msg.sender` cleanly for per-user storage"
+  - "Read default values safely"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Using a single global uint instead of per-caller state"
+  - "Mixing up key vs value types in mapping"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "mapping"
+  - "msg-sender"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/FavoriteNumber.sol
+  editable_files:
+    - src/FavoriteNumber.sol
+  readonly_files:
+    - test/FavoriteNumber.t.sol
+tests:
+  public_suite: evaluation/public/FavoriteNumber.t.sol
+  hidden_suite: evaluation/hidden/FavoriteNumberHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Declare `mapping(address => uint256) private favorites;` and write to `favorites[msg.sender] = num;`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

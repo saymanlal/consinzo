@@ -1,0 +1,65 @@
+id: cs1-owner-constructor
+slug: cs1-owner-constructor
+title: "Owner Constructor"
+description: "Assign the deployer as contract `owner` inside the constructor and allow only the owner to update the greeting message."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-owner-constructor
+estimated_minutes: 15
+learning_objectives:
+  - "Set `owner = msg.sender` in constructor"
+  - "Restrict admin writes to `msg.sender == owner`"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Checking `tx.origin == owner` instead of `msg.sender == owner`"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "constructor"
+  - "owner"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/OwnedGreeting.sol
+  editable_files:
+    - src/OwnedGreeting.sol
+  readonly_files:
+    - test/OwnedGreeting.t.sol
+tests:
+  public_suite: evaluation/public/OwnedGreeting.t.sol
+  hidden_suite: evaluation/hidden/OwnedGreetingHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Set `owner = msg.sender;` inside `constructor(string memory initialMsg)`."
+  - order: 2
+    title: "Hint 2"
+    content: "Check `require(msg.sender == owner, \"Not owner\");` in `updateMessage`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

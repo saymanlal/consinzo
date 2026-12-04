@@ -1,0 +1,62 @@
+id: cs1-pure-function
+slug: cs1-pure-function
+title: "Pure Function"
+description: "Write `pure` utility functions for compound/percentage math and loop summation without reading or modifying blockchain state."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-pure-function
+estimated_minutes: 15
+learning_objectives:
+  - "Enforce `pure` state mutability"
+  - "Iterate cleanly using a bounded `for` loop"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Reading `block.timestamp` or state inside a `pure` function"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "advanced-beginner"
+  - "pure"
+  - "loops"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/PureMathKit.sol
+  editable_files:
+    - src/PureMathKit.sol
+  readonly_files:
+    - test/PureMathKit.t.sol
+tests:
+  public_suite: evaluation/public/PureMathKit.t.sol
+  hidden_suite: evaluation/hidden/PureMathKitHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Sum `1..n` in `sumUpTo(uint256 n)` and cap `n <= 1000`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

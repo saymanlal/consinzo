@@ -1,0 +1,62 @@
+id: cs1-public-private-variables
+slug: cs1-public-private-variables
+title: "Public and Private Variables"
+description: "Contrast automatic getters generated for `public` variables against controlled access for `private` state variables."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-public-private-variables
+estimated_minutes: 12
+learning_objectives:
+  - "Use `public` for auto-generated external getter"
+  - "Protect `private` variable with explicit setter/getter"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Assuming `private` hides data on the public blockchain ledger (only prevents direct contract inheritance/call access)"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "visibility"
+  - "variables"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/VisibilityBox.sol
+  editable_files:
+    - src/VisibilityBox.sol
+  readonly_files:
+    - test/VisibilityBox.t.sol
+tests:
+  public_suite: evaluation/public/VisibilityBox.t.sol
+  hidden_suite: evaluation/hidden/VisibilityBoxHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Keep `uint256 public publicCount;` and `uint256 private secretCode;`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

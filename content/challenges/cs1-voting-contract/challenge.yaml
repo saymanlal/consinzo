@@ -1,0 +1,63 @@
+id: cs1-voting-contract
+slug: cs1-voting-contract
+title: "Voting Contract"
+description: "Implement a decentralized election with chairperson candidate registration, open/close toggle, 1-address-1-vote enforcement, and winner resolution."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-voting-contract
+estimated_minutes: 30
+learning_objectives:
+  - "Enforce chairperson-only setup and unique per-address voting"
+  - "Compute leading candidate cleanly"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing duplicate votes from the same address"
+  - "Not checking candidate index bounds"
+difficulty: intermediate
+category: protocol-implementation
+tags:
+  - "complete-solidity-1"
+  - "medium"
+  - "voting"
+  - "governance"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/DecentralizedVoting.sol
+  editable_files:
+    - src/DecentralizedVoting.sol
+  readonly_files:
+    - test/DecentralizedVoting.t.sol
+tests:
+  public_suite: evaluation/public/DecentralizedVoting.t.sol
+  hidden_suite: evaluation/hidden/DecentralizedVotingHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Check `isOpen && !hasVoted[msg.sender] && candidateId < candidates.length` inside `vote()`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

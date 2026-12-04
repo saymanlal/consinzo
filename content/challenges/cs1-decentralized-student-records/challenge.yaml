@@ -1,0 +1,62 @@
+id: cs1-decentralized-student-records
+slug: cs1-decentralized-student-records
+title: "Decentralized Student Records"
+description: "Build the full Student Registration System contract with registrar authorization, student wallet registration, grade updates, and roster totals."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-decentralized-student-records
+estimated_minutes: 35
+learning_objectives:
+  - "Maintain clean unique student IDs + wallet bindings"
+  - "Gate updates behind registrar role"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing duplicate ID or zero-address student wallets"
+difficulty: hard
+category: smart-contract-engineering
+tags:
+  - "complete-solidity-1"
+  - "hard"
+  - "project"
+  - "students"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/StudentRegistrationSystem.sol
+  editable_files:
+    - src/StudentRegistrationSystem.sol
+  readonly_files:
+    - test/StudentRegistrationSystem.t.sol
+tests:
+  public_suite: evaluation/public/StudentRegistrationSystem.t.sol
+  hidden_suite: evaluation/hidden/StudentRegistrationSystemHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Check `rollNo > 0 && studentAddr != address(0) && !byRoll[rollNo].exists` cleanly."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

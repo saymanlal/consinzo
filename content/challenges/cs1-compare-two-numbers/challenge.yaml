@@ -1,0 +1,62 @@
+id: cs1-compare-two-numbers
+slug: cs1-compare-two-numbers
+title: "Compare Two Numbers"
+description: "Compare two numbers cleanly to return max, min, and signed comparison results (-1, 0, +1)."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-compare-two-numbers
+estimated_minutes: 12
+learning_objectives:
+  - "Compare two uint256 numbers cleanly"
+  - "Return int256 ordering result (-1, 0, 1)"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Handling equality case `a == b` incorrectly"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "conditionals"
+  - "comparison"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/NumberComparator.sol
+  editable_files:
+    - src/NumberComparator.sol
+  readonly_files:
+    - test/NumberComparator.t.sol
+tests:
+  public_suite: evaluation/public/NumberComparator.t.sol
+  hidden_suite: evaluation/hidden/NumberComparatorHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "If `a > b` return `1`; if `a < b` return `-1`; else return `0`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

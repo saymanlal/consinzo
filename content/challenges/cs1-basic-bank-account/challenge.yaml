@@ -1,0 +1,62 @@
+id: cs1-basic-bank-account
+slug: cs1-basic-bank-account
+title: "Basic Bank Account"
+description: "Create a personal Ether savings contract tracking deposits, balance queries, and full/partial withdrawals."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-basic-bank-account
+estimated_minutes: 20
+learning_objectives:
+  - "Accept Ether via payable deposit()"
+  - "Track user balances accurately and enforce Checks-Effects-Interactions on withdraw"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Updating `balances[msg.sender]` AFTER making the external Ether `.call`"
+difficulty: intermediate
+category: smart-contract-engineering
+tags:
+  - "complete-solidity-1"
+  - "medium"
+  - "ether"
+  - "bank"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/SimpleBank.sol
+  editable_files:
+    - src/SimpleBank.sol
+  readonly_files:
+    - test/SimpleBank.t.sol
+tests:
+  public_suite: evaluation/public/SimpleBank.t.sol
+  hidden_suite: evaluation/hidden/SimpleBankHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Update `balances[msg.sender] -= amount;` BEFORE calling `msg.sender.call{value: amount}(\"\")`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

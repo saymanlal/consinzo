@@ -1,0 +1,62 @@
+id: cs1-student-struct
+slug: cs1-student-struct
+title: "Student Struct"
+description: "Group student ID, name, grade, and graduation flag inside a Solidity `struct` stored in a mapping."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-student-struct
+estimated_minutes: 22
+learning_objectives:
+  - "Define custom `struct` records"
+  - "Update a single struct field using a `storage` pointer"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Mutating a `memory` copy of the struct instead of `storage`, silently losing state updates"
+difficulty: intermediate
+category: smart-contract-engineering
+tags:
+  - "complete-solidity-1"
+  - "medium"
+  - "struct"
+  - "mapping"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/StudentStructRegistry.sol
+  editable_files:
+    - src/StudentStructRegistry.sol
+  readonly_files:
+    - test/StudentStructRegistry.t.sol
+tests:
+  public_suite: evaluation/public/StudentStructRegistry.t.sol
+  hidden_suite: evaluation/hidden/StudentStructRegistryHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Obtain `Student storage s = records[id];` when marking graduated."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

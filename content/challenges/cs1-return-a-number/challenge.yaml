@@ -1,0 +1,65 @@
+id: cs1-return-a-number
+slug: cs1-return-a-number
+title: "Return a Number"
+description: "Write pure and constant functions returning explicit unsigned integers and tuples from Solidity."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-return-a-number
+estimated_minutes: 10
+learning_objectives:
+  - "Return constant values cleanly"
+  - "Return multiple values (tuple) from a Solidity function"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Forgetting parentheses around multiple return types"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "returns"
+  - "constants"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/NumberResponder.sol
+  editable_files:
+    - src/NumberResponder.sol
+  readonly_files:
+    - test/NumberResponder.t.sol
+tests:
+  public_suite: evaluation/public/NumberResponder.t.sol
+  hidden_suite: evaluation/hidden/NumberResponderHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Define `uint256 public constant MAGIC = 42;`."
+  - order: 2
+    title: "Hint 2"
+    content: "Return `(x, x * 2)` in `doubleAndEcho(uint256 x)`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

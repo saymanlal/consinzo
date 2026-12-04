@@ -1,0 +1,63 @@
+id: cs1-crowdfunding
+slug: cs1-crowdfunding
+title: "Crowdfunding"
+description: "Build a deadline-and-goal crowdfunding contract where creator claims if goal met after deadline, or backers refund if missed."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-crowdfunding
+estimated_minutes: 30
+learning_objectives:
+  - "Enforce goal & block.timestamp deadline cleanly"
+  - "Support safe claim and backer refund flows"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing creator claim before deadline or before goal is reached"
+  - "Double refunding backers"
+difficulty: intermediate
+category: protocol-implementation
+tags:
+  - "complete-solidity-1"
+  - "medium"
+  - "crowdfunding"
+  - "timelock"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/StarterCrowdfund.sol
+  editable_files:
+    - src/StarterCrowdfund.sol
+  readonly_files:
+    - test/StarterCrowdfund.t.sol
+tests:
+  public_suite: evaluation/public/StarterCrowdfund.t.sol
+  hidden_suite: evaluation/hidden/StarterCrowdfundHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "In `refund()`, require `block.timestamp >= deadline && totalRaised < goal` and zero out `pledges[msg.sender]` BEFORE sending ETH."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

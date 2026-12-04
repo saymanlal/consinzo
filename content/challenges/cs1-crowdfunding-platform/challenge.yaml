@@ -1,0 +1,62 @@
+id: cs1-crowdfunding-platform
+slug: cs1-crowdfunding-platform
+title: "Crowdfunding Platform"
+description: "Build Project 4: a multi-campaign Crowdfunding Platform supporting launching campaigns, pledging, creator claim, and failed-campaign backer refunds."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-crowdfunding-platform
+estimated_minutes: 40
+learning_objectives:
+  - "Architect multi-campaign storage cleanly"
+  - "Separate per-campaign accounting so refunds/claims never cross-contaminate"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing refunds on active campaigns or allowing creators to withdraw before deadline"
+difficulty: hard
+category: protocol-implementation
+tags:
+  - "complete-solidity-1"
+  - "hard"
+  - "project"
+  - "crowdfunding"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/CrowdfundingPlatform.sol
+  editable_files:
+    - src/CrowdfundingPlatform.sol
+  readonly_files:
+    - test/CrowdfundingPlatform.t.sol
+tests:
+  public_suite: evaluation/public/CrowdfundingPlatform.t.sol
+  hidden_suite: evaluation/hidden/CrowdfundingPlatformHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Isolate pledges by `contributions[campaignId][msg.sender]` and zero BEFORE sending ETH."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

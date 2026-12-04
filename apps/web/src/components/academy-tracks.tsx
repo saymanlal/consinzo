@@ -78,7 +78,8 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                     <Badge tone="neutral">{course.ecosystemId}</Badge>
                   </div>
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
-                    <Clock className="h-3 w-3" />~{course.estimatedHours}h
+                    <Clock className="h-3 w-3" />
+                    {course.durationLabel ?? `~${course.estimatedHours}h`}
                   </span>
                 </div>
 
@@ -92,11 +93,31 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-zinc-600">{course.description}</p>
 
+                {(course.hasTheoryAssessment || course.guidedProjects?.length) && (
+                  <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px] text-blue-800">
+                    <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5">
+                      {course.modules.reduce((acc, m) => acc + m.lessons.length, 0)} Tutor Lessons
+                    </span>
+                    {course.totalTheoryQuestions ? (
+                      <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5">
+                        {course.totalTheoryQuestions} Theory Qs
+                      </span>
+                    ) : null}
+                    {course.guidedProjects?.length ? (
+                      <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5">
+                        {course.guidedProjects.length} Projects
+                      </span>
+                    ) : null}
+                  </div>
+                )}
+
                 {course.prerequisites.length > 0 && (
                   <div className="mt-3 text-[11px] text-zinc-500">
                     Prerequisites:{" "}
                     <span className="font-mono text-zinc-700">
-                      {course.prerequisites.join(", ")}
+                      {course.prerequisites
+                        .map((pre) => courses.find((c) => c.slug === pre)?.title ?? pre)
+                        .join(", ")}
                     </span>
                   </div>
                 )}

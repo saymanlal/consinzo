@@ -1,0 +1,62 @@
+id: cs1-student-information
+slug: cs1-student-information
+title: "Student Information"
+description: "Store and retrieve a student's name, roll number, and active enrollment boolean using state variables."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-student-information
+estimated_minutes: 15
+learning_objectives:
+  - "Combine string, uint256, and bool state fields"
+  - "Expose setter and multi-value getter"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Returning values in the wrong order from the getter tuple"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "variables"
+  - "bool"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/StudentProfileBox.sol
+  editable_files:
+    - src/StudentProfileBox.sol
+  readonly_files:
+    - test/StudentProfileBox.t.sol
+tests:
+  public_suite: evaluation/public/StudentProfileBox.t.sol
+  hidden_suite: evaluation/hidden/StudentProfileBoxHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Keep `name`, `rollNumber`, and `isEnrolled` in storage and return all three in `getStudent()`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,62 @@
+id: cs1-store-your-age
+slug: cs1-store-your-age
+title: "Store Your Age"
+description: "Store an unsigned integer age in contract storage with bounded validation and helper methods to read and increment age."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-store-your-age
+estimated_minutes: 12
+learning_objectives:
+  - "Use uint256 cleanly for non-negative counts"
+  - "Validate realistic bounds with require"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing age above 150 or forgetting to increment state cleanly"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "uint256"
+  - "variables"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/AgeTracker.sol
+  editable_files:
+    - src/AgeTracker.sol
+  readonly_files:
+    - test/AgeTracker.t.sol
+tests:
+  public_suite: evaluation/public/AgeTracker.t.sol
+  hidden_suite: evaluation/hidden/AgeTrackerHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Store `uint256 private age;` and enforce `newAge > 0 && newAge <= 150`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

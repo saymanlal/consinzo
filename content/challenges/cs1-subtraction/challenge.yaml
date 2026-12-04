@@ -1,0 +1,65 @@
+id: cs1-subtraction
+slug: cs1-subtraction
+title: "Subtraction"
+description: "Write safe subtraction and absolute difference helpers in Solidity handling underflow guards explicitly."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-subtraction
+estimated_minutes: 12
+learning_objectives:
+  - "Guard unsigned subtraction with explicit require"
+  - "Compute absolute difference cleanly"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Subtracting larger b from smaller a in `absDiff` causing Panic(0x11)"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "math"
+  - "underflow"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/Subtractor.sol
+  editable_files:
+    - src/Subtractor.sol
+  readonly_files:
+    - test/Subtractor.t.sol
+tests:
+  public_suite: evaluation/public/Subtractor.t.sol
+  hidden_suite: evaluation/hidden/SubtractorHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "In `safeSub(a, b)`, `require(a >= b, \"Underflow\"); return a - b;`."
+  - order: 2
+    title: "Hint 2"
+    content: "In `absDiff(a, b)`, compare `a >= b ? a - b : b - a`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

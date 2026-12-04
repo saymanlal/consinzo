@@ -6,8 +6,21 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, HelpCircle, XCircle } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import type { AcademyCourse } from "@/lib/academy";
+import type { PublicTheoryQuestion } from "@/lib/courses/complete-solidity-1/types";
+import { AcademySolidityWorkspace } from "./academy-solidity-workspace";
 
-export function AcademyCourseDetail({ course }: { course: AcademyCourse }) {
+export function AcademyCourseDetail({
+  course,
+  publicTheoryQuestions = [],
+}: {
+  course: AcademyCourse;
+  publicTheoryQuestions?: readonly PublicTheoryQuestion[];
+}) {
+  const hasRichWorkspace =
+    Boolean(course.hasTheoryAssessment) ||
+    Boolean(course.guidedProjects?.length) ||
+    course.modules.some((m) => Boolean(m.detailedLessons?.length));
+
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
 
   const { data: meData } = useQuery<{
@@ -15,7 +28,17 @@ export function AcademyCourseDetail({ course }: { course: AcademyCourse }) {
   }>({
     queryKey: ["auth-me"],
     queryFn: async () => (await fetch("/api/v1/auth/me")).json(),
+    enabled: !hasRichWorkspace,
   });
+
+  if (hasRichWorkspace) {
+    return (
+      <AcademySolidityWorkspace
+        course={course}
+        publicTheoryQuestions={publicTheoryQuestions}
+      />
+    );
+  }
 
   const passedSlugs = useMemo(
     () => new Set((meData?.unlocks ?? []).filter((u) => u.passed).map((u) => u.challengeSlug)),

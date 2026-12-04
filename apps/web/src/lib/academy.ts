@@ -1,3 +1,19 @@
+import {
+  COMPLETE_SOLIDITY_1_PROJECTS,
+  MODULE_1_LESSONS,
+  MODULE_2_LESSONS,
+  MODULE_3_LESSONS,
+  MODULE_4_LESSONS,
+  MODULE_5_LESSONS,
+  MODULE_6_LESSONS,
+  MODULE_7_LESSONS,
+  MODULE_8_LESSONS,
+} from "./courses/complete-solidity-1/curriculum";
+import type {
+  AcademyGuidedProject,
+  AcademyTutorLesson,
+} from "./courses/complete-solidity-1/types";
+
 export type AcademyTrackType =
   | "foundation"
   | "language"
@@ -17,6 +33,7 @@ export interface AcademyModule {
   title: string;
   summary: string;
   lessons: readonly string[];
+  detailedLessons?: readonly AcademyTutorLesson[];
   challengeSlugs: readonly string[];
   quiz: AcademyQuizQuestion;
 }
@@ -29,9 +46,13 @@ export interface AcademyCourse {
   language: string;
   difficulty: string;
   estimatedHours: number;
+  durationLabel?: string;
   prerequisites: readonly string[];
   description: string;
   modules: readonly AcademyModule[];
+  hasTheoryAssessment?: boolean;
+  totalTheoryQuestions?: number;
+  guidedProjects?: readonly AcademyGuidedProject[];
 }
 
 export const ACADEMY_TRACK_LABELS: Record<AcademyTrackType, string> = {
@@ -154,6 +175,230 @@ export const ACADEMY_COURSES: readonly AcademyCourse[] = [
           correctIndex: 0,
           explanation:
             "Recording per-proposal per-signer approval state guarantees each authorized signer is counted at most once.",
+        },
+      },
+    ],
+  },
+  {
+    slug: "complete-solidity-1",
+    title: "Complete Solidity – 1",
+    trackType: "language",
+    ecosystemId: "ethereum-evm",
+    language: "Solidity",
+    difficulty: "Absolute Beginner → Beginner",
+    estimatedHours: 30,
+    durationLabel: "~25–35h",
+    prerequisites: ["programming-from-zero"],
+    description:
+      "Learn Solidity from absolute zero. Understand blockchain programming, smart contract fundamentals, variables, functions, data structures, Ether transactions and build your first real-world smart contracts through practical coding challenges.",
+    hasTheoryAssessment: true,
+    totalTheoryQuestions: 50,
+    guidedProjects: COMPLETE_SOLIDITY_1_PROJECTS,
+    modules: [
+      {
+        id: "cs1-mod-1",
+        title: "Module 1: Blockchain & Solidity Fundamentals",
+        summary:
+          "Understand decentralized ledgers, Web3, Ethereum, the EVM, gas, wallets, and build your first Solidity contracts.",
+        lessons: MODULE_1_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_1_LESSONS,
+        challengeSlugs: [
+          "cs1-hello-solidity",
+          "cs1-store-your-name",
+          "cs1-store-your-age",
+          "cs1-favorite-number",
+          "cs1-return-a-number",
+        ],
+        quiz: {
+          prompt: "What role does the EVM play when you deploy and invoke a Solidity smart contract?",
+          options: [
+            "It stores passwords in browser cookies",
+            "Every Ethereum node runs the compiled bytecode deterministically in an isolated sandbox",
+            "It bypasses transaction fees for all write functions",
+          ],
+          correctIndex: 1,
+          explanation:
+            "The Ethereum Virtual Machine (EVM) executes deterministic compiled contract bytecode identically across every validator node.",
+        },
+      },
+      {
+        id: "cs1-mod-2",
+        title: "Module 2: Solidity Syntax & Variables",
+        summary:
+          "Master pragma directives, signed/unsigned integers, booleans, addresses, strings, bytes, state/local/global variables, constants, and operators.",
+        lessons: MODULE_2_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_2_LESSONS,
+        challengeSlugs: [
+          "cs1-addition",
+          "cs1-subtraction",
+          "cs1-even-or-odd",
+          "cs1-compare-two-numbers",
+          "cs1-simple-calculator",
+          "cs1-student-information",
+          "cs1-public-private-variables",
+        ],
+        quiz: {
+          prompt: "Which keyword makes a constant state variable assignable exactly once inside the deployment constructor?",
+          options: ["constant", "immutable", "memory"],
+          correctIndex: 1,
+          explanation:
+            "`immutable` variables can be set once at deployment time inside `constructor()`, saving gas compared to regular storage slots.",
+        },
+      },
+      {
+        id: "cs1-mod-3",
+        title: "Module 3: Functions & Programming Logic",
+        summary:
+          "Write clean functions with visibility specifiers, view/pure mutability, conditionals, loops, constructors, modifiers, require/revert, and events.",
+        lessons: MODULE_3_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_3_LESSONS,
+        challengeSlugs: [
+          "cs1-owner-constructor",
+          "cs1-require-validation",
+          "cs1-update-stored-value",
+          "cs1-voting-eligibility",
+          "cs1-view-function",
+          "cs1-pure-function",
+          "cs1-emit-an-event",
+        ],
+        quiz: {
+          prompt: "When a `require(...)` check evaluates to false mid-function, what happens to storage updates made earlier in that call?",
+          options: [
+            "All state mutations roll back cleanly and unused gas is refunded",
+            "Storage writes stay committed while an empty event fires",
+            "The function converts to `pure` mode automatically",
+          ],
+          correctIndex: 0,
+          explanation:
+            "`require` aborts execution and atomically reverts all state mutations from the transaction.",
+        },
+      },
+      {
+        id: "cs1-mod-4",
+        title: "Module 4: Solidity Data Structures",
+        summary:
+          "Model real-world Web3 state using fixed/dynamic arrays, mappings, nested mappings, structs, enums, and EVM data locations (`storage`, `memory`, `calldata`).",
+        lessons: MODULE_4_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_4_LESSONS,
+        challengeSlugs: [
+          "cs1-enum-order-status",
+          "cs1-student-marks-array",
+          "cs1-dynamic-array-insertion",
+          "cs1-array-retrieval",
+          "cs1-student-id-mapping",
+          "cs1-student-struct",
+          "cs1-wallet-balance-mapping",
+          "cs1-attendance-manager",
+          "cs1-product-inventory",
+          "cs1-library-management",
+          "cs1-employee-records",
+        ],
+        quiz: {
+          prompt: "Which data location is the cheapest read-only choice for array/string inputs passed to `external` functions?",
+          options: ["storage", "calldata", "memory"],
+          correctIndex: 1,
+          explanation:
+            "`calldata` avoids allocating or copying inputs into EVM RAM, lowering gas costs on external functions.",
+        },
+      },
+      {
+        id: "cs1-mod-5",
+        title: "Module 5: Intermediate Solidity",
+        summary:
+          "Compose modular systems with inheritance, virtual/override, abstract contracts, interfaces, libraries, custom errors, payable Ether transfers, receive/fallback, and external calls.",
+        lessons: MODULE_5_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_5_LESSONS,
+        challengeSlugs: [
+          "cs1-basic-bank-account",
+          "cs1-deposit-ether",
+          "cs1-withdrawal",
+          "cs1-owner-only-modifier",
+          "cs1-inheritance",
+          "cs1-interface-implementation",
+          "cs1-receive-ether",
+        ],
+        quiz: {
+          prompt: "Which special function runs when a contract receives plain ETH with empty calldata?",
+          options: ["receive() external payable", "fallback() external", "constructor() payable"],
+          correctIndex: 0,
+          explanation:
+            "`receive() external payable` handles direct plain Ether transfers carrying zero calldata.",
+        },
+      },
+      {
+        id: "cs1-mod-6",
+        title: "Module 6: Smart Contract Security",
+        summary:
+          "Defend contracts against broken access control, reentrancy, integer arithmetic traps, front-running, unchecked external calls, DoS, and unsafe Ether payouts.",
+        lessons: MODULE_6_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_6_LESSONS,
+        challengeSlugs: [
+          "cs1-safe-ether-transfer",
+          "cs1-basic-erc20-token",
+          "cs1-basic-erc721-nft",
+        ],
+        quiz: {
+          prompt: "What ordering guarantees reentrancy safety inside an ETH withdrawal function?",
+          options: [
+            "Interactions -> Checks -> Effects",
+            "Checks -> Effects -> Interactions (CEI)",
+            "Using `.send()` without checking its boolean return",
+          ],
+          correctIndex: 1,
+          explanation:
+            "Validating conditions first, updating balances second, and performing external `.call` transfers last prevents recursive balance drains.",
+        },
+      },
+      {
+        id: "cs1-mod-7",
+        title: "Module 7: Development Environment & Deployment",
+        summary:
+          "Compile contracts with `solc`, work comfortably in Remix IDE, deploy locally and to testnets via MetaMask, read state vs broadcast txs, analyze gas, and write tests.",
+        lessons: MODULE_7_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_7_LESSONS,
+        challengeSlugs: [
+          "cs1-crowdfunding",
+          "cs1-voting-contract",
+          "cs1-donation-manager",
+          "cs1-expense-tracker",
+        ],
+        quiz: {
+          prompt: "Why do `view` calls from a frontend wallet cost zero ETH gas?",
+          options: [
+            "The Ethereum Foundation subsidizes `view` state mutations",
+            "Off-chain `eth_call` reads run locally on a single RPC node without broadcasting a transaction",
+            "`view` functions skip bytecode compilation",
+          ],
+          correctIndex: 1,
+          explanation:
+            "Purely read-only calls (`view`/`pure`) don't change global consensus state and never enter the mempool.",
+        },
+      },
+      {
+        id: "cs1-mod-8",
+        title: "Module 8: Real-World Smart Contract Projects",
+        summary:
+          "Design and build end-to-end production contracts: Student Registration, Decentralized Voting, Certificate Verification, Crowdfunding, and Product Ownership Registry.",
+        lessons: MODULE_8_LESSONS.map((l) => l.title),
+        detailedLessons: MODULE_8_LESSONS,
+        challengeSlugs: [
+          "cs1-certificate-verification",
+          "cs1-decentralized-student-records",
+          "cs1-crowdfunding-platform",
+          "cs1-product-ownership-registry",
+          "cs1-civic-complaint-registration",
+          "cs1-mini-web3-backend",
+        ],
+        quiz: {
+          prompt: "Why do Certificate Verification and Product Registries key records by ID/hash inside a `mapping`?",
+          options: [
+            "To guarantee O(1) constant-gas verification lookups regardless of registry scale",
+            "Because arrays cannot store structs in Solidity",
+            "Because mappings automatically encrypt private strings",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Hash-based storage mappings provide constant-time direct slot reads instead of expensive loops over growing arrays.",
         },
       },
     ],

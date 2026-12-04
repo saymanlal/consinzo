@@ -1,0 +1,62 @@
+id: cs1-civic-complaint-registration
+slug: cs1-civic-complaint-registration
+title: "Civic Complaint Registration"
+description: "Build a civic grievance contract where citizens file complaints and only the municipal moderator advances status (`Open` → `InReview` → `Resolved`)."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-civic-complaint-registration
+estimated_minutes: 30
+learning_objectives:
+  - "Combine citizen creation with moderator-restricted status transitions"
+  - "Validate monotonic enum state machine transitions"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Re-opening an already resolved complaint or letting non-moderators resolve it"
+difficulty: hard
+category: smart-contract-engineering
+tags:
+  - "complete-solidity-1"
+  - "hard"
+  - "civic"
+  - "enum"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/ComplaintRegistry.sol
+  editable_files:
+    - src/ComplaintRegistry.sol
+  readonly_files:
+    - test/ComplaintRegistry.t.sol
+tests:
+  public_suite: evaluation/public/ComplaintRegistry.t.sol
+  hidden_suite: evaluation/hidden/ComplaintRegistryHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Require `msg.sender == moderator` on `markInReview` (from `Open`) and `resolveComplaint` (from `InReview`)."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

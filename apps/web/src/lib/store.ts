@@ -294,6 +294,21 @@ export interface StoredProfileReaction {
   createdAt: string;
 }
 
+export interface StoredTheorySubmissionRecord {
+  questionId: string;
+  submittedAnswer: string;
+  correct: boolean;
+  answeredAt: string;
+}
+
+export interface StoredAcademyCourseProgress {
+  userId: string;
+  courseSlug: string;
+  completedLessonIds: string[];
+  theoryAnswers: Record<string, StoredTheorySubmissionRecord>;
+  updatedAt: string;
+}
+
 interface LocalDatabase {
   users: StoredUser[];
   submissions: StoredSubmission[];
@@ -302,6 +317,7 @@ interface LocalDatabase {
   achievements: Array<{ userId: string; achievementId: string; awardedAt: string }>;
   follows: StoredProfileFollow[];
   reactions: StoredProfileReaction[];
+  academyProgress: StoredAcademyCourseProgress[];
   auditReports: StoredAuditReport[];
   contests: StoredContest[];
   teams: StoredTeam[];
@@ -344,6 +360,7 @@ function initialSeedDb(): LocalDatabase {
     achievements: [],
     follows: [],
     reactions: [],
+    academyProgress: [],
     auditReports: [],
     contests: [
       {
@@ -580,6 +597,7 @@ export function readDb(): LocalDatabase {
       contestScores: parsed.contestScores ?? [],
       follows: parsed.follows ?? [],
       reactions: parsed.reactions ?? [],
+      academyProgress: parsed.academyProgress ?? [],
       subscriptionPlans:
         parsed.subscriptionPlans && parsed.subscriptionPlans.length > 0
           ? parsed.subscriptionPlans

@@ -1,0 +1,62 @@
+id: cs1-enum-order-status
+slug: cs1-enum-order-status
+title: "Enum Order Status"
+description: "Model an order lifecycle state machine using Solidity `enum` (`Pending`, `Shipped`, `Delivered`, `Cancelled`)."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-enum-order-status
+estimated_minutes: 15
+learning_objectives:
+  - "Define and transition a custom `enum` cleanly"
+  - "Prevent invalid transitions after completion or cancellation"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing a cancelled order to transition to Shipped"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "advanced-beginner"
+  - "enum"
+  - "state-machine"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/OrderTracker.sol
+  editable_files:
+    - src/OrderTracker.sol
+  readonly_files:
+    - test/OrderTracker.t.sol
+tests:
+  public_suite: evaluation/public/OrderTracker.t.sol
+  hidden_suite: evaluation/hidden/OrderTrackerHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Require `status == Status.Pending` to ship or cancel, and `status == Status.Shipped` to deliver."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

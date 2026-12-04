@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, GraduationCap } from "lucide-react";
 import { Badge } from "@consinzo/ui";
 import { ACADEMY_COURSES, ACADEMY_TRACK_LABELS, getAcademyCourseBySlug } from "@/lib/academy";
+import { getPublicTheoryQuestions } from "@/lib/courses/complete-solidity-1/theory-bank";
 import { AcademyCourseDetail } from "@/components/academy-course-detail";
 import { pageMetadata } from "@/lib/site";
 
@@ -50,27 +51,34 @@ export default async function AcademyCoursePage({
           <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
           <Badge tone="neutral">{course.ecosystemId}</Badge>
           <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-500">
-            <Clock className="h-3.5 w-3.5" />~{course.estimatedHours} hours
+            <Clock className="h-3.5 w-3.5" />
+            {course.durationLabel ?? `~${course.estimatedHours} hours`}
           </span>
         </div>
         <p className="mt-2 max-w-3xl text-sm text-zinc-600">{course.description}</p>
         {course.prerequisites.length > 0 && (
           <div className="mt-2 text-xs text-zinc-500">
             Prerequisites:{" "}
-            {course.prerequisites.map((pre) => (
-              <Link
-                key={pre}
-                href={`/academy/${pre}`}
-                className="mr-2 font-mono text-blue-700 hover:underline"
-              >
-                {pre}
-              </Link>
-            ))}
+            {course.prerequisites.map((pre) => {
+              const preCourse = getAcademyCourseBySlug(pre);
+              return (
+                <Link
+                  key={pre}
+                  href={`/academy/${pre}`}
+                  className="mr-2 font-mono text-blue-700 hover:underline"
+                >
+                  {preCourse ? preCourse.title : pre}
+                </Link>
+              );
+            })}
           </div>
         )}
       </div>
 
-      <AcademyCourseDetail course={course} />
+      <AcademyCourseDetail
+        course={course}
+        publicTheoryQuestions={course.hasTheoryAssessment ? getPublicTheoryQuestions() : []}
+      />
     </div>
   );
 }

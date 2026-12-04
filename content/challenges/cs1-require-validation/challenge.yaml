@@ -1,0 +1,62 @@
+id: cs1-require-validation
+slug: cs1-require-validation
+title: "Require Validation"
+description: "Enforce clean input invariants using `require` statements before updating score state."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-require-validation
+estimated_minutes: 12
+learning_objectives:
+  - "Reject zero or out-of-range inputs cleanly with `require`"
+  - "Maintain cumulative validated scores"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Mutating state before checking `require`"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "require"
+  - "validation"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/ScoreValidator.sol
+  editable_files:
+    - src/ScoreValidator.sol
+  readonly_files:
+    - test/ScoreValidator.t.sol
+tests:
+  public_suite: evaluation/public/ScoreValidator.t.sol
+  hidden_suite: evaluation/hidden/ScoreValidatorHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Check `require(points >= 1 && points <= 100, \"Points 1..100\");` before adding."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,62 @@
+id: cs1-dynamic-array-insertion
+slug: cs1-dynamic-array-insertion
+title: "Dynamic Array Insertion"
+description: "Manage a dynamic `uint256[]` task list supporting `.push()`, `.pop()`, bounded length, and full array return."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-dynamic-array-insertion
+estimated_minutes: 20
+learning_objectives:
+  - "Append with `.push()` and safely shrink with `.pop()`"
+  - "Return a copy of a dynamic storage array from memory"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Calling `.pop()` on an empty array without guarding `.length > 0`"
+difficulty: intermediate
+category: smart-contract-engineering
+tags:
+  - "complete-solidity-1"
+  - "medium"
+  - "dynamic-array"
+  - "storage"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/DynamicQueue.sol
+  editable_files:
+    - src/DynamicQueue.sol
+  readonly_files:
+    - test/DynamicQueue.t.sol
+tests:
+  public_suite: evaluation/public/DynamicQueue.t.sol
+  hidden_suite: evaluation/hidden/DynamicQueueHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Check `items.length > 0` before calling `items.pop()`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

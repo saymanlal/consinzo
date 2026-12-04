@@ -1,0 +1,62 @@
+id: cs1-simple-calculator
+slug: cs1-simple-calculator
+title: "Simple Calculator"
+description: "Build a clean stateless Solidity calculator supporting addition, subtraction, multiplication, and zero-guarded division."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-simple-calculator
+estimated_minutes: 15
+learning_objectives:
+  - "Implement four arithmetic functions in pure Solidity"
+  - "Reject division by zero explicitly"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Allowing divide(x, 0) to fall into generic divide-by-zero without clear check"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - "complete-solidity-1"
+  - "easy"
+  - "calculator"
+  - "arithmetic"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/BasicCalculator.sol
+  editable_files:
+    - src/BasicCalculator.sol
+  readonly_files:
+    - test/BasicCalculator.t.sol
+tests:
+  public_suite: evaluation/public/BasicCalculator.t.sol
+  hidden_suite: evaluation/hidden/BasicCalculatorHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Check `require(b > 0, \"Divide by zero\");` in `divide`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

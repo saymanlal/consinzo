@@ -1,0 +1,62 @@
+id: cs1-interface-implementation
+slug: cs1-interface-implementation
+title: "Interface Implementation"
+description: "Implement an external `IRewardCalculator` interface and call it safely from a consumer contract."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: ecosystem-specific
+canonical_id: cs1-interface-implementation
+estimated_minutes: 25
+learning_objectives:
+  - "Define and implement a Solidity `interface`"
+  - "Interact with another deployed contract via its interface address"
+prerequisites:
+  - "programming-from-zero"
+common_mistakes:
+  - "Trying to add state variables inside an interface or breaking the exact function signature"
+difficulty: intermediate
+category: smart-contract-engineering
+tags:
+  - "complete-solidity-1"
+  - "medium"
+  - "interface"
+  - "cross-contract"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/RewardSystem.sol
+  editable_files:
+    - src/RewardSystem.sol
+  readonly_files:
+    - test/RewardSystem.t.sol
+tests:
+  public_suite: evaluation/public/RewardSystem.t.sol
+  hidden_suite: evaluation/hidden/RewardSystemHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 300000
+  weights:
+    functional_correctness: 70
+    security_invariants: 15
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "In `PointsDistributor`, call `calculator.computeBonus(points)` via the stored `IRewardCalculator`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-04"
+version: "1.0.0"
+maintainer: consinzo-academy
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false
