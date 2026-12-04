@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { BRAND_MARK_PATH } from "@/components/brand-mark-path";
 import { getAvatarPreset } from "@/lib/avatars";
 import { getPublicDeveloperPortfolio } from "@/lib/data-adapter";
+import { formatDeveloperHandle } from "@/lib/handle-extensions";
 
 export const alt = "CONSINZO developer profile";
 export const size = { width: 1200, height: 630 };
@@ -117,7 +118,7 @@ export default async function Image({ params }: { params: Promise<{ username: st
             </div>
             {p ? (
               <div style={{ display: "flex", marginTop: 8, fontSize: 26, color: "#a1a1aa" }}>
-                @{p.username} · Smart-Contract Engineer
+                {formatDeveloperHandle(p.username, p.handleExtension)} · Smart-Contract Engineer
               </div>
             ) : null}
             {p?.bio ? (

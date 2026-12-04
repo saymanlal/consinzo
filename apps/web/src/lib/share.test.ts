@@ -3,6 +3,11 @@ import { ACHIEVEMENT_CATALOG } from "./achievements";
 import { AVATAR_PRESETS, getAvatarPreset, isValidAvatarValue } from "./avatars";
 import { computeStreakStats } from "./data-adapter";
 import {
+  formatDeveloperHandle,
+  HANDLE_EXTENSIONS,
+  isValidHandleExtension,
+} from "./handle-extensions";
+import {
   buildCaption,
   buildRedditBody,
   buildShareTitle,
@@ -125,16 +130,27 @@ describe("Share captions & badge formatting", () => {
     expect(streak.longestDays).toBe(4);
   });
 
-  it("validates curated aesthetic avatar presets and custom photo uploads safely", () => {
-    expect(AVATAR_PRESETS.length).toBeGreaterThanOrEqual(12);
-    expect(getAvatarPreset("preset:cyber-prism")?.label).toBe("Cyber Prism");
+  it("validates Web3/dev avatar presets, custom photos, and optional Web3 handle extensions", () => {
+    expect(AVATAR_PRESETS.length).toBeGreaterThanOrEqual(28);
+    expect(getAvatarPreset("preset:eth-diamond")?.label).toBe("ETH Crystal");
+    expect(getAvatarPreset("preset:dev-shell")?.category).toBe("developer");
+    expect(getAvatarPreset("preset:cyber-prism")?.id).toBe("preset:eth-diamond");
     expect(isValidAvatarValue("")).toBe(true);
-    expect(isValidAvatarValue("preset:aurora-orb")).toBe(true);
+    expect(isValidAvatarValue("preset:sol-velocity")).toBe(true);
     expect(isValidAvatarValue("https://example.com/avatar.png")).toBe(true);
     expect(isValidAvatarValue("data:image/webp;base64,UklGRh4AAABXRUJQ")).toBe(true);
     // Reject unsafe SVG data URLs, javascript URLs, and plain http
     expect(isValidAvatarValue("data:image/svg+xml;base64,PHN2Zz4=")).toBe(false);
     expect(isValidAvatarValue("http://example.com/avatar.png")).toBe(false);
     expect(isValidAvatarValue("javascript:alert(1)")).toBe(false);
+
+    // Web3 handle extensions
+    for (const ext of [".eth", ".sol", ".bnb", ".arb", ".poly", ".mon", ".rbh", ".near"]) {
+      expect(isValidHandleExtension(ext)).toBe(true);
+    }
+    expect(HANDLE_EXTENSIONS.length).toBeGreaterThanOrEqual(15);
+    expect(isValidHandleExtension(".invalidext")).toBe(false);
+    expect(formatDeveloperHandle("alice_dev", ".eth")).toBe("@alice_dev.eth");
+    expect(formatDeveloperHandle("alice_dev", "")).toBe("@alice_dev");
   });
 });

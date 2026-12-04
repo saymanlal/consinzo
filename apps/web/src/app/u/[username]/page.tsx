@@ -9,6 +9,7 @@ import { Container, DarkBand } from "@/components/marketing/blocks";
 import { PortfolioOwnerActions } from "@/components/portfolio-owner-bar";
 import { getAchievementMeta } from "@/lib/achievements";
 import { getPublicDeveloperPortfolio } from "@/lib/data-adapter";
+import { getHandleExtensionMeta } from "@/lib/handle-extensions";
 import { SITE } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -75,12 +76,16 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
   ];
 
   const locationLabel = [portfolio.city, portfolio.country].filter(Boolean).join(", ");
+  const extMeta = getHandleExtensionMeta(portfolio.handleExtension);
 
   return (
     <DarkBand>
       <Container className="py-10 sm:py-14">
-        <header className="cz-card p-6 sm:p-8">
-          <div className="flex flex-wrap items-start gap-5">
+        <header className="cz-card relative p-6 sm:p-8">
+          <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+            <PortfolioOwnerActions username={portfolio.username} />
+          </div>
+          <div className="flex flex-wrap items-start gap-5 pr-12">
             <Avatar
               username={portfolio.username}
               displayName={portfolio.displayName}
@@ -88,13 +93,23 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
               className="h-20 w-20 sm:h-24 sm:w-24 text-2xl"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                    {portfolio.displayName}
-                  </h1>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-zinc-400">
-                    <span>@{portfolio.username}</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                  {portfolio.displayName}
+                </h1>
+                {extMeta && (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${extMeta.badgeColor}`}
+                  >
+                    {extMeta.ext} · {extMeta.ecosystem}
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-zinc-400">
+                <span>
+                  @{portfolio.username}
+                  {extMeta ? <span className="text-cyan-300">{extMeta.ext}</span> : null}
+                </span>
                     {locationLabel && (
                       <span className="inline-flex items-center gap-1 font-sans text-zinc-300">
                         <MapPin className="h-3.5 w-3.5 text-cyan-300" />
@@ -112,10 +127,6 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
                       </time>
                     </span>
                   </div>
-                </div>
-                <PortfolioOwnerActions username={portfolio.username} />
-              </div>
-
               {portfolio.bio && (
                 <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-200">{portfolio.bio}</p>
               )}

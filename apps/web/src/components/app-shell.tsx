@@ -21,12 +21,14 @@ import {
 import { Avatar } from "@/components/avatar";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeSelector } from "@/components/theme-selector";
+import { formatDeveloperHandle } from "@/lib/handle-extensions";
 
 interface MeResponse {
   user: {
     id: string;
     email: string;
     username: string;
+    handleExtension?: string;
     displayName: string;
     avatarUrl?: string;
     roles: string[];
@@ -187,7 +189,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     avatarUrl={user.avatarUrl}
                     className="h-5 w-5 rounded-md text-[9px]"
                   />
-                  <span className="truncate font-mono">{user.username}</span>
+                  <span className="truncate font-mono">
+                    {user.username}
+                    {user.handleExtension ? (
+                      <span className="text-cyan-300">{user.handleExtension}</span>
+                    ) : null}
+                  </span>
                   <span className="text-zinc-600">|</span>
                   <span className="shrink-0">{user.totalPoints} pts</span>
                 </Link>
@@ -283,7 +290,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       avatarUrl={user.avatarUrl}
                       className="h-5 w-5 rounded-md text-[9px]"
                     />
-                    <span className="truncate">{user.username}</span>
+                    <span className="truncate">{formatDeveloperHandle(user.username, user.handleExtension).slice(1)}</span>
                   </Link>
                   <button
                     type="button"

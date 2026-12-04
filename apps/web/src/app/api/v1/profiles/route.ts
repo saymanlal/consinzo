@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSessionUser } from "@/lib/auth";
 import { isValidAvatarValue } from "@/lib/avatars";
 import { getUserProfileById, updateUserProfileSafe } from "@/lib/data-adapter";
+import { isValidHandleExtension } from "@/lib/handle-extensions";
 import { handleApiError } from "@/lib/http";
 
 const ProfileUpdateSchema = z.object({
@@ -17,6 +18,10 @@ const ProfileUpdateSchema = z.object({
   avatarUrl: z
     .string()
     .refine(isValidAvatarValue, "Invalid avatar preset, HTTPS URL, or image file.")
+    .optional(),
+  handleExtension: z
+    .string()
+    .refine(isValidHandleExtension, "Unsupported Web3 handle extension.")
     .optional(),
 });
 

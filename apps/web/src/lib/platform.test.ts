@@ -104,7 +104,8 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
         country: "India",
         xUrl: "https://x.com/alice_dev",
         linkedinUrl: "https://www.linkedin.com/in/alice-dev",
-        avatarUrl: "preset:cyber-prism",
+        avatarUrl: "preset:eth-diamond",
+        handleExtension: ".eth",
         totalPoints: 999999,
         challengesCompleted: 500,
       }),
@@ -117,7 +118,8 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     expect(json.profile.country).toBe("India");
     expect(json.profile.xUrl).toBe("https://x.com/alice_dev");
     expect(json.profile.linkedinUrl).toBe("https://www.linkedin.com/in/alice-dev");
-    expect(json.profile.avatarUrl).toBe("preset:cyber-prism");
+    expect(json.profile.avatarUrl).toBe("preset:eth-diamond");
+    expect(json.profile.handleExtension).toBe(".eth");
     expect(json.profile.totalPoints).toBe(0);
     expect(json.profile.challengesCompleted).toBe(0);
   });
@@ -266,7 +268,8 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     expect(portfolio!.country).toBe("India");
     expect(portfolio!.xUrl).toBe("https://x.com/alice_dev");
     expect(portfolio!.linkedinUrl).toBe("https://www.linkedin.com/in/alice-dev");
-    expect(portfolio!.avatarUrl).toBe("preset:cyber-prism");
+    expect(portfolio!.avatarUrl).toBe("preset:eth-diamond");
+    expect(portfolio!.handleExtension).toBe(".eth");
     expect(portfolio!.completedChallenges.some((c) => c.slug === "erc20-token-vault")).toBe(true);
     expect(portfolio!.completedChallenges.some((c) => c.slug === "reentrancy-vault-defense")).toBe(true);
     expect(portfolio!.achievements.some((a) => a.achievementId === "contest-competitor")).toBe(true);

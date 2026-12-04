@@ -7,6 +7,7 @@ import { Bookmark, Code2, ExternalLink, Flame, History, Lock, MapPin, Pencil } f
 import { Badge, Card } from "@consinzo/ui";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
+import { getHandleExtensionMeta } from "@/lib/handle-extensions";
 
 export default function DashboardPage() {
   const [subFilter, setSubFilter] = useState<"all" | "passed" | "failed">("all");
@@ -61,9 +62,11 @@ export default function DashboardPage() {
   const bookmarks: string[] = meData.bookmarks ?? [];
   const streak = meData.streak ?? { currentDays: 0, longestDays: 0 };
 
+  const extMeta = getHandleExtensionMeta(user.handleExtension);
+
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-6">
         <div className="flex items-center gap-3.5">
           <Avatar
             username={user.username}
@@ -76,7 +79,12 @@ export default function DashboardPage() {
               Developer Dashboard — {user.displayName}
             </h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-500">
-              <span>@{user.username}</span>
+              <span>
+                @{user.username}
+                {extMeta ? (
+                  <span className="ml-0.5 font-semibold text-blue-700">{extMeta.ext}</span>
+                ) : null}
+              </span>
               {user.email ? <span>· {user.email}</span> : null}
               {(user.city || user.country) && (
                 <span className="inline-flex items-center gap-1 font-sans text-zinc-600">
@@ -90,13 +98,6 @@ export default function DashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/profile"
-            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            Edit Profile &amp; Photo
-          </Link>
-          <Link
             href={`/u/${user.username}`}
             className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
           >
@@ -109,6 +110,14 @@ export default function DashboardPage() {
           >
             <Code2 className="h-4 w-4" />
             Browse Challenges
+          </Link>
+          <Link
+            href="/profile?edit=1"
+            aria-label="Edit profile"
+            title="Edit profile, handle extension & avatar"
+            className="grid h-9 w-9 place-items-center rounded-md border border-zinc-300 bg-white text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50 hover:text-zinc-950"
+          >
+            <Pencil className="h-4 w-4" />
           </Link>
         </div>
       </div>

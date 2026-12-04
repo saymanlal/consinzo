@@ -126,6 +126,7 @@ export interface PublicProfileView {
   xUrl: string;
   linkedinUrl: string;
   avatarUrl: string;
+  handleExtension: string;
   roles: RoleName[];
   totalPoints: number;
   challengesCompleted: number;
@@ -225,6 +226,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
       xUrl: profile.x_url ?? "",
       linkedinUrl: profile.linkedin_url ?? "",
       avatarUrl: profile.avatar_url ?? "",
+      handleExtension: profile.handle_extension ?? "",
       roles: roles.length > 0 ? roles : ["developer"],
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
@@ -252,6 +254,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
     xUrl: u.xUrl ?? "",
     linkedinUrl: u.linkedinUrl ?? "",
     avatarUrl: u.avatarUrl ?? "",
+    handleExtension: u.handleExtension ?? "",
     roles: u.roles,
     totalPoints: u.totalPoints,
     challengesCompleted: u.challengesCompleted,
@@ -274,6 +277,7 @@ export async function updateUserProfileSafe(
     xUrl?: string;
     linkedinUrl?: string;
     avatarUrl?: string;
+    handleExtension?: string;
   }
 ): Promise<PublicProfileView | null> {
   const env = getServerEnv();
@@ -291,10 +295,11 @@ export async function updateUserProfileSafe(
     if (updates.country !== undefined) fullPatch.country = updates.country;
     if (updates.xUrl !== undefined) fullPatch.x_url = updates.xUrl;
     if (updates.linkedinUrl !== undefined) fullPatch.linkedin_url = updates.linkedinUrl;
+    if (updates.handleExtension !== undefined) fullPatch.handle_extension = updates.handleExtension;
 
     const { error } = await supabase.from("profiles").update(fullPatch).eq("id", userId);
     if (error && Object.keys(basePatch).length > 1) {
-      // Fallback if 0008_profile_location_socials migration has not yet run on Supabase
+      // Fallback if 0008/0009 profile columns have not yet run on Supabase
       await supabase.from("profiles").update(basePatch).eq("id", userId);
     }
     return getUserProfileById(userId);
@@ -312,6 +317,9 @@ export async function updateUserProfileSafe(
   if (updates.xUrl !== undefined) user.xUrl = updates.xUrl;
   if (updates.linkedinUrl !== undefined) user.linkedinUrl = updates.linkedinUrl;
   if (updates.avatarUrl !== undefined) user.avatarUrl = updates.avatarUrl || undefined;
+  if (updates.handleExtension !== undefined) {
+    user.handleExtension = updates.handleExtension || undefined;
+  }
   writeDb(db);
   return getUserProfileById(userId);
 }
@@ -1037,6 +1045,7 @@ export interface PublicDeveloperPortfolio {
   xUrl: string;
   linkedinUrl: string;
   avatarUrl: string;
+  handleExtension: string;
   totalPoints: number;
   challengesCompleted: number;
   securityMissionsCompleted: number;
@@ -1096,6 +1105,7 @@ export async function getPublicDeveloperPortfolio(
       xUrl: profile.x_url ?? "",
       linkedinUrl: profile.linkedin_url ?? "",
       avatarUrl: profile.avatar_url ?? "",
+      handleExtension: profile.handle_extension ?? "",
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
       securityMissionsCompleted: profile.security_missions_completed ?? 0,
@@ -1156,6 +1166,7 @@ export async function getPublicDeveloperPortfolio(
     xUrl: user.xUrl ?? "",
     linkedinUrl: user.linkedinUrl ?? "",
     avatarUrl: user.avatarUrl ?? "",
+    handleExtension: user.handleExtension ?? "",
     totalPoints: user.totalPoints,
     challengesCompleted: user.challengesCompleted,
     securityMissionsCompleted: user.securityMissionsCompleted,

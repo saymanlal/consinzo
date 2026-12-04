@@ -23,6 +23,7 @@ export async function GET() {
       xUrl: profile?.xUrl ?? "",
       linkedinUrl: profile?.linkedinUrl ?? "",
       avatarUrl: profile?.avatarUrl ?? "",
+      handleExtension: profile?.handleExtension ?? "",
       totalPoints: profile?.totalPoints ?? 0,
       challengesCompleted: profile?.challengesCompleted ?? 0,
       securityMissionsCompleted: profile?.securityMissionsCompleted ?? 0,

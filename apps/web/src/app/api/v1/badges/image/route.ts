@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { renderBadgeOgCard } from "@/components/badge-og-card";
 import { getAchievementMeta } from "@/lib/achievements";
 import { getPublicDeveloperPortfolio } from "@/lib/data-adapter";
+import { formatDeveloperHandle } from "@/lib/handle-extensions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,11 @@ export async function GET(req: Request) {
   const meta = badgeId ? getAchievementMeta(badgeId) : null;
 
   const displayName = portfolio?.displayName ?? (rawUser ? `@${rawUser}` : "Verified Builder");
-  const handle = portfolio ? `@${portfolio.username}` : rawUser ? `@${rawUser}` : "@consinzo";
+  const handle = portfolio
+    ? formatDeveloperHandle(portfolio.username, portfolio.handleExtension)
+    : rawUser
+      ? `@${rawUser}`
+      : "@consinzo";
   const earnedEntry =
     badgeId && portfolio
       ? portfolio.achievements.find((a) => a.achievementId === badgeId)
