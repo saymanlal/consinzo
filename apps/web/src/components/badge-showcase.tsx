@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Eye, Flame, Share2, Sparkles, X } from "lucide-react";
 import {
   AchievementMedal,
@@ -43,6 +44,11 @@ export function BadgeShowcase({
   const [filter, setFilter] = useState<FilterTab>("all");
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [sharing, setSharing] = useState<{ badgeId?: string } | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const earnedMap = new Map(earned.map((a) => [a.achievementId, a.awardedAt]));
 
   const sortedIds = [...new Set([...ACHIEVEMENT_ORDER, ...earnedMap.keys()])].sort((a, b) => {
@@ -119,13 +125,13 @@ export function BadgeShowcase({
       </div>
 
       {/* X-style hairline underline filter strip */}
-      <div className="mt-4 flex flex-wrap gap-1 border-b border-white/10" role="group" aria-label="Badge tier filters">
+      <div className="mt-4 flex flex-nowrap gap-1 overflow-x-auto border-b border-white/10 pb-0.5 sm:flex-wrap" role="group" aria-label="Badge tier filters">
         {filters.map((f) => (
           <button
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`relative cursor-pointer px-3.5 py-2.5 text-xs font-medium transition ${
+            className={`relative shrink-0 cursor-pointer whitespace-nowrap px-3.5 py-2.5 text-xs font-medium transition ${
               filter === f.id
                 ? "text-white after:absolute after:bottom-0 after:left-2 after:right-2 after:h-0.5 after:rounded-full after:bg-cyan-400"
                 : "text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200"
@@ -142,7 +148,7 @@ export function BadgeShowcase({
           unlock higher tiers.
         </div>
       ) : (
-        <ul className="grid grid-cols-2 border-l border-white/10 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 border-l border-white/10 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
           {visibleIds.map((id) => {
             const meta = getAchievementMeta(id);
             const awardedAt = earnedMap.get(id);
@@ -158,7 +164,7 @@ export function BadgeShowcase({
                       } as React.CSSProperties)
                     : undefined
                 }
-                className={`group relative flex flex-col items-center border-b border-r border-white/10 p-5 text-center transition hover:bg-white/[0.03] ${
+                className={`group relative flex flex-col items-center border-b border-r border-white/10 p-4 text-center transition hover:bg-white/[0.03] sm:p-5 ${
                   highlighted ? "ring-1 ring-inset ring-cyan-400/70" : ""
                 }`}
               >
@@ -249,68 +255,71 @@ export function BadgeShowcase({
         </ul>
       )}
 
-      {/* Minimal Floating Crest Component Preview Modal (no slab card wrapper) */}
-      {previewId && previewMeta && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
-          onMouseDown={(e) => e.target === e.currentTarget && setPreviewId(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Badge Preview"
-            className="relative flex w-full max-w-md flex-col items-center px-6 py-8 text-center"
-          >
-            <button
-              type="button"
-              onClick={() => setPreviewId(null)}
-              aria-label="Close preview"
-              className="cz-focus absolute right-2 top-2 grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-white/5 text-zinc-300 hover:text-white"
+      {/* Minimal Floating Crest Component Preview Modal (portaled to body cleanly) */}
+      {mounted && previewId && previewMeta
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4"
+              onMouseDown={(e) => e.target === e.currentTarget && setPreviewId(null)}
             >
-              <X className="h-4 w-4" />
-            </button>
-
-            <BadgePreviewStage id={previewId} earned={Boolean(previewAwardedAt)} />
-
-            <div className="mt-5 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em]">
-              <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${RARITY_PILL_STYLE[previewMeta.rarity]}`}>
-                {previewMeta.rarity}
-              </span>
-              <span className="text-zinc-400">{previewMeta.code}</span>
-            </div>
-
-            <h3 className="mt-2.5 text-xl font-bold tracking-tight text-white">
-              {previewMeta.title}
-            </h3>
-            <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-zinc-300">
-              {previewMeta.description}
-            </p>
-            <p className="mt-2 font-mono text-[11px] text-zinc-400">
-              {previewAwardedAt
-                ? `@${profile.username} · Verified ${new Date(previewAwardedAt).toLocaleDateString(
-                    "en-US",
-                    { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }
-                  )}`
-                : `Requirement: ${previewMeta.criteria}`}
-            </p>
-
-            {previewAwardedAt && (
-              <button
-                type="button"
-                onClick={() => {
-                  const id = previewId;
-                  setPreviewId(null);
-                  setSharing({ badgeId: id });
-                }}
-                className="cz-btn cz-btn-primary mt-5 text-xs"
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Badge Preview"
+                className="relative flex w-full max-w-md flex-col items-center px-6 py-8 text-center"
               >
-                <Share2 className="h-3.5 w-3.5" />
-                Draft Social Post + Attach Badge Image
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewId(null)}
+                  aria-label="Close preview"
+                  className="cz-focus absolute right-2 top-2 grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-white/5 text-zinc-300 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+
+                <BadgePreviewStage id={previewId} earned={Boolean(previewAwardedAt)} />
+
+                <div className="mt-5 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em]">
+                  <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${RARITY_PILL_STYLE[previewMeta.rarity]}`}>
+                    {previewMeta.rarity}
+                  </span>
+                  <span className="text-zinc-400">{previewMeta.code}</span>
+                </div>
+
+                <h3 className="mt-2.5 text-xl font-bold tracking-tight text-white">
+                  {previewMeta.title}
+                </h3>
+                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-zinc-300">
+                  {previewMeta.description}
+                </p>
+                <p className="mt-2 font-mono text-[11px] text-zinc-400">
+                  {previewAwardedAt
+                    ? `@${profile.username} · Verified ${new Date(previewAwardedAt).toLocaleDateString(
+                        "en-US",
+                        { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }
+                      )}`
+                    : `Requirement: ${previewMeta.criteria}`}
+                </p>
+
+                {previewAwardedAt && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = previewId;
+                      setPreviewId(null);
+                      setSharing({ badgeId: id });
+                    }}
+                    className="cz-btn cz-btn-primary mt-5 text-xs"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Draft Social Post + Attach Badge Image
+                  </button>
+                )}
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
 
       {sharing && (
         <ShareDialog

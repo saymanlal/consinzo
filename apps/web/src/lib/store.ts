@@ -536,27 +536,46 @@ function initialSeedDb(): LocalDatabase {
   };
 }
 
+let cachedSeedTemplate: LocalDatabase | null = null;
+function getSeedTemplate(): LocalDatabase {
+  if (!cachedSeedTemplate) cachedSeedTemplate = initialSeedDb();
+  return cachedSeedTemplate;
+}
+
+let cachedDbEntry: { dbPath: string; mtimeMs: number; snapshot: LocalDatabase } | null = null;
+
 export function readDb(): LocalDatabase {
   const dbPath = resolveDbPath();
   if (!fs.existsSync(dbPath)) {
     const seed = initialSeedDb();
     fs.writeFileSync(dbPath, JSON.stringify(seed, null, 2), "utf8");
+    cachedDbEntry = {
+      dbPath,
+      mtimeMs: fs.statSync(dbPath).mtimeMs,
+      snapshot: structuredClone(seed),
+    };
     return seed;
   }
   try {
+    const mtimeMs = fs.statSync(dbPath).mtimeMs;
+    if (cachedDbEntry && cachedDbEntry.dbPath === dbPath && cachedDbEntry.mtimeMs === mtimeMs) {
+      return structuredClone(cachedDbEntry.snapshot);
+    }
+
+    const template = getSeedTemplate();
     const parsed = JSON.parse(fs.readFileSync(dbPath, "utf8")) as Partial<LocalDatabase>;
-    return {
-      ...initialSeedDb(),
+    const hydrated: LocalDatabase = {
+      ...structuredClone(template),
       ...parsed,
       contests:
         parsed.contests && parsed.contests.length > 0
           ? [
               ...parsed.contests,
-              ...initialSeedDb().contests.filter(
+              ...template.contests.filter(
                 (seeded) => !parsed.contests!.some((existing) => existing.slug === seeded.slug)
               ),
             ]
-          : initialSeedDb().contests,
+          : structuredClone(template.contests),
       teams: parsed.teams ?? [],
       contestScores: parsed.contestScores ?? [],
       follows: parsed.follows ?? [],
@@ -564,18 +583,25 @@ export function readDb(): LocalDatabase {
       subscriptionPlans:
         parsed.subscriptionPlans && parsed.subscriptionPlans.length > 0
           ? parsed.subscriptionPlans
-          : initialSeedDb().subscriptionPlans,
+          : structuredClone(template.subscriptionPlans),
       commercialInquiries: parsed.commercialInquiries ?? [],
       fundingOpportunities:
         parsed.fundingOpportunities && parsed.fundingOpportunities.length > 0
           ? parsed.fundingOpportunities
-          : initialSeedDb().fundingOpportunities,
+          : structuredClone(template.fundingOpportunities),
       ecosystemPartnerships: parsed.ecosystemPartnerships ?? [],
       salesProspects: parsed.salesProspects ?? [],
     };
+    cachedDbEntry = { dbPath, mtimeMs, snapshot: structuredClone(hydrated) };
+    return hydrated;
   } catch {
     const seed = initialSeedDb();
     fs.writeFileSync(dbPath, JSON.stringify(seed, null, 2), "utf8");
+    cachedDbEntry = {
+      dbPath,
+      mtimeMs: fs.statSync(dbPath).mtimeMs,
+      snapshot: structuredClone(seed),
+    };
     return seed;
   }
 }
@@ -585,4 +611,9 @@ export function writeDb(db: LocalDatabase): void {
   const tmpPath = `${dbPath}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), "utf8");
   fs.renameSync(tmpPath, dbPath);
+  cachedDbEntry = {
+    dbPath,
+    mtimeMs: fs.statSync(dbPath).mtimeMs,
+    snapshot: structuredClone(db),
+  };
 }

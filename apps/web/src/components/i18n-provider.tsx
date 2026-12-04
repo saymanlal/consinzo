@@ -47,6 +47,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<LanguageCode>("en");
   const textOriginalsRef = useRef<WeakMap<Text, string>>(new WeakMap());
   const attrOriginalsRef = useRef<WeakMap<Element, Record<string, string>>>(new WeakMap());
+  const hasTranslatedRef = useRef(false);
+  const phraseCacheRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     try {
@@ -74,13 +76,28 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
-  // Sync <html lang> and apply DOM translation outside coding blocks
+  // Sync <html lang> and apply DOM translation outside coding blocks (0ms fast-path for default English)
   useEffect(() => {
     document.documentElement.lang = lang;
+    if (lang === "en" && !hasTranslatedRef.current) {
+      return;
+    }
 
     const textOriginals = textOriginalsRef.current;
     const attrOriginals = attrOriginalsRef.current;
+    const cache = phraseCacheRef.current;
     let isApplying = false;
+
+    const translateCached = (text: string): string => {
+      if (lang === "en") return text;
+      const cacheKey = `${lang}\0${text}`;
+      const hit = cache.get(cacheKey);
+      if (hit !== undefined) return hit;
+      const translated = translateUiText(text, lang);
+      if (cache.size > 4000) cache.clear();
+      cache.set(cacheKey, translated);
+      return translated;
+    };
 
     const processNode = (root: Node) => {
       if (!root) return;
@@ -103,7 +120,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
                 record[attr] = curVal;
               }
               const orig = record[attr] ?? curVal;
-              const nextVal = lang === "en" ? orig : translateUiText(orig, lang);
+              const nextVal = translateCached(orig);
               if (el.getAttribute(attr) !== nextVal) {
                 el.setAttribute(attr, nextVal);
               }
@@ -120,7 +137,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
                 orig = curVal;
                 textOriginals.set(textNode, orig);
               }
-              const nextVal = lang === "en" ? orig : translateUiText(orig, lang);
+              const nextVal = translateCached(orig);
               if (curVal !== nextVal) {
                 textNode.nodeValue = nextVal;
               }
@@ -141,26 +158,49 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    if (lang === "en") {
+      runTranslationPass();
+      hasTranslatedRef.current = false;
+      return;
+    }
+
+    hasTranslatedRef.current = true;
     runTranslationPass();
 
-    if (lang === "en") return;
+    const queuedNodes = new Set<Node>();
+    let rafId = 0;
+
+    const flushQueued = () => {
+      rafId = 0;
+      if (isApplying || queuedNodes.size === 0) return;
+      isApplying = true;
+      try {
+        queuedNodes.forEach((node) => {
+          if (node.isConnected) processNode(node);
+        });
+        queuedNodes.clear();
+      } finally {
+        isApplying = false;
+      }
+    };
 
     const observer = new MutationObserver((mutations) => {
       if (isApplying) return;
-      isApplying = true;
-      try {
-        for (const m of mutations) {
-          if (m.type === "childList") {
-            m.addedNodes.forEach((n) => processNode(n));
-          }
+      for (const m of mutations) {
+        if (m.type === "childList") {
+          m.addedNodes.forEach((n) => queuedNodes.add(n));
         }
-      } finally {
-        isApplying = false;
+      }
+      if (!rafId && queuedNodes.size > 0) {
+        rafId = window.requestAnimationFrame(flushQueued);
       }
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [lang, pathname]);
 
   return (

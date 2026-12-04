@@ -122,9 +122,9 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
         </div>
 
         {/* Overlapping Avatar & Top Social Action Bar */}
-        <div className="px-5 pb-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="-mt-12 sm:-mt-14 relative z-10 rounded-2xl bg-[#09090B] p-1 ring-4 ring-[#09090B]">
+        <div className="px-4 pb-6 sm:px-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="relative z-10 -mt-12 w-fit rounded-2xl bg-[#09090B] p-1 ring-4 ring-[#09090B] sm:-mt-14">
               <Avatar
                 username={portfolio.username}
                 displayName={portfolio.displayName}
@@ -133,7 +133,7 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-3">
+            <div className="flex flex-wrap items-center gap-2 sm:pt-3">
               {portfolio.githubUrl && (
                 <a
                   href={portfolio.githubUrl}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, Download, ExternalLink, Image as ImageIcon, Link2, Share2, X } from "lucide-react";
 import { AchievementMedal } from "@/components/achievement-badge";
 import {
@@ -41,8 +42,13 @@ export function ShareDialog({
   const [copied, setCopied] = useState<"caption" | "link" | "image" | "reddit-body" | null>(null);
   const [sharingNative, setSharingNative] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [imageCopyError, setImageCopyError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const effectiveSubject = useMemo<ShareSubject>(
     () => ({ ...subject, shareKind: badgeId ? "badge" : mode }),
@@ -171,16 +177,18 @@ export function ShareDialog({
         : "border-white/10 text-zinc-400 hover:border-white/25 hover:text-white"
     }`;
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-title"
-        className="cz-dark max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-white/10 p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+        className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-white/15 bg-[#0b0c10] p-5 text-zinc-100 shadow-2xl sm:rounded-2xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -457,6 +465,7 @@ export function ShareDialog({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

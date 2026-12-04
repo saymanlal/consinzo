@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
+  ChevronDown,
   Code2,
   Cpu,
+  ExternalLink,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -17,6 +19,7 @@ import {
   Shield,
   Terminal,
   Trophy,
+  User,
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
@@ -39,16 +42,21 @@ interface MeResponse {
   } | null;
 }
 
-const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: Terminal },
+const PRIMARY_NAV = [
   { href: "/challenges", label: "SolveDeck", icon: Code2 },
   { href: "/security", label: "Security", icon: Shield },
   { href: "/protocols", label: "Protocols", icon: Layers },
-  { href: "/ecosystems", label: "Ecosystems", icon: Cpu },
-  { href: "/knowledge", label: "Knowledge", icon: BookOpen },
   { href: "/competitions", label: "Competitions", icon: Trophy },
-  { href: "/academy", label: "Academy", icon: GraduationCap },
 ];
+
+const EXPLORE_NAV = [
+  { href: "/", label: "Overview", desc: "Platform summary & benchmarks", icon: Terminal },
+  { href: "/ecosystems", label: "Ecosystems", desc: "EVM, NEAR & chain tracks", icon: Cpu },
+  { href: "/knowledge", label: "Knowledge", desc: "Protocol specs & notes", icon: BookOpen },
+  { href: "/academy", label: "Academy", desc: "Structured guided paths", icon: GraduationCap },
+];
+
+const ALL_NAV_ITEMS = [...PRIMARY_NAV, ...EXPLORE_NAV];
 
 const FOOTER_GROUPS = [
   {
@@ -99,13 +107,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const exploreRef = useRef<HTMLDivElement | null>(null);
+  const accountRef = useRef<HTMLDivElement | null>(null);
 
   const isWorkspaceRoute = pathname?.startsWith("/workspace/");
 
-  // Close the mobile drawer on navigation.
+  // Close menus on route navigation
   useEffect(() => {
     setMobileOpen(false);
+    setExploreOpen(false);
+    setAccountOpen(false);
   }, [pathname]);
+
+  // Close desktop dropdowns when clicking outside or pressing Escape
+  useEffect(() => {
+    if (!exploreOpen && !accountOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (exploreOpen && !exploreRef.current?.contains(target)) setExploreOpen(false);
+      if (accountOpen && !accountRef.current?.contains(target)) setAccountOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setExploreOpen(false);
+        setAccountOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [exploreOpen, accountOpen]);
 
   const { data } = useQuery<MeResponse>({
     queryKey: ["auth-me"],
@@ -124,37 +160,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   async function handleLogout() {
+    setAccountOpen(false);
+    setMobileOpen(false);
     await fetch("/api/v1/auth/logout", { method: "POST" });
     await queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     router.refresh();
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-150">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-150">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-zinc-950"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#09090B]/85 text-white backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-6">
-          <div className="flex min-w-0 items-center gap-5">
-            <Link href="/" aria-label="CONSINZO home" className="cz-focus flex items-center rounded text-white">
+
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#09090B]/95 text-white">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
+          {/* Left: Brand + Clean 4 Primary Routes + Explore Menu */}
+          <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+            <Link
+              href="/"
+              aria-label="CONSINZO home"
+              className="cz-focus flex shrink-0 items-center rounded text-white"
+            >
               <BrandLogo />
             </Link>
 
-            <nav aria-label="Primary" className="hidden items-center gap-0.5 xl:flex">
-              {NAV_ITEMS.map((item) => {
+            <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+              {PRIMARY_NAV.map((item) => {
                 const Icon = item.icon;
-                const active =
-                  item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
+                const active = pathname?.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`cz-focus flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    className={`cz-focus flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       active
                         ? "bg-white text-zinc-950"
                         : "text-zinc-400 hover:bg-white/10 hover:text-white"
@@ -165,44 +208,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 );
               })}
+
+              {/* Clean Explore Dropdown for Secondary Sections */}
+              <div ref={exploreRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={exploreOpen}
+                  onClick={() => setExploreOpen((o) => !o)}
+                  className={`cz-focus flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    exploreOpen
+                      ? "bg-white/10 text-white"
+                      : "text-zinc-400 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <span>Explore</span>
+                  <ChevronDown className={`h-3.5 w-3.5 transition ${exploreOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {exploreOpen && (
+                  <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-xl border border-white/15 bg-[#0d0e14] p-2 shadow-2xl">
+                    <div className="space-y-1">
+                      {EXPLORE_NAV.map((item) => {
+                        const Icon = item.icon;
+                        const active =
+                          item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            className={`flex items-start gap-2.5 rounded-lg px-3 py-2 transition ${
+                              active
+                                ? "bg-white/10 text-white"
+                                : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                            }`}
+                          >
+                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-white">{item.label}</div>
+                              <div className="text-[11px] text-zinc-400">{item.desc}</div>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Right: Search + Settings Icon + Single Compact Auth/Account Cluster */}
+          <div className="flex shrink-0 items-center gap-2">
             <ProfileSearchBar />
+
             <Link
               href="/settings"
               aria-label={t("nav.settings")}
               title={t("nav.settings")}
               aria-current={pathname === "/settings" ? "page" : undefined}
-              className={`cz-focus inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+              className={`cz-focus inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                 pathname === "/settings"
                   ? "border-white bg-white text-zinc-950"
-                  : "border-white/15 bg-white/5 text-zinc-200 hover:bg-white/10 hover:text-white"
+                  : "border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:bg-white/10 hover:text-white"
               }`}
             >
               <Settings className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">{t("nav.settings")}</span>
             </Link>
+
             {user ? (
-              <div className="hidden items-center gap-2 sm:flex">
-                <Link
-                  href="/dashboard"
-                  className="cz-focus inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 hover:bg-white/10"
-                >
-                  <LayoutDashboard className="h-3.5 w-3.5" />
-                  Dashboard
-                </Link>
-                <Link
-                  href="/profile"
-                  title="Edit Profile & Avatar"
-                  className="cz-focus inline-flex max-w-[16rem] items-center gap-2 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-white/10"
+              <div ref={accountRef} className="relative hidden sm:block">
+                <button
+                  type="button"
+                  aria-expanded={accountOpen}
+                  onClick={() => setAccountOpen((o) => !o)}
+                  className="cz-focus inline-flex h-8 max-w-[14rem] cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-2 text-xs font-medium text-zinc-100 transition hover:border-white/30 hover:bg-white/10"
                 >
                   <Avatar
                     username={user.username}
                     displayName={user.displayName}
                     avatarUrl={user.avatarUrl}
-                    className="h-5 w-5 rounded-md text-[9px]"
+                    className="h-5 w-5 shrink-0 rounded-md text-[9px]"
                   />
                   <span className="truncate font-mono">
                     {user.username}
@@ -210,40 +295,83 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <span className="text-cyan-300">{user.handleExtension}</span>
                     ) : null}
                   </span>
-                  <span className="text-zinc-600">|</span>
-                  <span className="shrink-0">{user.totalPoints} pts</span>
-                </Link>
-                {isAdmin && (
-                  <Link
-                    href="/admin"
-                    className="cz-focus inline-flex items-center rounded-md border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-400/20"
-                  >
-                    Admin
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  title="Sign out"
-                  aria-label="Sign out"
-                  className="cz-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-white/15 text-zinc-300 hover:bg-white/10 hover:text-white"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <ChevronDown className="h-3 w-3 shrink-0 text-zinc-400" />
                 </button>
+
+                {accountOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-white/15 bg-[#0d0e14] p-1.5 shadow-2xl">
+                    <div className="border-b border-white/10 px-3 py-2">
+                      <p className="truncate text-xs font-semibold text-white">{user.displayName}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
+                        {formatDeveloperHandle(user.username, user.handleExtension)} ·{" "}
+                        {user.totalPoints.toLocaleString("en-US")} pts
+                      </p>
+                    </div>
+                    <div className="mt-1 space-y-0.5">
+                      <Link
+                        href="/dashboard"
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
+                      >
+                        <LayoutDashboard className="h-3.5 w-3.5 text-cyan-300" />
+                        Dashboard
+                      </Link>
+                      <Link
+                        href="/profile"
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
+                      >
+                        <User className="h-3.5 w-3.5 text-cyan-300" />
+                        Profile &amp; Badges
+                      </Link>
+                      <Link
+                        href={`/u/${user.username}`}
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
+                        Public Portfolio
+                      </Link>
+                      <Link
+                        href="/settings"
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
+                      >
+                        <Settings className="h-3.5 w-3.5 text-zinc-400" />
+                        {t("nav.settings")}
+                      </Link>
+                      {isAdmin && (
+                        <Link
+                          href="/admin"
+                          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/15"
+                        >
+                          <Shield className="h-3.5 w-3.5" />
+                          Admin Console
+                        </Link>
+                      )}
+                    </div>
+                    <div className="mt-1 border-t border-white/10 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-rose-300 hover:bg-rose-500/10"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Sign out
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/auth"
-                  className="cz-focus rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-white/10"
+                  className="cz-focus whitespace-nowrap rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-white/10"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/auth?mode=register"
-                  className="cz-focus rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                  className="cz-focus whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
                 >
-                  Create Account
+                  Get Started
                 </Link>
               </div>
             )}
@@ -251,7 +379,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
-              className="cz-focus inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-zinc-200 xl:hidden"
+              className="cz-focus inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-zinc-200 lg:hidden"
               aria-label="Toggle navigation"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
@@ -264,10 +392,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {mobileOpen && (
           <div
             id="mobile-nav"
-            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-white/10 bg-[#09090B] px-4 py-3 xl:hidden"
+            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-white/10 bg-[#09090B] px-4 py-3 lg:hidden"
           >
-            <nav aria-label="Mobile" className="grid grid-cols-2 gap-1">
-              {NAV_ITEMS.map((item) => {
+            <nav aria-label="Mobile" className="grid grid-cols-2 gap-1.5">
+              {ALL_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active =
                   item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
@@ -275,48 +403,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2 rounded-md px-3 py-2.5 text-sm ${
+                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
                       active ? "bg-white text-zinc-950" : "text-zinc-300 hover:bg-white/10"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
             </nav>
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-              <Link
-                href="/settings"
-                className="flex items-center justify-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-white"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                {t("nav.settings")}
-              </Link>
+
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
               {user ? (
                 <>
                   <Link
                     href="/dashboard"
-                    className="flex-1 rounded-md bg-white px-3 py-2.5 text-center text-xs font-semibold text-zinc-950"
+                    className="rounded-lg bg-white px-3 py-2 text-center text-xs font-semibold text-zinc-950"
                   >
                     Dashboard
                   </Link>
                   <Link
                     href="/profile"
-                    className="flex flex-1 items-center justify-center gap-1.5 truncate rounded-md border border-white/15 px-3 py-2 text-xs font-medium text-white"
+                    className="flex items-center justify-center gap-1.5 truncate rounded-lg border border-white/15 px-3 py-2 text-xs font-medium text-white"
                   >
                     <Avatar
                       username={user.username}
                       displayName={user.displayName}
                       avatarUrl={user.avatarUrl}
-                      className="h-5 w-5 rounded-md text-[9px]"
+                      className="h-4 w-4 shrink-0 rounded text-[8px]"
                     />
-                    <span className="truncate">{formatDeveloperHandle(user.username, user.handleExtension).slice(1)}</span>
+                    <span className="truncate">
+                      {formatDeveloperHandle(user.username, user.handleExtension).slice(1)}
+                    </span>
+                  </Link>
+                  <Link
+                    href="/settings"
+                    className="rounded-lg border border-white/15 px-3 py-2 text-center text-xs font-medium text-zinc-200"
+                  >
+                    {t("nav.settings")}
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex-1 cursor-pointer rounded-md border border-white/15 px-3 py-2.5 text-center text-xs font-medium text-white"
+                    className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-center text-xs font-medium text-rose-300"
                   >
                     Sign out
                   </button>
@@ -325,15 +455,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <>
                   <Link
                     href="/auth"
-                    className="flex-1 rounded-md border border-white/15 px-3 py-2.5 text-center text-xs font-medium text-white"
+                    className="rounded-lg border border-white/15 px-3 py-2 text-center text-xs font-medium text-white"
                   >
                     Sign In
                   </Link>
                   <Link
                     href="/auth?mode=register"
-                    className="flex-1 rounded-md bg-white px-3 py-2.5 text-center text-xs font-semibold text-zinc-950"
+                    className="rounded-lg bg-white px-3 py-2 text-center text-xs font-semibold text-zinc-950"
                   >
-                    Create Account
+                    Get Started
                   </Link>
                 </>
               )}
@@ -342,7 +472,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main id="main" className="flex-1">
+      <main id="main" className="min-w-0 flex-1">
         {children}
       </main>
 

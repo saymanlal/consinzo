@@ -375,13 +375,13 @@ export default function ProfilePage() {
         </div>
 
         {/* Overlapping Avatar + Identity Section */}
-        <div className="px-5 pb-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="px-4 pb-6 sm:px-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <button
               type="button"
               onClick={() => setIsEditing(true)}
               title="Change Web3/developer avatar or photo"
-              className="group relative z-10 -mt-12 cursor-pointer rounded-2xl bg-[#09090B] p-1 ring-4 ring-[#09090B] focus:outline-none focus:ring-cyan-400/70 sm:-mt-14"
+              className="group relative z-10 -mt-12 w-fit cursor-pointer rounded-2xl bg-[#09090B] p-1 ring-4 ring-[#09090B] focus:outline-none focus:ring-cyan-400/70 sm:-mt-14"
             >
               <Avatar
                 username={user.username}
@@ -394,7 +394,7 @@ export default function ProfilePage() {
               </span>
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 pt-3">
+            <div className="flex flex-wrap items-center gap-2 sm:pt-3">
               {githubUrl && (
                 <a
                   href={githubUrl}

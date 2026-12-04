@@ -105,9 +105,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Overlapping Avatar + Clean Identity + Action Pills */}
-      <div className="px-5 pb-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="-mt-10 relative z-10 rounded-2xl bg-white p-1 ring-4 ring-white">
+      <div className="px-4 pb-6 sm:px-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="relative z-10 -mt-10 w-fit rounded-2xl bg-white p-1 ring-4 ring-white">
             <Avatar
               username={user.username}
               displayName={user.displayName}
@@ -115,7 +115,7 @@ export default function DashboardPage() {
               className="h-20 w-20 text-xl"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2 pt-3">
+          <div className="flex flex-wrap items-center gap-2 sm:pt-3">
             <button
               type="button"
               onClick={() => setShareMode("post")}

@@ -103,33 +103,30 @@ pre,
     color: #e4e4e7;
   }
 
-  /* drifting aurora + perspective grid */
+  /* ambient radial glow + perspective grid (statically rasterized on GPU for 60fps scrolling) */
   .cz-aurora::before,
   .cz-aurora::after {
     content: "";
     position: absolute;
     z-index: -1;
     border-radius: 9999px;
-    filter: blur(90px);
-    opacity: 0.42;
+    filter: blur(64px);
+    opacity: 0.36;
     pointer-events: none;
-    will-change: transform;
   }
   .cz-aurora::before {
     top: -18rem;
     left: -10rem;
-    width: 42rem;
-    height: 42rem;
+    width: 38rem;
+    height: 38rem;
     background: radial-gradient(circle, var(--cz-violet), transparent 65%);
-    animation: cz-drift-a 22s ease-in-out infinite alternate;
   }
   .cz-aurora::after {
     top: -6rem;
     right: -14rem;
-    width: 40rem;
-    height: 40rem;
+    width: 36rem;
+    height: 36rem;
     background: radial-gradient(circle, var(--cz-cyan), transparent 65%);
-    animation: cz-drift-b 26s ease-in-out infinite alternate;
   }
   .cz-grid {
     position: absolute;
@@ -142,7 +139,6 @@ pre,
     background-size: 56px 56px;
     mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 30%, transparent 78%);
     -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 30%, transparent 78%);
-    animation: cz-grid-pan 28s linear infinite;
   }
 
   .cz-gradient-text {
@@ -472,18 +468,13 @@ pre,
     pointer-events: none;
     transition: opacity 0.35s ease;
   }
-  .cz-medal-earned.cz-medal-rare .cz-medal-orbit,
-  .cz-medal-earned.cz-medal-epic .cz-medal-orbit {
-    opacity: 0.46;
-    animation: cz-holo-spin 9s linear infinite;
+  .cz-medal-earned:hover .cz-medal-orbit,
+  .cz-medal-earned.cz-medal-legend .cz-medal-orbit {
+    opacity: 0.72;
+    animation: cz-holo-spin 6s linear infinite;
   }
   .cz-medal-earned.cz-medal-streak .cz-medal-orbit {
-    opacity: 0.78;
-    animation: cz-ember-pulse 2.2s ease-in-out infinite;
-  }
-  .cz-medal-earned.cz-medal-legend .cz-medal-orbit {
-    opacity: 0.92;
-    animation: cz-holo-spin 4.5s linear infinite;
+    opacity: 0.56;
   }
   .cz-medal-icon {
     position: relative;
