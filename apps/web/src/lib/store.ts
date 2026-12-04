@@ -279,12 +279,29 @@ export interface StoredSalesProspect {
   createdAt: string;
 }
 
+export type ProfileReactionKind = "heart" | "fire" | "rocket" | "shield" | "bolt";
+
+export interface StoredProfileFollow {
+  followerUserId: string;
+  followingUserId: string;
+  createdAt: string;
+}
+
+export interface StoredProfileReaction {
+  targetUserId: string;
+  reactorKey: string;
+  reaction: ProfileReactionKind;
+  createdAt: string;
+}
+
 interface LocalDatabase {
   users: StoredUser[];
   submissions: StoredSubmission[];
   unlocks: StoredUnlock[];
   bookmarks: Array<{ userId: string; challengeSlug: string; createdAt: string }>;
   achievements: Array<{ userId: string; achievementId: string; awardedAt: string }>;
+  follows: StoredProfileFollow[];
+  reactions: StoredProfileReaction[];
   auditReports: StoredAuditReport[];
   contests: StoredContest[];
   teams: StoredTeam[];
@@ -325,6 +342,8 @@ function initialSeedDb(): LocalDatabase {
     unlocks: [],
     bookmarks: [],
     achievements: [],
+    follows: [],
+    reactions: [],
     auditReports: [],
     contests: [
       {
@@ -540,6 +559,8 @@ export function readDb(): LocalDatabase {
           : initialSeedDb().contests,
       teams: parsed.teams ?? [],
       contestScores: parsed.contestScores ?? [],
+      follows: parsed.follows ?? [],
+      reactions: parsed.reactions ?? [],
       subscriptionPlans:
         parsed.subscriptionPlans && parsed.subscriptionPlans.length > 0
           ? parsed.subscriptionPlans

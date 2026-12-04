@@ -52,5 +52,12 @@ INSERT INTO public.achievements (id, title, description, criteria_type) VALUES
   ('streak-inferno-30', '30-Day Chain Inferno', 'Unstoppable 30-day streak shipping server-verified smart contracts every single day.', 'server_verified_streak_30'),
   ('legend-grand-auditor', 'Grand Protocol Auditor', 'Elite legend tier awarded for clearing 10+ Security Arena exploit and defense missions.', 'server_verified_legend_security'),
   ('legend-10k-titan', '10K Verified Titan', 'Crossed 10,000 server-verified engineering points across hidden test evaluations.', 'server_verified_legend_points'),
-  ('legend-consummate-architect', 'Consummate Sovereign', 'Hall-of-Fame Legend crest for passing 20+ verified challenges across protocols & security.', 'server_verified_legend_mastery')
+  ('legend-consummate-architect', 'Consummate Sovereign', 'Hall-of-Fame Legend crest for passing 20+ verified challenges across protocols & security.', 'server_verified_legend_mastery'),
+  ('token-minter', 'ERC-20 Craftsperson', 'Built a deterministic fungible token vault passing allowance and supply tests.', 'server_verified_erc20'),
+  ('security-spotter', 'Exploit Spotter', 'Defended a vulnerable smart contract against a live exploit vector.', 'server_verified_security_entry'),
+  ('protocol-apprentice', 'Protocol Apprentice', 'Completed a core DeFi or DAO governance smart contract challenge.', 'server_verified_defi_entry'),
+  ('early-explorer', 'Category Explorer', 'Verified solutions across 3 or more distinct engineering categories.', 'server_verified_categories_3'),
+  ('near-starter', 'NEAR Chain Builder', 'Compiled and passed your first NEAR TypeScript smart contract suite.', 'server_verified_near_entry'),
+  ('social-connector', 'Verified Networker', 'Connected developer identity (GitHub or Wallet) and active profile bio.', 'server_verified_identity'),
+  ('community-favorite', 'Community Respect', 'Earned 5+ reactions or followers from builders exploring your profile.', 'server_verified_community')
 ON CONFLICT (id) DO NOTHING;

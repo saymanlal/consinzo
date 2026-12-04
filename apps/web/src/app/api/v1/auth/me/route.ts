@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
 import { getSessionUser, maskPhone, SYNTHETIC_EMAIL_DOMAIN } from "@/lib/auth";
-import { getUserDashboardState, getUserProfileById } from "@/lib/data-adapter";
+import {
+  getProfileSocialGraph,
+  getUserDashboardState,
+  getUserProfileById,
+} from "@/lib/data-adapter";
 
 export async function GET() {
   const session = await getSessionUser();
   if (!session) {
     return NextResponse.json({ user: null }, { status: 200 });
   }
-  const [profile, state] = await Promise.all([
+  const [profile, state, social] = await Promise.all([
     getUserProfileById(session.id),
     getUserDashboardState(session.id),
+    getProfileSocialGraph(session.id),
   ]);
 
   return NextResponse.json({
@@ -37,5 +42,6 @@ export async function GET() {
     achievements: state.achievements,
     bookmarks: state.bookmarks,
     streak: state.streak,
+    social,
   });
 }

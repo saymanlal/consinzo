@@ -135,6 +135,8 @@ export interface ShareSubject {
   securityMissionsCompleted: number;
   badgeCount: number;
   streakDays?: number;
+  /** Distinguish pure profile post vs collectible profile card vs single badge. */
+  shareKind?: "post" | "card" | "badge";
   /** Set when a single badge is being shared. */
   badge?: { title: string; feat: string; track: string; rarity?: string };
 }
@@ -213,6 +215,11 @@ function headingLine(s: ShareSubject, compact: boolean): string {
     }
     return toUnicodeBold(`${rarityTag}CONSINZO VERIFIED · ${s.badge.title.toUpperCase()}`);
   }
+  if (s.shareKind === "card") {
+    return toUnicodeBold(
+      compact ? "CONSINZO DEVELOPER CARD" : "CONSINZO · COLLECTIBLE DEVELOPER CARD"
+    );
+  }
   return toUnicodeBold(
     compact ? "CONSINZO VERIFIED RECORD" : "CONSINZO · VERIFIED SMART CONTRACT RECORD"
   );
@@ -284,11 +291,53 @@ function body(s: ShareSubject, tone: CaptionTone, platform: SharePlatform): stri
       .join("\n\n");
   }
 
-  // Profile share
+  // Profile & Profile Card share (organic indirect CONSINZO marketing copy)
+  if (s.shareKind === "card") {
+    if (tone === "short") {
+      return compact
+        ? `${heading}\n${stats ? `${stats}.` : "Live onchain engineering card."} Full proof on link.`
+        : `${heading}\n\n${stats ? `${stats}.` : "Verifiable smart contract card attached."}\nCurious how my contracts stack up? Check the link.`;
+    }
+    if (tone === "technical") {
+      return compact
+        ? [
+            heading,
+            stats ? `${stats}.` : "Verified Solidity & Rust builds.",
+            "Every node in this card passed native solc/VM + hidden suites.",
+          ].join("\n")
+        : [
+            heading,
+            stats
+              ? `${stats}${s.badgeCount > 0 ? ` · ${plural(s.badgeCount, "badge")}` : ""}.`
+              : "Every metric on this developer card comes from deterministic execution, not self reported resumes.",
+            "Instead of static tutorials, CONSINZO compiles your contract and throws hidden adversarial tests at it before updating your public card.",
+            long ? "Full challenge log & verified badges are live on the profile link." : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n");
+    }
+    return compact
+      ? [
+          heading,
+          stats ? `${stats}.` : "My verifiable Web3 builder card.",
+          "Real compilers. Hidden suites. No fake claims.",
+        ].join("\n")
+      : [
+          heading,
+          stats
+            ? `Sharing my developer snapshot: ${stats}${s.badgeCount > 0 ? ` · ${plural(s.badgeCount, "badge")}` : ""}.`
+            : "Picked up a verifiable Web3 builder card you can actually audit.",
+          "Anyone can claim Solidity or Rust on a bio. Platforms like CONSINZO make you prove it against a real VM and hidden exploit suites first.",
+          long ? "Inspect the live builds and earned badges via my card link." : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+  }
+
   if (tone === "short") {
     return compact
       ? `${heading}\n${stats ? `${stats}.` : "Live smart contract engineering profile."}`
-      : `${heading}\n\n${stats ? `${stats}.` : "Verified smart contract portfolio live."}\nBuild. Test. Break. Master.`;
+      : `${heading}\n\n${stats ? `${stats}.` : "Verified smart contract portfolio live."}\nResumes claim skill. Hidden test suites prove it.`;
   }
   if (tone === "technical") {
     if (compact) {
@@ -304,7 +353,7 @@ function body(s: ShareSubject, tone: CaptionTone, platform: SharePlatform): stri
         ? `${stats}${s.badgeCount > 0 ? ` · ${plural(s.badgeCount, "badge")}` : ""}.`
         : "Public engineering portfolio backed by server-side compilation.",
       "Every pass requires native compilation plus deterministic hidden-suite verification across EVM and NEAR.",
-      long ? "Inspect verified badges and solutions on my CONSINZO profile." : "",
+      long ? "If you want to benchmark your smart contract security skills against real adversarial suites, my full CONSINZO log is below." : "",
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -313,17 +362,17 @@ function body(s: ShareSubject, tone: CaptionTone, platform: SharePlatform): stri
   if (compact) {
     return [
       heading,
-      stats ? `${stats}. Real contracts, real hidden tests.` : "Shipping real smart contracts on CONSINZO.",
-      "Build. Test. Break. Master.",
+      stats ? `${stats}. Real contracts, real hidden tests.` : "Proving smart contract skills without multiple choice.",
+      "Check my verified log:",
     ].join("\n");
   }
   return [
     heading,
     stats
-      ? `Building verifiable proof on CONSINZO: ${stats}${s.badgeCount > 0 ? ` · ${plural(s.badgeCount, "badge")}` : ""}.`
-      : "Starting my verified smart contract engineering track on CONSINZO.",
-    "Real compilers, exploit-and-patch security labs, and hidden test suites that reject weak code.",
-    long ? "Build. Test. Break. Master." : "",
+      ? `Stopped listing smart contract skills without proof: ${stats}${s.badgeCount > 0 ? ` · ${plural(s.badgeCount, "badge")}` : ""}.`
+      : "Switched to proving Web3 engineering through real compiled exploits and invariant labs instead of tutorials.",
+    "CONSINZO runs your actual Solidity and Rust contracts against deterministic EVM/NEAR VMs and hidden adversarial suites before anything hits your public profile.",
+    long ? "Take a look at the verified breakdown or try beating a security mission yourself." : "",
   ]
     .filter(Boolean)
     .join("\n\n");

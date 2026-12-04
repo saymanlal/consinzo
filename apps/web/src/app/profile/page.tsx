@@ -28,8 +28,10 @@ import { Button, Input, Textarea } from "@consinzo/ui";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
 import { Container, DarkBand } from "@/components/marketing/blocks";
+import { ProfileSocialActions } from "@/components/profile-social-actions";
 import { ThemeSelector } from "@/components/theme-selector";
 import { WalletCard } from "@/components/wallet-card";
+import type { ProfileReactionKind } from "@/lib/store";
 import {
   AVATAR_CATEGORY_LABELS,
   AVATAR_PRESETS,
@@ -66,6 +68,14 @@ interface MeData {
   } | null;
   achievements?: Array<{ achievementId: string; awardedAt: string }>;
   streak?: { currentDays: number; longestDays: number };
+  social?: {
+    followersCount: number;
+    followingCount: number;
+    reactions: {
+      counts: Record<ProfileReactionKind, number>;
+      total: number;
+    };
+  };
 }
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -493,6 +503,31 @@ export default function ProfilePage() {
               </span>
             )}
           </div>
+
+          <ProfileSocialActions
+            username={user.username}
+            isSelf
+            subject={{
+              displayName: displayName || user.displayName,
+              username: user.username,
+              totalPoints: user.totalPoints,
+              challengesCompleted: user.challengesCompleted,
+              securityMissionsCompleted: user.securityMissionsCompleted,
+              badgeCount: data?.achievements?.length ?? 0,
+              streakDays: data?.streak?.currentDays ?? 0,
+            }}
+            initialFollowersCount={data?.social?.followersCount ?? 0}
+            initialFollowingCount={data?.social?.followingCount ?? 0}
+            initialReactionCounts={
+              data?.social?.reactions?.counts ?? {
+                heart: 0,
+                fire: 0,
+                rocket: 0,
+                shield: 0,
+                bolt: 0,
+              }
+            }
+          />
 
           {status && !isEditing && (
             <p

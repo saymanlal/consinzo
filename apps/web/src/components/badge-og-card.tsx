@@ -1,6 +1,7 @@
 import React from "react";
 import { BRAND_MARK_PATH } from "@/components/brand-mark-path";
 import type { AchievementMeta } from "@/lib/achievements";
+import { getAvatarPreset } from "@/lib/avatars";
 
 function iconPath(icon: string): string {
   switch (icon) {
@@ -35,6 +36,17 @@ function iconPath(icon: string): string {
   }
 }
 
+export interface ProfileCardExtras {
+  bio?: string;
+  location?: string;
+  avatarUrl?: string;
+  followersCount?: number;
+  followingCount?: number;
+  reactionsTotal?: number;
+  streakDays?: number;
+  topBadges?: Array<{ title: string; rarity: string; color: string }>;
+}
+
 export function renderBadgeOgCard(props: {
   meta: AchievementMeta | null;
   displayName: string;
@@ -42,10 +54,247 @@ export function renderBadgeOgCard(props: {
   awardedAt?: string;
   isSquare: boolean;
   stats: Array<{ label: string; value: string }>;
+  profile?: ProfileCardExtras;
 }) {
-  const { meta, displayName, handle, awardedAt, isSquare, stats } = props;
-  const accent1 = meta ? meta.colors[0] : "#22d3ee";
-  const accent2 = meta ? meta.colors[1] : "#8b5cf6";
+  const { meta, displayName, handle, awardedAt, isSquare, stats, profile } = props;
+  const preset = getAvatarPreset(profile?.avatarUrl);
+  const accent1 = meta ? meta.colors[0] : (preset?.accent ?? "#22d3ee");
+  const accent2 = meta ? meta.colors[1] : (preset?.secondary ?? "#8b5cf6");
+
+  // Collectible Developer Profile Card mode (when meta is null)
+  if (!meta) {
+    const canEmbedRaster =
+      Boolean(profile?.avatarUrl) &&
+      (/^data:image\/(png|jpeg);base64,/.test(profile!.avatarUrl!) ||
+        /^https:\/\//.test(profile!.avatarUrl!));
+    const initials = displayName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "CZ";
+    const bioText = profile?.bio?.trim()
+      ? profile.bio.trim().slice(0, 140)
+      : "Smart contract engineer shipping verified Solidity & Rust execution proofs on CONSINZO.";
+    const topBadges = (profile?.topBadges ?? []).slice(0, 3);
+    const followersCount = profile?.followersCount ?? 0;
+    const followingCount = profile?.followingCount ?? 0;
+    const reactionsTotal = profile?.reactionsTotal ?? 0;
+
+    return (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          padding: isSquare ? 58 : 48,
+          color: "#ffffff",
+          backgroundColor: "#06070c",
+          backgroundImage: `radial-gradient(circle at 12% 14%, ${accent1}42, transparent 46%), radial-gradient(circle at 88% 82%, ${accent2}38, transparent 46%), linear-gradient(155deg, #10121b 0%, #06070c 100%)`,
+        }}
+      >
+        {/* Top Brand + Collectible Card Chip */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <svg width="40" height="40" viewBox="0 0 512 512">
+              <path fill="#ffffff" fillRule="evenodd" d={BRAND_MARK_PATH} />
+            </svg>
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: 4 }}>CONSINZO</span>
+              <span style={{ fontSize: 11, letterSpacing: 2, color: "#9ca3af" }}>
+                DEVELOPER IDENTITY CARD
+              </span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "9px 18px",
+              borderRadius: 999,
+              border: `2px solid ${accent1}`,
+              background: `${accent1}22`,
+              fontSize: 15,
+              fontWeight: 700,
+              letterSpacing: 2.5,
+              color: "#ffffff",
+            }}
+          >
+            VERIFIED PROFILE CARD
+          </div>
+        </div>
+
+        {/* Hero Identity Card */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isSquare ? "column" : "row",
+            alignItems: isSquare ? "center" : "center",
+            gap: isSquare ? 26 : 36,
+            padding: isSquare ? "34px 30px" : "28px 34px",
+            borderRadius: 28,
+            border: "1px solid rgba(255,255,255,0.16)",
+            background: "rgba(15,17,26,0.84)",
+          }}
+        >
+          {/* Avatar Tile */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: isSquare ? 170 : 156,
+              height: isSquare ? 170 : 156,
+              borderRadius: 34,
+              border: `3px solid ${accent1}`,
+              background: `linear-gradient(145deg, ${preset?.bg[0] ?? "#111827"} 0%, ${preset?.bg[1] ?? "#1e1b4b"} 100%)`,
+              flexShrink: 0,
+            }}
+          >
+            {canEmbedRaster ? (
+              <img
+                src={profile!.avatarUrl!}
+                alt={displayName}
+                width={isSquare ? 162 : 148}
+                height={isSquare ? 162 : 148}
+                style={{ borderRadius: 30, objectFit: "cover" }}
+              />
+            ) : (
+              <span
+                style={{
+                  fontSize: isSquare ? 58 : 54,
+                  fontWeight: 800,
+                  letterSpacing: 2,
+                  color: "#ffffff",
+                }}
+              >
+                {initials}
+              </span>
+            )}
+          </div>
+
+          {/* Identity Details */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              flex: 1,
+              alignItems: isSquare ? "center" : "flex-start",
+              textAlign: isSquare ? "center" : "left",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <span style={{ fontSize: isSquare ? 44 : 44, fontWeight: 800, letterSpacing: -1 }}>
+                {displayName.slice(0, 26)}
+              </span>
+              {profile?.location ? (
+                <span
+                  style={{
+                    fontSize: 15,
+                    color: "#cbd5e1",
+                    padding: "5px 12px",
+                    borderRadius: 999,
+                    border: "1px solid rgba(255,255,255,0.16)",
+                    background: "rgba(255,255,255,0.06)",
+                  }}
+                >
+                  {profile.location}
+                </span>
+              ) : null}
+            </div>
+
+            <span style={{ marginTop: 4, fontSize: 22, fontWeight: 700, color: accent1 }}>
+              {handle}
+            </span>
+
+            <span
+              style={{
+                marginTop: 12,
+                fontSize: isSquare ? 20 : 18,
+                color: "#d4d4d8",
+                lineHeight: 1.4,
+                maxWidth: isSquare ? 820 : 760,
+              }}
+            >
+              {bioText}
+            </span>
+
+            {/* Social Reach + Top Badges Row */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                marginTop: 16,
+                flexWrap: "wrap",
+                justifyContent: isSquare ? "center" : "flex-start",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 15,
+                  fontWeight: 700,
+                  padding: "6px 14px",
+                  borderRadius: 999,
+                  background: "rgba(255,255,255,0.08)",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  color: "#f4f4f5",
+                }}
+              >
+                {followersCount} Followers · {followingCount} Following · {reactionsTotal} Reactions
+              </span>
+
+              {topBadges.map((b) => (
+                <span
+                  key={b.title}
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    padding: "6px 12px",
+                    borderRadius: 999,
+                    border: `1px solid ${b.color}`,
+                    background: `${b.color}22`,
+                    color: "#ffffff",
+                  }}
+                >
+                  {b.rarity.toUpperCase()} · {b.title}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom 4 Telemetry Cells */}
+        <div style={{ display: "flex", gap: 16 }}>
+          {stats.map((s) => (
+            <div
+              key={s.label}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: 1,
+                padding: isSquare ? "18px 20px" : "15px 18px",
+                borderRadius: 18,
+                border: "1px solid rgba(255,255,255,0.16)",
+                background: "rgba(255,255,255,0.05)",
+              }}
+            >
+              <span style={{ fontSize: isSquare ? 34 : 32, fontWeight: 700, color: "#ffffff" }}>
+                {s.value}
+              </span>
+              <span style={{ marginTop: 4, fontSize: 12, letterSpacing: 2, color: "#a1a1aa" }}>
+                {s.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -89,7 +338,7 @@ export function renderBadgeOgCard(props: {
             color: "#ffffff",
           }}
         >
-          {meta ? `${meta.rarity.toUpperCase()} · ${meta.code}` : "VERIFIED RECORD"}
+          {`${meta.rarity.toUpperCase()} · ${meta.code}`}
         </div>
       </div>
 
@@ -135,7 +384,7 @@ export function renderBadgeOgCard(props: {
             />
             <g transform="translate(52, 62) scale(4)">
               <path
-                d={iconPath(meta?.icon ?? "shield")}
+                d={iconPath(meta.icon ?? "shield")}
                 fill="none"
                 stroke="#ffffff"
                 strokeWidth="1.9"
@@ -156,7 +405,7 @@ export function renderBadgeOgCard(props: {
           }}
         >
           <span style={{ fontSize: 17, letterSpacing: 3, color: accent1, fontWeight: 700 }}>
-            {meta ? `${meta.track.toUpperCase()} TRACK` : "SMART CONTRACT PORTFOLIO"}
+            {`${meta.track.toUpperCase()} TRACK`}
           </span>
           <div
             style={{
@@ -168,7 +417,7 @@ export function renderBadgeOgCard(props: {
               letterSpacing: -1,
             }}
           >
-            {meta ? meta.title : displayName}
+            {meta.title}
           </div>
           <div
             style={{
@@ -180,23 +429,19 @@ export function renderBadgeOgCard(props: {
               maxWidth: isSquare ? 880 : 760,
             }}
           >
-            {meta
-              ? meta.description
-              : `Verified smart contract engineering & security auditing record for ${handle}.`}
+            {meta.description}
           </div>
           <div style={{ display: "flex", marginTop: 18, fontSize: 22, color: "#a1a1aa", fontWeight: 600 }}>
-            {meta
-              ? `Awarded to ${displayName.slice(0, 26)} (${handle})${
-                  awardedAt
-                    ? ` · ${new Date(awardedAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                        timeZone: "UTC",
-                      })}`
-                    : ""
-                }`
-              : `${handle} · Build. Test. Break. Master.`}
+            {`Awarded to ${displayName.slice(0, 26)} (${handle})${
+              awardedAt
+                ? ` · ${new Date(awardedAt).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  })}`
+                : ""
+            }`}
           </div>
         </div>
       </div>

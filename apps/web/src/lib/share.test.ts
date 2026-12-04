@@ -9,6 +9,7 @@ import {
 } from "./handle-extensions";
 import { SUPPORTED_LANGUAGES } from "./i18n-catalog";
 import { translateUiText } from "./i18n-phrases";
+import { ProfileSearchEngine, type SearchableProfile } from "./profile-search";
 import {
   buildCaption,
   buildRedditBody,
@@ -176,5 +177,78 @@ describe("Share captions & badge formatting", () => {
     expect(hiDesc).toContain("Solidity");
     expect(hiDesc).toContain("ERC-20");
     expect(hiDesc).not.toContain("challenges");
+  });
+
+  it("includes expanded normal/Core + Community badges and Profile Card captions", () => {
+    for (const id of [
+      "token-minter",
+      "security-spotter",
+      "protocol-apprentice",
+      "early-explorer",
+      "near-starter",
+      "social-connector",
+    ]) {
+      expect(ACHIEVEMENT_CATALOG[id]?.rarity).toBe("Core");
+    }
+    expect(ACHIEVEMENT_CATALOG["community-favorite"]?.track).toBe("Community");
+
+    const cardCaption = buildCaption({ ...base, shareKind: "card" }, "x", "proud", url);
+    expect(cardCaption).not.toMatch(/--|—|–|\*\*/);
+    expect(cardCaption.length + 24).toBeLessThanOrEqual(280);
+  });
+
+  it("indexes profiles for O(1) handle/0x lookup and Top-K Trie prefix search", () => {
+    const sample: SearchableProfile[] = [
+      {
+        username: "sayman_lal",
+        displayName: "Sayman Lal",
+        handleExtension: ".eth",
+        avatarUrl: "",
+        walletAddress: "0xAbC1230000000000000000000000000000009999",
+        city: "Bengaluru",
+        country: "India",
+        totalPoints: 2400,
+        challengesCompleted: 14,
+      },
+      {
+        username: "alice_sec",
+        displayName: "Alice Protocol",
+        handleExtension: ".sol",
+        avatarUrl: "",
+        walletAddress: "0x1111111111111111111111111111111111111111",
+        city: "Zurich",
+        country: "Switzerland",
+        totalPoints: 1850,
+        challengesCompleted: 10,
+      },
+      {
+        username: "sayman_rust",
+        displayName: "Sayman NEAR",
+        handleExtension: ".near",
+        avatarUrl: "",
+        city: "",
+        country: "",
+        totalPoints: 900,
+        challengesCompleted: 5,
+      },
+    ];
+
+    const engine = new ProfileSearchEngine(sample);
+    // O(1) exact address lookup (case-insensitive)
+    const byWallet = engine.search("0xabc1230000000000000000000000000000009999", 5);
+    expect(byWallet).toHaveLength(1);
+    expect(byWallet[0]?.username).toBe("sayman_lal");
+
+    // O(1) exact handle lookup with optional extension
+    const byHandle = engine.search("@sayman_lal.eth", 5);
+    expect(byHandle[0]?.username).toBe("sayman_lal");
+
+    // Prefix trie search sorted by exact/score rank
+    const byPrefix = engine.search("say", 5);
+    expect(byPrefix.map((p) => p.username)).toEqual(["sayman_lal", "sayman_rust"]);
+
+    // Name token prefix lookup
+    const byName = engine.search("protocol", 5);
+    expect(byName.map((p) => p.username)).toEqual(["alice_sec"]);
   });
 });

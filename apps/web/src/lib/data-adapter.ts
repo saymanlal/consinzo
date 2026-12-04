@@ -4,9 +4,11 @@ import { ConsinzoError } from "@consinzo/shared";
 import { getAchievementMeta } from "./achievements";
 import { getPublicChallengeBySlug } from "./challenges";
 import { getServerEnv } from "./env";
+import { ProfileSearchEngine, type SearchableProfile } from "./profile-search";
 import {
   readDb,
   writeDb,
+  type ProfileReactionKind,
   type StoredAuditLog,
   type StoredAuditReport,
   type StoredContest,
@@ -94,10 +96,23 @@ function collectMilestoneBadgeIds(params: {
   }
 
   const ecosystems = new Set<string>();
+  const categories = new Set<string>();
+  let hasSecurity = params.isSecurityMission;
+  let hasDefiOrProtocol = false;
   for (const slug of params.passedSlugs) {
-    const eco = getPublicChallengeBySlug(slug)?.manifest.ecosystem;
-    if (eco) ecosystems.add(eco);
+    const chal = getPublicChallengeBySlug(slug)?.manifest;
+    if (chal?.ecosystem) ecosystems.add(chal.ecosystem);
+    if (chal?.category) categories.add(chal.category);
+    if (chal?.is_security_mission) hasSecurity = true;
+    if (chal?.category === "defi-engineering" || chal?.category === "protocol-implementation") {
+      hasDefiOrProtocol = true;
+    }
   }
+  if (params.passedSlugs.has("erc20-token-vault")) ids.push("token-minter");
+  if (hasSecurity) ids.push("security-spotter");
+  if (hasDefiOrProtocol) ids.push("protocol-apprentice");
+  if (categories.size >= 3) ids.push("early-explorer");
+  if (ecosystems.has("near")) ids.push("near-starter");
   if (ecosystems.has("ethereum-evm") && ecosystems.has("near")) {
     ids.push("cross-chain-polyglot");
   }
@@ -302,6 +317,7 @@ export async function updateUserProfileSafe(
       // Fallback if 0008/0009 profile columns have not yet run on Supabase
       await supabase.from("profiles").update(basePatch).eq("id", userId);
     }
+    await maybeAwardSocialConnector(userId);
     return getUserProfileById(userId);
   }
 
@@ -321,6 +337,7 @@ export async function updateUserProfileSafe(
     user.handleExtension = updates.handleExtension || undefined;
   }
   writeDb(db);
+  await maybeAwardSocialConnector(userId);
   return getUserProfileById(userId);
 }
 
@@ -392,6 +409,7 @@ export async function updateAccountWallet(
       .from("profiles")
       .update({ wallet_address: address, updated_at: new Date().toISOString() })
       .eq("id", userId);
+    await maybeAwardSocialConnector(userId);
     return address;
   }
 
@@ -423,6 +441,7 @@ export async function updateAccountWallet(
     user.walletAddress = undefined;
   }
   writeDb(db);
+  await maybeAwardSocialConnector(userId);
   return address;
 }
 
@@ -454,6 +473,401 @@ export async function setAccountPassword(
   if (!user) throw new ConsinzoError("NOT_FOUND", "User not found.", 404);
   user.passwordHash = newPasswordHash;
   writeDb(db);
+}
+
+export const PROFILE_REACTION_KINDS: ProfileReactionKind[] = [
+  "heart",
+  "fire",
+  "rocket",
+  "shield",
+  "bolt",
+];
+
+export interface ProfileReactionSummary {
+  counts: Record<ProfileReactionKind, number>;
+  total: number;
+  viewerReactions: ProfileReactionKind[];
+}
+
+export interface ProfileSocialGraph {
+  followersCount: number;
+  followingCount: number;
+  isFollowing: boolean;
+  reactions: ProfileReactionSummary;
+}
+
+function emptyReactionCounts(): Record<ProfileReactionKind, number> {
+  return { heart: 0, fire: 0, rocket: 0, shield: 0, bolt: 0 };
+}
+
+async function awardCommunityBadgeIfEligible(userId: string) {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const [{ count: followCount }, { count: reactCount }] = await Promise.all([
+      supabase
+        .from("profile_follows")
+        .select("follower_id", { count: "exact", head: true })
+        .eq("following_id", userId),
+      supabase
+        .from("profile_reactions")
+        .select("reaction", { count: "exact", head: true })
+        .eq("target_user_id", userId),
+    ]);
+    if ((followCount ?? 0) + (reactCount ?? 0) >= 5) {
+      await supabase.from("user_achievements").upsert(
+        { user_id: userId, achievement_id: "community-favorite" },
+        { onConflict: "user_id,achievement_id" }
+      );
+    }
+    return;
+  }
+
+  const db = readDb();
+  const followers = db.follows.filter((f) => f.followingUserId === userId).length;
+  const reactions = db.reactions.filter((r) => r.targetUserId === userId).length;
+  if (
+    followers + reactions >= 5 &&
+    !db.achievements.some(
+      (a) => a.userId === userId && a.achievementId === "community-favorite"
+    )
+  ) {
+    db.achievements.push({
+      userId,
+      achievementId: "community-favorite",
+      awardedAt: new Date().toISOString(),
+    });
+    writeDb(db);
+  }
+}
+
+export async function maybeAwardSocialConnector(userId: string) {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const { data: p } = await supabase
+      .from("profiles")
+      .select("bio, github_url, wallet_address")
+      .eq("id", userId)
+      .maybeSingle();
+    if (p?.bio && (p.github_url || p.wallet_address)) {
+      await supabase.from("user_achievements").upsert(
+        { user_id: userId, achievement_id: "social-connector" },
+        { onConflict: "user_id,achievement_id" }
+      );
+    }
+    return;
+  }
+
+  const db = readDb();
+  const u = db.users.find((x) => x.id === userId);
+  if (
+    u?.bio &&
+    (u.githubUrl || u.walletAddress) &&
+    !db.achievements.some((a) => a.userId === userId && a.achievementId === "social-connector")
+  ) {
+    db.achievements.push({
+      userId,
+      achievementId: "social-connector",
+      awardedAt: new Date().toISOString(),
+    });
+    writeDb(db);
+  }
+}
+
+export async function getProfileSocialGraph(
+  targetUserId: string,
+  viewerUserId?: string,
+  viewerReactorKey?: string
+): Promise<ProfileSocialGraph> {
+  const counts = emptyReactionCounts();
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+
+  if (env.isSupabaseConfigured && supabase) {
+    try {
+      const [{ count: followersCount }, { count: followingCount }, { data: reactionRows }] =
+        await Promise.all([
+          supabase
+            .from("profile_follows")
+            .select("follower_id", { count: "exact", head: true })
+            .eq("following_id", targetUserId),
+          supabase
+            .from("profile_follows")
+            .select("following_id", { count: "exact", head: true })
+            .eq("follower_id", targetUserId),
+          supabase
+            .from("profile_reactions")
+            .select("reactor_key, reaction")
+            .eq("target_user_id", targetUserId),
+        ]);
+
+      let isFollowing = false;
+      if (viewerUserId && viewerUserId !== targetUserId) {
+        const { data: fRow } = await supabase
+          .from("profile_follows")
+          .select("follower_id")
+          .eq("follower_id", viewerUserId)
+          .eq("following_id", targetUserId)
+          .maybeSingle();
+        isFollowing = Boolean(fRow);
+      }
+
+      const viewerReactions: ProfileReactionKind[] = [];
+      let total = 0;
+      for (const r of reactionRows ?? []) {
+        const kind = r.reaction as ProfileReactionKind;
+        if (kind in counts) {
+          counts[kind] += 1;
+          total += 1;
+          if (viewerReactorKey && r.reactor_key === viewerReactorKey) {
+            viewerReactions.push(kind);
+          }
+        }
+      }
+
+      return {
+        followersCount: followersCount ?? 0,
+        followingCount: followingCount ?? 0,
+        isFollowing,
+        reactions: { counts, total, viewerReactions },
+      };
+    } catch {
+      return {
+        followersCount: 0,
+        followingCount: 0,
+        isFollowing: false,
+        reactions: { counts, total: 0, viewerReactions: [] },
+      };
+    }
+  }
+
+  const db = readDb();
+  const followersCount = db.follows.filter((f) => f.followingUserId === targetUserId).length;
+  const followingCount = db.follows.filter((f) => f.followerUserId === targetUserId).length;
+  const isFollowing = Boolean(
+    viewerUserId &&
+      db.follows.some((f) => f.followerUserId === viewerUserId && f.followingUserId === targetUserId)
+  );
+  const targetReactions = db.reactions.filter((r) => r.targetUserId === targetUserId);
+  const viewerReactions: ProfileReactionKind[] = [];
+  for (const r of targetReactions) {
+    if (r.reaction in counts) {
+      counts[r.reaction] += 1;
+      if (viewerReactorKey && r.reactorKey === viewerReactorKey) {
+        viewerReactions.push(r.reaction);
+      }
+    }
+  }
+
+  return {
+    followersCount,
+    followingCount,
+    isFollowing,
+    reactions: { counts, total: targetReactions.length, viewerReactions },
+  };
+}
+
+export async function toggleProfileFollow(
+  followerUserId: string,
+  targetUsername: string
+): Promise<ProfileSocialGraph> {
+  const norm = targetUsername.trim().toLowerCase();
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+
+  if (env.isSupabaseConfigured && supabase) {
+    const { data: target } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("username", norm)
+      .maybeSingle();
+    if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
+    if (target.id === followerUserId) {
+      throw new ConsinzoError("CANNOT_FOLLOW_SELF", "You cannot follow your own profile.", 400);
+    }
+
+    const { data: existing } = await supabase
+      .from("profile_follows")
+      .select("follower_id")
+      .eq("follower_id", followerUserId)
+      .eq("following_id", target.id)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase
+        .from("profile_follows")
+        .delete()
+        .eq("follower_id", followerUserId)
+        .eq("following_id", target.id);
+    } else {
+      await supabase
+        .from("profile_follows")
+        .insert({ follower_id: followerUserId, following_id: target.id });
+      await awardCommunityBadgeIfEligible(target.id);
+    }
+    return getProfileSocialGraph(target.id, followerUserId, `user:${followerUserId}`);
+  }
+
+  const db = readDb();
+  const target = db.users.find((u) => u.username === norm);
+  if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
+  if (target.id === followerUserId) {
+    throw new ConsinzoError("CANNOT_FOLLOW_SELF", "You cannot follow your own profile.", 400);
+  }
+
+  const idx = db.follows.findIndex(
+    (f) => f.followerUserId === followerUserId && f.followingUserId === target.id
+  );
+  if (idx >= 0) {
+    db.follows.splice(idx, 1);
+  } else {
+    db.follows.push({
+      followerUserId,
+      followingUserId: target.id,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  writeDb(db);
+  await awardCommunityBadgeIfEligible(target.id);
+  return getProfileSocialGraph(target.id, followerUserId, `user:${followerUserId}`);
+}
+
+export async function toggleProfileReaction(
+  targetUsername: string,
+  reactorKey: string,
+  reaction: ProfileReactionKind,
+  viewerUserId?: string
+): Promise<ProfileSocialGraph> {
+  const norm = targetUsername.trim().toLowerCase();
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+
+  if (env.isSupabaseConfigured && supabase) {
+    const { data: target } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("username", norm)
+      .maybeSingle();
+    if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
+
+    const { data: existing } = await supabase
+      .from("profile_reactions")
+      .select("reaction")
+      .eq("target_user_id", target.id)
+      .eq("reactor_key", reactorKey)
+      .eq("reaction", reaction)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase
+        .from("profile_reactions")
+        .delete()
+        .eq("target_user_id", target.id)
+        .eq("reactor_key", reactorKey)
+        .eq("reaction", reaction);
+    } else {
+      await supabase
+        .from("profile_reactions")
+        .insert({ target_user_id: target.id, reactor_key: reactorKey, reaction });
+      await awardCommunityBadgeIfEligible(target.id);
+    }
+    return getProfileSocialGraph(target.id, viewerUserId, reactorKey);
+  }
+
+  const db = readDb();
+  const target = db.users.find((u) => u.username === norm);
+  if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
+
+  const idx = db.reactions.findIndex(
+    (r) =>
+      r.targetUserId === target.id && r.reactorKey === reactorKey && r.reaction === reaction
+  );
+  if (idx >= 0) {
+    db.reactions.splice(idx, 1);
+  } else {
+    db.reactions.push({
+      targetUserId: target.id,
+      reactorKey,
+      reaction,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  writeDb(db);
+  await awardCommunityBadgeIfEligible(target.id);
+  return getProfileSocialGraph(target.id, viewerUserId, reactorKey);
+}
+
+export async function searchDeveloperProfiles(
+  rawQuery: string,
+  limit = 10
+): Promise<SearchableProfile[]> {
+  const cleaned = rawQuery.trim().replace(/^@+/, "");
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+
+  if (env.isSupabaseConfigured && supabase) {
+    if (!cleaned) {
+      const { data } = await supabase
+        .from("profiles")
+        .select(
+          "username, handle_extension, display_name, avatar_url, city, country, wallet_address, total_points, challenges_completed"
+        )
+        .order("total_points", { ascending: false })
+        .limit(limit);
+
+      return (data ?? []).map((p) => ({
+        username: String(p.username),
+        handleExtension: String(p.handle_extension ?? ""),
+        displayName: String(p.display_name ?? p.username),
+        avatarUrl: String(p.avatar_url ?? ""),
+        city: String(p.city ?? ""),
+        country: String(p.country ?? ""),
+        walletAddress: p.wallet_address ? String(p.wallet_address) : undefined,
+        totalPoints: Number(p.total_points ?? 0),
+        challengesCompleted: Number(p.challenges_completed ?? 0),
+      }));
+    }
+
+    const safeToken = cleaned.replace(/[%_,()]/g, "");
+    const { data } = await supabase
+      .from("profiles")
+      .select(
+        "username, handle_extension, display_name, avatar_url, city, country, wallet_address, total_points, challenges_completed"
+      )
+      .or(
+        `username.ilike.%${safeToken}%,display_name.ilike.%${safeToken}%,wallet_address.ilike.%${safeToken}%`
+      )
+      .order("total_points", { ascending: false })
+      .limit(limit * 3);
+
+    const mapped: SearchableProfile[] = (data ?? []).map((p) => ({
+      username: String(p.username),
+      handleExtension: String(p.handle_extension ?? ""),
+      displayName: String(p.display_name ?? p.username),
+      avatarUrl: String(p.avatar_url ?? ""),
+      city: String(p.city ?? ""),
+      country: String(p.country ?? ""),
+      walletAddress: p.wallet_address ? String(p.wallet_address) : undefined,
+      totalPoints: Number(p.total_points ?? 0),
+      challengesCompleted: Number(p.challenges_completed ?? 0),
+    }));
+    return new ProfileSearchEngine(mapped).search(rawQuery, limit);
+  }
+
+  const db = readDb();
+  const mapped: SearchableProfile[] = db.users.map((u) => ({
+    username: u.username,
+    handleExtension: u.handleExtension ?? "",
+    displayName: u.displayName,
+    avatarUrl: u.avatarUrl ?? "",
+    city: u.city ?? "",
+    country: u.country ?? "",
+    walletAddress: u.walletAddress,
+    totalPoints: u.totalPoints,
+    challengesCompleted: u.challengesCompleted,
+  }));
+  return new ProfileSearchEngine(mapped).search(rawQuery, limit);
 }
 
 export async function countRecentSubmissions(userId: string, sinceIso: string): Promise<number> {
@@ -1167,6 +1581,7 @@ export async function getLeaderboardEntries(category: LeaderboardCategory = "ove
 }
 
 export interface PublicDeveloperPortfolio {
+  id: string;
   username: string;
   displayName: string;
   bio: string;
@@ -1183,6 +1598,9 @@ export interface PublicDeveloperPortfolio {
   securityMissionsCompleted: number;
   streak: StreakStats;
   joinedAt: string;
+  followersCount: number;
+  followingCount: number;
+  reactionCounts: Record<ProfileReactionKind, number>;
   completedChallenges: Array<{ slug: string; title: string; difficulty: string; category: string }>;
   achievements: Array<{ achievementId: string; awardedAt: string }>;
   contests: Array<{ slug: string; title: string }>;
@@ -1204,7 +1622,7 @@ export async function getPublicDeveloperPortfolio(
       .maybeSingle();
     if (!profile) return null;
 
-    const [{ data: unlockRows }, { data: achRows }, { data: entryRows }, { data: subDateRows }] =
+    const [{ data: unlockRows }, { data: achRows }, { data: entryRows }, { data: subDateRows }, social] =
       await Promise.all([
         supabase
           .from("challenge_unlocks")
@@ -1224,9 +1642,11 @@ export async function getPublicDeveloperPortfolio(
           .select("created_at")
           .eq("user_id", profile.id)
           .eq("passed", true),
+        getProfileSocialGraph(profile.id),
       ]);
 
     return {
+      id: String(profile.id),
       username: profile.username,
       displayName: profile.display_name,
       bio: profile.bio ?? "",
@@ -1245,6 +1665,9 @@ export async function getPublicDeveloperPortfolio(
         (subDateRows ?? []).map((s: Record<string, unknown>) => String(s.created_at ?? ""))
       ),
       joinedAt: profile.created_at,
+      followersCount: social.followersCount,
+      followingCount: social.followingCount,
+      reactionCounts: social.reactions.counts,
       completedChallenges: (unlockRows ?? []).map((r: Record<string, unknown>) => {
         const ch = (Array.isArray(r.challenges) ? r.challenges[0] : r.challenges) as
           | { slug?: string; title?: string; difficulty?: string; category_id?: string }
@@ -1273,6 +1696,8 @@ export async function getPublicDeveloperPortfolio(
   const user = db.users.find((u) => u.username === norm);
   if (!user) return null;
 
+  const social = await getProfileSocialGraph(user.id);
+
   const passedSlugs = db.unlocks
     .filter((u) => u.userId === user.id && u.passed)
     .map((u) => u.challengeSlug);
@@ -1288,6 +1713,7 @@ export async function getPublicDeveloperPortfolio(
     }));
 
   return {
+    id: user.id,
     username: user.username,
     displayName: user.displayName,
     bio: user.bio,
@@ -1306,6 +1732,9 @@ export async function getPublicDeveloperPortfolio(
       db.submissions.filter((s) => s.userId === user.id && s.passed).map((s) => s.createdAt)
     ),
     joinedAt: user.createdAt,
+    followersCount: social.followersCount,
+    followingCount: social.followingCount,
+    reactionCounts: social.reactions.counts,
     completedChallenges,
     achievements: db.achievements
       .filter((a) => a.userId === user.id)

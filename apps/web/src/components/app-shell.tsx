@@ -22,6 +22,7 @@ import {
 import { Avatar } from "@/components/avatar";
 import { BrandLogo } from "@/components/brand-logo";
 import { useI18n } from "@/components/i18n-provider";
+import { ProfileSearchBar } from "@/components/profile-search-bar";
 import { formatDeveloperHandle } from "@/lib/handle-extensions";
 
 interface MeResponse {
@@ -168,6 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <ProfileSearchBar />
             <Link
               href="/settings"
               aria-label={t("nav.settings")}

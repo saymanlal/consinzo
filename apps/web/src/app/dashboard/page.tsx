@@ -9,20 +9,24 @@ import {
   ExternalLink,
   Flame,
   History,
+  Image as ImageIcon,
   Lock,
   MapPin,
   Pencil,
+  Share2,
   Unlock,
 } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
+import { ShareDialog } from "@/components/share-dialog";
 import { getAvatarPreset } from "@/lib/avatars";
 import { getHandleExtensionMeta } from "@/lib/handle-extensions";
 
 export default function DashboardPage() {
   const [subFilter, setSubFilter] = useState<"all" | "passed" | "failed">("all");
   const [feedTab, setFeedTab] = useState<"submissions" | "unlocks" | "bookmarks">("submissions");
+  const [shareMode, setShareMode] = useState<"post" | "card" | null>(null);
 
   const { data: meData, isLoading } = useQuery({
     queryKey: ["auth-me"],
@@ -112,6 +116,22 @@ export default function DashboardPage() {
             />
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-3">
+            <button
+              type="button"
+              onClick={() => setShareMode("post")}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
+            >
+              <Share2 className="h-3.5 w-3.5 text-blue-600" />
+              Share Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareMode("card")}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-blue-600/30 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+            >
+              <ImageIcon className="h-3.5 w-3.5 text-blue-600" />
+              Profile Card
+            </button>
             <Link
               href={`/u/${user.username}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
@@ -149,8 +169,51 @@ export default function DashboardPage() {
             )}
           </p>
           {user.bio && <p className="mt-2 max-w-2xl text-xs leading-relaxed text-zinc-700">{user.bio}</p>}
+
+          {/* Social Reach + Visitor Reaction Summary on Dashboard */}
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-600">
+            <span>
+              <strong className="font-mono text-zinc-950">
+                {meData.social?.followingCount ?? 0}
+              </strong>{" "}
+              Following
+            </span>
+            <span>
+              <strong className="font-mono text-zinc-950">
+                {meData.social?.followersCount ?? 0}
+              </strong>{" "}
+              Followers
+            </span>
+            <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-zinc-700">
+              <span>❤️ {meData.social?.reactions?.counts?.heart ?? 0}</span>
+              <span>·</span>
+              <span>🔥 {meData.social?.reactions?.counts?.fire ?? 0}</span>
+              <span>·</span>
+              <span>🚀 {meData.social?.reactions?.counts?.rocket ?? 0}</span>
+              <span>·</span>
+              <span>🛡️ {meData.social?.reactions?.counts?.shield ?? 0}</span>
+              <span>·</span>
+              <span>⚡ {meData.social?.reactions?.counts?.bolt ?? 0}</span>
+            </span>
+          </div>
         </div>
       </div>
+
+      {shareMode && (
+        <ShareDialog
+          subject={{
+            displayName: user.displayName,
+            username: user.username,
+            totalPoints: user.totalPoints,
+            challengesCompleted: user.challengesCompleted,
+            securityMissionsCompleted: user.securityMissionsCompleted,
+            badgeCount: achievements.length,
+            streakDays: streak.currentDays,
+          }}
+          initialMode={shareMode}
+          onClose={() => setShareMode(null)}
+        />
+      )}
 
       {/* Sharp Architectural 4-Column Telemetry Strip (no rounded card bloat) */}
       <div className="grid grid-cols-2 border-y border-zinc-200 divide-x divide-y divide-zinc-200 sm:grid-cols-4 sm:divide-y-0">

@@ -17,6 +17,7 @@ import { BadgeShowcase } from "@/components/badge-showcase";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { DarkBand } from "@/components/marketing/blocks";
 import { PortfolioOwnerActions } from "@/components/portfolio-owner-bar";
+import { ProfileSocialActions } from "@/components/profile-social-actions";
 import { getAchievementMeta } from "@/lib/achievements";
 import { getAvatarPreset } from "@/lib/avatars";
 import { getPublicDeveloperPortfolio } from "@/lib/data-adapter";
@@ -248,6 +249,23 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
               </span>
             )}
           </div>
+
+          {/* Interactive Follow/Followers + Public Emoji Reactions + Separate Share Profile & Profile Card Buttons */}
+          <ProfileSocialActions
+            username={portfolio.username}
+            subject={{
+              displayName: portfolio.displayName,
+              username: portfolio.username,
+              totalPoints: portfolio.totalPoints,
+              challengesCompleted: portfolio.challengesCompleted,
+              securityMissionsCompleted: portfolio.securityMissionsCompleted,
+              badgeCount: portfolio.achievements.length,
+              streakDays: portfolio.streak.currentDays,
+            }}
+            initialFollowersCount={portfolio.followersCount}
+            initialFollowingCount={portfolio.followingCount}
+            initialReactionCounts={portfolio.reactionCounts}
+          />
         </div>
 
         {/* Hairline Section: Achievement Vault */}

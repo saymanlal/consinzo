@@ -47,7 +47,21 @@ export async function GET(req: Request) {
         { label: "GRADING", value: "HIDDEN SUITES" },
       ];
 
-  const filename = `consinzo-${badgeId || "profile"}-${portfolio?.username || "card"}.png`;
+  const reactionsTotal = portfolio
+    ? Object.values(portfolio.reactionCounts ?? {}).reduce((a, b) => a + b, 0)
+    : 0;
+  const location = portfolio
+    ? [portfolio.city, portfolio.country].filter(Boolean).join(", ")
+    : "";
+  const topBadges = portfolio
+    ? portfolio.achievements
+        .map((a) => getAchievementMeta(a.achievementId))
+        .filter((m): m is NonNullable<typeof m> => Boolean(m))
+        .slice(0, 3)
+        .map((m) => ({ title: m.title, rarity: m.rarity, color: m.colors[0] }))
+    : [];
+
+  const filename = `consinzo-${badgeId || "profile-card"}-${portfolio?.username || "card"}.png`;
 
   const response = new ImageResponse(
     renderBadgeOgCard({
@@ -57,6 +71,18 @@ export async function GET(req: Request) {
       awardedAt: earnedEntry?.awardedAt,
       isSquare: format === "square",
       stats,
+      profile: portfolio
+        ? {
+            bio: portfolio.bio,
+            location,
+            avatarUrl: portfolio.avatarUrl,
+            followersCount: portfolio.followersCount,
+            followingCount: portfolio.followingCount,
+            reactionsTotal,
+            streakDays: portfolio.streak.currentDays,
+            topBadges,
+          }
+        : undefined,
     }),
     { width, height }
   );

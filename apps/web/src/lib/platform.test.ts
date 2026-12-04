@@ -8,12 +8,16 @@ process.env.CONSINZO_DATA_DIR = tmpDataDir;
 process.env.CONSINZO_AUTH_SECRET = "test-secret-0123456789abcdef0123456789";
 
 let currentMockUserId: string | null = null;
+let currentVisitorCookie: string | null = null;
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => {
       if (name === "consinzo_session" && currentMockUserId) {
         return { value: currentMockUserId };
+      }
+      if (name === "consinzo_visitor" && currentVisitorCookie) {
+        return { value: currentVisitorCookie };
       }
       return undefined;
     },
@@ -36,6 +40,9 @@ import { PATCH as patchAccount } from "../app/api/v1/account/route";
 import { GET as getAdminOverview } from "../app/api/v1/admin/overview/route";
 import { GET as getSolution } from "../app/api/v1/challenges/[slug]/solution/route";
 import { PATCH as patchProfile } from "../app/api/v1/profiles/route";
+import { GET as searchProfilesRoute } from "../app/api/v1/profiles/search/route";
+import { POST as toggleFollowRoute } from "../app/api/v1/profiles/[username]/follow/route";
+import { POST as toggleReactionRoute } from "../app/api/v1/profiles/[username]/reactions/route";
 import { GET as getSubmissions } from "../app/api/v1/submissions/route";
 
 describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
@@ -351,5 +358,68 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     expect(unlinkRes.status).toBe(200);
     const unlinkJson = await unlinkRes.json();
     expect(unlinkJson.walletAddress).toBeNull();
+  });
+
+  it("10. Searches profiles by handle, name, and 0x address; toggles follow & visitor reactions", async () => {
+    // Link unique address to Alice so search by 0x address locates her
+    currentMockUserId = signSessionToken({ userId: aliceId, exp: Date.now() + 60_000 });
+    await patchAccount(
+      new Request("http://localhost/api/v1/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "link_wallet",
+          address: "0x999999999999999999999999999999999999aAaA",
+        }),
+      })
+    );
+
+    const searchAddrRes = await searchProfilesRoute(
+      new Request(
+        "http://localhost/api/v1/profiles/search?q=0x999999999999999999999999999999999999aaaa"
+      )
+    );
+    expect(searchAddrRes.status).toBe(200);
+    const searchAddrJson = await searchAddrRes.json();
+    expect(searchAddrJson.profiles[0]?.username).toBe("alice_dev");
+
+    // Bob follows Alice via /api/v1/profiles/alice_dev/follow
+    currentMockUserId = signSessionToken({ userId: bobId, exp: Date.now() + 60_000 });
+    const followRes = await toggleFollowRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/follow", { method: "POST" }),
+      { params: Promise.resolve({ username: "alice_dev" }) }
+    );
+    expect(followRes.status).toBe(200);
+    const followJson = await followRes.json();
+    expect(followJson.isFollowing).toBe(true);
+    expect(followJson.followersCount).toBe(1);
+
+    // Public anonymous visitor reacts to Alice with fire and heart (sets visitor cookie if absent)
+    currentMockUserId = null;
+    currentVisitorCookie = "visitor-test-uuid-1234";
+    const reactFire = await toggleReactionRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/reactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reaction: "fire" }),
+      }),
+      { params: Promise.resolve({ username: "alice_dev" }) }
+    );
+    expect(reactFire.status).toBe(200);
+    const reactJson = await reactFire.json();
+    expect(reactJson.reactions.counts.fire).toBe(1);
+    expect(reactJson.reactions.viewerReactions).toContain("fire");
+
+    // Toggle off
+    const unreactFire = await toggleReactionRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/reactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reaction: "fire" }),
+      }),
+      { params: Promise.resolve({ username: "alice_dev" }) }
+    );
+    const unreactJson = await unreactFire.json();
+    expect(unreactJson.reactions.counts.fire).toBe(0);
   });
 });

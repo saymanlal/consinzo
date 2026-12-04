@@ -21,12 +21,17 @@ import {
 export function ShareDialog({
   subject,
   badgeId,
+  initialMode,
   onClose,
 }: {
   subject: ShareSubject;
   badgeId?: string;
+  initialMode?: "post" | "card" | "badge";
   onClose: () => void;
 }) {
+  const [mode, setMode] = useState<"post" | "card" | "badge">(
+    badgeId ? "badge" : (initialMode ?? "post")
+  );
   const [platformId, setPlatformId] = useState<SharePlatformId>("linkedin");
   const [tone, setTone] = useState<CaptionTone>("proud");
   const [imageFormat, setImageFormat] = useState<"landscape" | "square">("landscape");
@@ -38,6 +43,11 @@ export function ShareDialog({
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [imageCopyError, setImageCopyError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+
+  const effectiveSubject = useMemo<ShareSubject>(
+    () => ({ ...subject, shareKind: badgeId ? "badge" : mode }),
+    [subject, badgeId, mode]
+  );
 
   const url = useMemo(() => {
     const origin = typeof window === "undefined" ? "" : window.location.origin;
@@ -55,12 +65,15 @@ export function ShareDialog({
 
   const platform = SHARE_PLATFORMS.find((p) => p.id === platformId)!;
   const draft = useMemo(
-    () => buildCaption(subject, platformId, tone, url),
-    [subject, platformId, tone, url]
+    () => buildCaption(effectiveSubject, platformId, tone, url),
+    [effectiveSubject, platformId, tone, url]
   );
   const caption = edited ?? draft;
-  const defaultTitle = useMemo(() => buildShareTitle(subject), [subject]);
-  const defaultRedditBody = useMemo(() => buildRedditBody(subject, url), [subject, url]);
+  const defaultTitle = useMemo(() => buildShareTitle(effectiveSubject), [effectiveSubject]);
+  const defaultRedditBody = useMemo(
+    () => buildRedditBody(effectiveSubject, url),
+    [effectiveSubject, url]
+  );
   const title = redditTitleEdited ?? defaultTitle;
   const redditBody = redditBodyEdited ?? defaultRedditBody;
 
@@ -83,7 +96,7 @@ export function ShareDialog({
   useEffect(() => {
     setEdited(null);
     setImageFormat(platform.defaultImageFormat);
-  }, [platformId, tone, platform.defaultImageFormat]);
+  }, [platformId, tone, mode, platform.defaultImageFormat]);
 
   function markCopied(kind: "caption" | "link" | "image" | "reddit-body") {
     setCopied(kind);
@@ -128,11 +141,17 @@ export function ShareDialog({
     setSharingNative(true);
     try {
       const text = platformId === "reddit" ? redditBody : caption;
+      if (mode === "post" && !badgeId) {
+        await navigator.share({ title, text, url });
+        return;
+      }
       const res = await fetch(badgeImagePath);
       const blob = await res.blob();
-      const file = new File([blob], `consinzo-${badgeId || "profile"}-${subject.username}.png`, {
-        type: "image/png",
-      });
+      const file = new File(
+        [blob],
+        `consinzo-${badgeId || "profile-card"}-${subject.username}.png`,
+        { type: "image/png" }
+      );
       if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
         await navigator.share({ title, text: `${text}\n\n${url}`, url, files: [file] });
       } else {
@@ -168,11 +187,16 @@ export function ShareDialog({
             {badgeId ? <AchievementMedal id={badgeId} size="sm" /> : null}
             <div className="min-w-0">
               <h2 id="share-title" className="truncate text-base font-semibold text-white">
-                {subject.badge ? `Draft & Attach “${subject.badge.title}”` : "Share Verified Profile"}
+                {subject.badge
+                  ? `Draft & Attach “${subject.badge.title}”`
+                  : mode === "card"
+                    ? "Share Collectible Profile Card"
+                    : "Share Profile Post"}
               </h2>
               <p className="text-xs text-zinc-400">
-                Attach the generated PNG card + copy free-tier safe, non-AI caption with Unicode
-                bold headings.
+                {mode === "post" && !badgeId
+                  ? "Draft a free-tier safe post linking your verified CONSINZO portfolio."
+                  : "Attach the generated PNG card + copy free-tier safe caption with Unicode bold heading."}
               </p>
             </div>
           </div>
@@ -186,6 +210,36 @@ export function ShareDialog({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* Mode Switcher when sharing a Profile (Post Draft vs Collectible Profile Card) */}
+        {!badgeId && (
+          <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+            <button
+              type="button"
+              onClick={() => setMode("post")}
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                mode === "post"
+                  ? "bg-white text-black shadow-sm"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              Profile Post Draft
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("card")}
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                mode === "card"
+                  ? "bg-cyan-400 text-black shadow-sm"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              Profile Card Image
+            </button>
+          </div>
+        )}
 
         {/* Network Selector */}
         <div role="group" aria-label="Network" className="-mx-1 mt-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
@@ -202,66 +256,68 @@ export function ShareDialog({
           ))}
         </div>
 
-        {/* Attachable Badge Card Image Preview */}
-        <div className="mt-4 rounded-xl border border-white/15 bg-black/50 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-200">
-              <ImageIcon className="h-3.5 w-3.5 text-cyan-300" />
-              <span>Attached Badge Image</span>
-              <span className="font-mono text-[10px] text-zinc-400">· {platform.mediaHint}</span>
+        {/* Attachable Card Image Preview (shown for Badges & Collectible Profile Card mode) */}
+        {(badgeId || mode === "card") && (
+          <div className="mt-4 rounded-xl border border-white/15 bg-black/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-200">
+                <ImageIcon className="h-3.5 w-3.5 text-cyan-300" />
+                <span>{badgeId ? "Attached Badge Image" : "Attached Profile Card"}</span>
+                <span className="font-mono text-[10px] text-zinc-400">· {platform.mediaHint}</span>
+              </div>
+              <div className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setImageFormat("landscape")}
+                  className={`cursor-pointer rounded-full px-2.5 py-0.5 ${
+                    imageFormat === "landscape" ? "bg-white/15 text-white" : "text-zinc-400"
+                  }`}
+                >
+                  1200×630 Wide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageFormat("square")}
+                  className={`cursor-pointer rounded-full px-2.5 py-0.5 ${
+                    imageFormat === "square" ? "bg-white/15 text-white" : "text-zinc-400"
+                  }`}
+                >
+                  1080×1080 Square
+                </button>
+              </div>
             </div>
-            <div className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px]">
+
+            <div className="flex justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-950">
+              <img
+                src={badgeImagePath}
+                alt={badgeId ? "Generated CONSINZO badge card" : "Generated CONSINZO collectible profile card"}
+                className={`max-h-52 w-auto object-contain ${
+                  imageFormat === "square" ? "aspect-square" : "aspect-[1200/630]"
+                }`}
+              />
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setImageFormat("landscape")}
-                className={`cursor-pointer rounded-full px-2.5 py-0.5 ${
-                  imageFormat === "landscape" ? "bg-white/15 text-white" : "text-zinc-400"
-                }`}
+                onClick={copyBadgeImage}
+                className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
               >
-                1200×630 Wide
+                {copied === "image" ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied === "image" ? "PNG Copied to Clipboard" : "Copy PNG to Paste"}
               </button>
-              <button
-                type="button"
-                onClick={() => setImageFormat("square")}
-                className={`cursor-pointer rounded-full px-2.5 py-0.5 ${
-                  imageFormat === "square" ? "bg-white/15 text-white" : "text-zinc-400"
-                }`}
+              <a
+                href={`${badgeImagePath}&download=1`}
+                download={`consinzo-${badgeId || "profile-card"}-${subject.username}.png`}
+                className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
               >
-                1080×1080 Square
-              </button>
+                <Download className="h-3.5 w-3.5" />
+                {badgeId ? "Download Badge PNG" : "Download Profile Card PNG"}
+              </a>
+              {imageCopyError && <span className="text-[11px] text-amber-300">{imageCopyError}</span>}
             </div>
           </div>
-
-          <div className="flex justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-950">
-            <img
-              src={badgeImagePath}
-              alt="Generated CONSINZO badge card for social attachment"
-              className={`max-h-52 w-auto object-contain ${
-                imageFormat === "square" ? "aspect-square" : "aspect-[1200/630]"
-              }`}
-            />
-          </div>
-
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={copyBadgeImage}
-              className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
-            >
-              {copied === "image" ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied === "image" ? "PNG Copied to Clipboard" : "Copy PNG to Paste"}
-            </button>
-            <a
-              href={`${badgeImagePath}&download=1`}
-              download={`consinzo-${badgeId || "profile"}-${subject.username}.png`}
-              className="cz-btn cz-btn-ghost px-3 py-1.5 text-xs"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download Badge PNG
-            </a>
-            {imageCopyError && <span className="text-[11px] text-amber-300">{imageCopyError}</span>}
-          </div>
-        </div>
+        )}
 
         {/* Network Draft Editor */}
         {platformId === "reddit" ? (
@@ -388,7 +444,15 @@ export function ShareDialog({
               className="cz-btn cz-btn-ghost text-xs sm:col-span-2"
             >
               <Share2 className="h-3.5 w-3.5 text-cyan-300" />
-              {sharingNative ? "Preparing PNG Attachment…" : "Share via Device Apps (with PNG Image Attached)"}
+              {sharingNative
+                ? mode === "post" && !badgeId
+                  ? "Opening Share Sheet…"
+                  : "Preparing PNG Attachment…"
+                : mode === "post" && !badgeId
+                  ? "Share Post Link via Device Apps"
+                  : badgeId
+                    ? "Share via Device Apps (with Badge PNG)"
+                    : "Share via Device Apps (with Profile Card PNG)"}
             </button>
           )}
         </div>
