@@ -37,6 +37,7 @@ export async function GET() {
       walletAddress: profile?.walletAddress ?? null,
       phone: profile?.phone ? maskPhone(profile.phone) : null,
       authProvider: profile?.authProvider ?? "password",
+      isPrivate: profile?.isPrivate ?? false,
     },
     unlocks: state.unlocks,
     achievements: state.achievements,

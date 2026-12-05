@@ -1,10 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image as ImageIcon, Loader2, Share2, UserCheck, UserPlus } from "lucide-react";
+import { ProfileConnectionsDialog } from "@/components/profile-connections-dialog";
 import { ShareDialog } from "@/components/share-dialog";
 import type { ShareSubject } from "@/lib/share";
+import type { ConnectionKind, ProfileSocialGraph } from "@/lib/social";
+import {
+  fetchSocialState,
+  requestFollow,
+  requestReaction,
+  socialKey,
+  SocialApiError,
+  type SocialState,
+} from "@/lib/social-client";
 import type { ProfileReactionKind } from "@/lib/store";
 
 const REACTION_UI: Array<{ kind: ProfileReactionKind; emoji: string; label: string }> = [
@@ -15,155 +26,172 @@ const REACTION_UI: Array<{ kind: ProfileReactionKind; emoji: string; label: stri
   { kind: "bolt", emoji: "⚡", label: "Cracked" },
 ];
 
-interface SocialApiResponse {
-  followersCount: number;
-  followingCount: number;
-  isFollowing: boolean;
+const EMPTY_STATE: SocialState = {
+  followersCount: 0,
+  followingCount: 0,
+  isFollowing: false,
   reactions: {
-    counts: Record<ProfileReactionKind, number>;
-    total: number;
-    viewerReactions: ProfileReactionKind[];
-  };
-}
+    counts: { heart: 0, fire: 0, rocket: 0, shield: 0, bolt: 0 },
+    total: 0,
+    viewerReactions: [],
+  },
+  viewer: { isAuthenticated: false, isSelf: false },
+};
 
+/**
+ * Follow button, follower / following counters (which open the lists), reactions, and share
+ * actions for a profile.
+ *
+ * When the page already resolved the social state on the server it passes `initialState`
+ * and nothing is fetched on mount. Follow and reaction clicks update the UI immediately and
+ * roll back if the server rejects the change.
+ */
 export function ProfileSocialActions({
   username,
   subject,
-  initialFollowersCount,
-  initialFollowingCount,
-  initialReactionCounts,
-  isSelf = false,
+  initialState,
 }: {
   username: string;
   subject: ShareSubject;
-  initialFollowersCount: number;
-  initialFollowingCount: number;
-  initialReactionCounts: Record<ProfileReactionKind, number>;
-  isSelf?: boolean;
+  initialState?: SocialState;
 }) {
   const router = useRouter();
-  const [followersCount, setFollowersCount] = useState(initialFollowersCount);
-  const [followingCount, setFollowingCount] = useState(initialFollowingCount);
-  const [isFollowing, setIsFollowing] = useState(false);
-  const [reactionCounts, setReactionCounts] =
-    useState<Record<ProfileReactionKind, number>>(initialReactionCounts);
-  const [viewerReactions, setViewerReactions] = useState<ProfileReactionKind[]>([]);
-  const [viewerUsername, setViewerUsername] = useState<string | null>(null);
-  const [followLoading, setFollowLoading] = useState(false);
-  const [pendingReaction, setPendingReaction] = useState<ProfileReactionKind | null>(null);
+  const queryClient = useQueryClient();
+  const key = socialKey(username);
+
+  const { data } = useQuery({
+    queryKey: key,
+    queryFn: () => fetchSocialState(username),
+    initialData: initialState,
+  });
+  const state = data ?? EMPTY_STATE;
+  const ready = Boolean(data);
+
+  const [followBusy, setFollowBusy] = useState(false);
+  const [busyReactions, setBusyReactions] = useState<ReadonlySet<ProfileReactionKind>>(new Set());
+  const [error, setError] = useState<string | null>(null);
   const [shareMode, setShareMode] = useState<"post" | "card" | null>(null);
+  const [listKind, setListKind] = useState<ConnectionKind | null>(null);
+  const closeList = useCallback(() => setListKind(null), []);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function hydrate() {
-      try {
-        const [socialRes, meRes] = await Promise.all([
-          fetch(`/api/v1/profiles/${encodeURIComponent(username)}/reactions`),
-          isSelf ? Promise.resolve(null) : fetch("/api/v1/auth/me"),
-        ]);
-        if (socialRes.ok && !cancelled) {
-          const s = (await socialRes.json()) as SocialApiResponse;
-          setFollowersCount(s.followersCount);
-          setFollowingCount(s.followingCount);
-          setIsFollowing(s.isFollowing);
-          setReactionCounts(s.reactions.counts);
-          setViewerReactions(s.reactions.viewerReactions ?? []);
-        }
-        if (meRes && meRes.ok && !cancelled) {
-          const m = (await meRes.json()) as { user: { username: string } | null };
-          setViewerUsername(m.user?.username ?? null);
-        }
-      } catch {
-        /* ignore offline hydration failure */
-      }
+  /** Applies an optimistic change, then swaps in the server's answer or rolls back. */
+  async function mutate(
+    optimistic: (prev: SocialState) => SocialState,
+    send: () => Promise<ProfileSocialGraph>
+  ) {
+    await queryClient.cancelQueries({ queryKey: key });
+    const previous = queryClient.getQueryData<SocialState>(key) ?? state;
+    queryClient.setQueryData<SocialState>(key, optimistic(previous));
+    setError(null);
+    try {
+      const graph = await send();
+      queryClient.setQueryData<SocialState>(key, (current) => ({
+        ...graph,
+        viewer: (current ?? previous).viewer,
+      }));
+    } catch (err) {
+      queryClient.setQueryData<SocialState>(key, previous);
+      setError(err instanceof SocialApiError ? err.message : "Something went wrong. Try again.");
     }
-    hydrate();
-    return () => {
-      cancelled = true;
-    };
-  }, [username, isSelf]);
-
-  const ownerView = isSelf || viewerUsername === username;
+  }
 
   async function toggleFollow() {
-    if (ownerView) return;
-    setFollowLoading(true);
-    try {
-      const res = await fetch(`/api/v1/profiles/${encodeURIComponent(username)}/follow`, {
-        method: "POST",
-      });
-      if (res.status === 401) {
-        router.push(`/auth?redirect=${encodeURIComponent(`/u/${username}`)}`);
-        return;
-      }
-      if (!res.ok) return;
-      const data = (await res.json()) as SocialApiResponse;
-      setFollowersCount(data.followersCount);
-      setFollowingCount(data.followingCount);
-      setIsFollowing(data.isFollowing);
-    } finally {
-      setFollowLoading(false);
+    if (!ready || state.viewer.isSelf || followBusy) return;
+    if (!state.viewer.isAuthenticated) {
+      router.push(`/auth?next=${encodeURIComponent(`/u/${username}`)}`);
+      return;
     }
+    const follow = !state.isFollowing;
+    setFollowBusy(true);
+    await mutate(
+      (prev) => ({
+        ...prev,
+        isFollowing: follow,
+        followersCount: Math.max(0, prev.followersCount + (follow ? 1 : -1)),
+      }),
+      () => requestFollow(username, follow)
+    );
+    setFollowBusy(false);
   }
 
   async function toggleReaction(kind: ProfileReactionKind) {
-    setPendingReaction(kind);
-    try {
-      const res = await fetch(`/api/v1/profiles/${encodeURIComponent(username)}/reactions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reaction: kind }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as SocialApiResponse;
-      setReactionCounts(data.reactions.counts);
-      setViewerReactions(data.reactions.viewerReactions ?? []);
-    } finally {
-      setPendingReaction(null);
-    }
+    if (!ready || busyReactions.has(kind)) return;
+    const active = !state.reactions.viewerReactions.includes(kind);
+    const delta = active ? 1 : -1;
+    setBusyReactions((prev) => new Set(prev).add(kind));
+    await mutate(
+      (prev) => ({
+        ...prev,
+        reactions: {
+          counts: {
+            ...prev.reactions.counts,
+            [kind]: Math.max(0, prev.reactions.counts[kind] + delta),
+          },
+          total: Math.max(0, prev.reactions.total + delta),
+          viewerReactions: active
+            ? [...prev.reactions.viewerReactions, kind]
+            : prev.reactions.viewerReactions.filter((k) => k !== kind),
+        },
+      }),
+      () => requestReaction(username, kind, active)
+    );
+    setBusyReactions((prev) => {
+      const next = new Set(prev);
+      next.delete(kind);
+      return next;
+    });
   }
 
-  const totalReactions = Object.values(reactionCounts).reduce((a, b) => a + b, 0);
+  const counterButton =
+    "cz-focus cursor-pointer rounded text-left transition hover:text-white hover:underline underline-offset-4";
 
   return (
     <div className="mt-4 space-y-3">
-      {/* Row 1: Following/Followers Metrics + Separate Follow, Share Profile Post, and Share Profile Card Buttons */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <span>
-            <strong className="font-mono text-sm text-white">{followingCount}</strong>{" "}
+          <button type="button" onClick={() => setListKind("following")} className={counterButton}>
+            <strong className="font-mono text-sm text-white">
+              {state.followingCount.toLocaleString("en-US")}
+            </strong>{" "}
             <span className="text-zinc-400">Following</span>
-          </span>
+          </button>
+          <button type="button" onClick={() => setListKind("followers")} className={counterButton}>
+            <strong className="font-mono text-sm text-white">
+              {state.followersCount.toLocaleString("en-US")}
+            </strong>{" "}
+            <span className="text-zinc-400">
+              {state.followersCount === 1 ? "Follower" : "Followers"}
+            </span>
+          </button>
           <span>
-            <strong className="font-mono text-sm text-white">{followersCount}</strong>{" "}
-            <span className="text-zinc-400">Followers</span>
-          </span>
-          <span>
-            <strong className="font-mono text-sm text-white">{totalReactions}</strong>{" "}
+            <strong className="font-mono text-sm text-white">
+              {state.reactions.total.toLocaleString("en-US")}
+            </strong>{" "}
             <span className="text-zinc-400">Reactions</span>
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!ownerView && (
+          {ready && !state.viewer.isSelf && (
             <button
               type="button"
-              disabled={followLoading}
-              onClick={toggleFollow}
+              disabled={followBusy}
+              aria-pressed={state.isFollowing}
+              onClick={() => void toggleFollow()}
               className={`cz-focus inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
-                isFollowing
+                state.isFollowing
                   ? "border border-white/25 bg-white/10 text-white hover:border-rose-400/50 hover:text-rose-200"
                   : "bg-white text-black hover:bg-zinc-200"
               }`}
             >
-              {followLoading ? (
+              {followBusy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : isFollowing ? (
+              ) : state.isFollowing ? (
                 <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
               ) : (
                 <UserPlus className="h-3.5 w-3.5" />
               )}
-              <span>{isFollowing ? "Following" : "Follow"}</span>
+              <span>{state.isFollowing ? "Following" : "Follow"}</span>
             </button>
           )}
 
@@ -187,19 +215,17 @@ export function ProfileSocialActions({
         </div>
       </div>
 
-      {/* Row 2: 5 Interactive Public Emoji Reactions */}
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
         {REACTION_UI.map((item) => {
-          const active = viewerReactions.includes(item.kind);
-          const count = reactionCounts[item.kind] ?? 0;
+          const active = state.reactions.viewerReactions.includes(item.kind);
           return (
             <button
               key={item.kind}
               type="button"
-              disabled={pendingReaction === item.kind}
               aria-pressed={active}
-              title={`React with ${item.label}`}
-              onClick={() => toggleReaction(item.kind)}
+              aria-label={`${item.label}: ${state.reactions.counts[item.kind]}`}
+              title={active ? `Remove ${item.label}` : `React with ${item.label}`}
+              onClick={() => void toggleReaction(item.kind)}
               className={`cz-focus inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
                 active
                   ? "border-cyan-400/60 bg-cyan-400/15 text-white shadow-[0_0_16px_-4px_rgba(34,211,238,0.45)]"
@@ -207,18 +233,32 @@ export function ProfileSocialActions({
               }`}
             >
               <span aria-hidden>{item.emoji}</span>
-              <span className="font-mono text-[11px]">{count}</span>
+              <span className="font-mono text-[11px]">
+                {state.reactions.counts[item.kind].toLocaleString("en-US")}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {shareMode && (
-        <ShareDialog
-          subject={subject}
-          initialMode={shareMode}
-          onClose={() => setShareMode(null)}
+      {error && (
+        <p role="alert" className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          {error}
+        </p>
+      )}
+
+      {listKind && (
+        <ProfileConnectionsDialog
+          username={username}
+          initialKind={listKind}
+          counts={{ followers: state.followersCount, following: state.followingCount }}
+          viewerIsAuthenticated={state.viewer.isAuthenticated}
+          onClose={closeList}
         />
+      )}
+
+      {shareMode && (
+        <ShareDialog subject={subject} initialMode={shareMode} onClose={() => setShareMode(null)} />
       )}
     </div>
   );

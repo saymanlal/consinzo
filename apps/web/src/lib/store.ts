@@ -29,6 +29,8 @@ export interface StoredUser {
   totalPoints: number;
   challengesCompleted: number;
   securityMissionsCompleted: number;
+  /** Private profiles are visible to their owner only and are left out of search. */
+  isPrivate?: boolean;
   createdAt: string;
 }
 
@@ -309,7 +311,7 @@ export interface StoredAcademyCourseProgress {
   updatedAt: string;
 }
 
-interface LocalDatabase {
+export interface LocalDatabase {
   users: StoredUser[];
   submissions: StoredSubmission[];
   unlocks: StoredUnlock[];

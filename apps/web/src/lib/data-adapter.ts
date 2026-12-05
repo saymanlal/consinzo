@@ -5,6 +5,7 @@ import { getAchievementMeta } from "./achievements";
 import { getPublicChallengeBySlug } from "./challenges";
 import { getServerEnv } from "./env";
 import { ProfileSearchEngine, type SearchableProfile } from "./profile-search";
+import { emptyReactionCounts, getProfileSocialGraph } from "./social";
 import {
   readDb,
   writeDb,
@@ -17,6 +18,20 @@ import {
   type StoredUser,
 } from "./store";
 import { getSupabaseAdminClient } from "./supabase";
+
+export {
+  PROFILE_REACTION_KINDS,
+  getProfileSocialGraph,
+  listProfileConnections,
+  setProfileFollow,
+  setProfilePrivacy,
+  setProfileReaction,
+  type ConnectionKind,
+  type ProfileConnection,
+  type ProfileConnectionPage,
+  type ProfileReactionSummary,
+  type ProfileSocialGraph,
+} from "./social";
 
 export interface StreakStats {
   currentDays: number;
@@ -150,6 +165,8 @@ export interface PublicProfileView {
   walletAddress?: string;
   phone?: string;
   authProvider?: string;
+  /** When true, only the owner can open the portfolio, lists, and reactions. */
+  isPrivate: boolean;
 }
 
 async function resolveSupabaseChallengeId(slug: string): Promise<string | null> {
@@ -255,6 +272,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
       phone: profile.phone ?? authData?.user?.phone ?? undefined,
       authProvider:
         profile.auth_provider ?? authData?.user?.app_metadata?.provider ?? undefined,
+      isPrivate: profile.is_private === true,
     };
   }
 
@@ -282,6 +300,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
     walletAddress: u.walletAddress,
     phone: u.phone,
     authProvider: u.authProvider ?? "password",
+    isPrivate: u.isPrivate === true,
   };
 }
 
@@ -497,72 +516,6 @@ export async function setAccountPassword(
   writeDb(db);
 }
 
-export const PROFILE_REACTION_KINDS: ProfileReactionKind[] = [
-  "heart",
-  "fire",
-  "rocket",
-  "shield",
-  "bolt",
-];
-
-export interface ProfileReactionSummary {
-  counts: Record<ProfileReactionKind, number>;
-  total: number;
-  viewerReactions: ProfileReactionKind[];
-}
-
-export interface ProfileSocialGraph {
-  followersCount: number;
-  followingCount: number;
-  isFollowing: boolean;
-  reactions: ProfileReactionSummary;
-}
-
-function emptyReactionCounts(): Record<ProfileReactionKind, number> {
-  return { heart: 0, fire: 0, rocket: 0, shield: 0, bolt: 0 };
-}
-
-async function awardCommunityBadgeIfEligible(userId: string) {
-  const env = getServerEnv();
-  const supabase = getSupabaseAdminClient();
-  if (env.isSupabaseConfigured && supabase) {
-    const [{ count: followCount }, { count: reactCount }] = await Promise.all([
-      supabase
-        .from("profile_follows")
-        .select("follower_id", { count: "exact", head: true })
-        .eq("following_id", userId),
-      supabase
-        .from("profile_reactions")
-        .select("reaction", { count: "exact", head: true })
-        .eq("target_user_id", userId),
-    ]);
-    if ((followCount ?? 0) + (reactCount ?? 0) >= 5) {
-      await supabase.from("user_achievements").upsert(
-        { user_id: userId, achievement_id: "community-favorite" },
-        { onConflict: "user_id,achievement_id" }
-      );
-    }
-    return;
-  }
-
-  const db = readDb();
-  const followers = db.follows.filter((f) => f.followingUserId === userId).length;
-  const reactions = db.reactions.filter((r) => r.targetUserId === userId).length;
-  if (
-    followers + reactions >= 5 &&
-    !db.achievements.some(
-      (a) => a.userId === userId && a.achievementId === "community-favorite"
-    )
-  ) {
-    db.achievements.push({
-      userId,
-      achievementId: "community-favorite",
-      awardedAt: new Date().toISOString(),
-    });
-    writeDb(db);
-  }
-}
-
 export async function maybeAwardSocialConnector(userId: string) {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
@@ -597,229 +550,6 @@ export async function maybeAwardSocialConnector(userId: string) {
   }
 }
 
-export async function getProfileSocialGraph(
-  targetUserId: string,
-  viewerUserId?: string,
-  viewerReactorKey?: string
-): Promise<ProfileSocialGraph> {
-  const counts = emptyReactionCounts();
-  const env = getServerEnv();
-  const supabase = getSupabaseAdminClient();
-
-  if (env.isSupabaseConfigured && supabase) {
-    try {
-      const [{ count: followersCount }, { count: followingCount }, { data: reactionRows }] =
-        await Promise.all([
-          supabase
-            .from("profile_follows")
-            .select("follower_id", { count: "exact", head: true })
-            .eq("following_id", targetUserId),
-          supabase
-            .from("profile_follows")
-            .select("following_id", { count: "exact", head: true })
-            .eq("follower_id", targetUserId),
-          supabase
-            .from("profile_reactions")
-            .select("reactor_key, reaction")
-            .eq("target_user_id", targetUserId),
-        ]);
-
-      let isFollowing = false;
-      if (viewerUserId && viewerUserId !== targetUserId) {
-        const { data: fRow } = await supabase
-          .from("profile_follows")
-          .select("follower_id")
-          .eq("follower_id", viewerUserId)
-          .eq("following_id", targetUserId)
-          .maybeSingle();
-        isFollowing = Boolean(fRow);
-      }
-
-      const viewerReactions: ProfileReactionKind[] = [];
-      let total = 0;
-      for (const r of reactionRows ?? []) {
-        const kind = r.reaction as ProfileReactionKind;
-        if (kind in counts) {
-          counts[kind] += 1;
-          total += 1;
-          if (viewerReactorKey && r.reactor_key === viewerReactorKey) {
-            viewerReactions.push(kind);
-          }
-        }
-      }
-
-      return {
-        followersCount: followersCount ?? 0,
-        followingCount: followingCount ?? 0,
-        isFollowing,
-        reactions: { counts, total, viewerReactions },
-      };
-    } catch {
-      return {
-        followersCount: 0,
-        followingCount: 0,
-        isFollowing: false,
-        reactions: { counts, total: 0, viewerReactions: [] },
-      };
-    }
-  }
-
-  const db = readDb();
-  const followersCount = db.follows.filter((f) => f.followingUserId === targetUserId).length;
-  const followingCount = db.follows.filter((f) => f.followerUserId === targetUserId).length;
-  const isFollowing = Boolean(
-    viewerUserId &&
-      db.follows.some((f) => f.followerUserId === viewerUserId && f.followingUserId === targetUserId)
-  );
-  const targetReactions = db.reactions.filter((r) => r.targetUserId === targetUserId);
-  const viewerReactions: ProfileReactionKind[] = [];
-  for (const r of targetReactions) {
-    if (r.reaction in counts) {
-      counts[r.reaction] += 1;
-      if (viewerReactorKey && r.reactorKey === viewerReactorKey) {
-        viewerReactions.push(r.reaction);
-      }
-    }
-  }
-
-  return {
-    followersCount,
-    followingCount,
-    isFollowing,
-    reactions: { counts, total: targetReactions.length, viewerReactions },
-  };
-}
-
-export async function toggleProfileFollow(
-  followerUserId: string,
-  targetUsername: string
-): Promise<ProfileSocialGraph> {
-  const norm = targetUsername.trim().toLowerCase();
-  const env = getServerEnv();
-  const supabase = getSupabaseAdminClient();
-
-  if (env.isSupabaseConfigured && supabase) {
-    const { data: target } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("username", norm)
-      .maybeSingle();
-    if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
-    if (target.id === followerUserId) {
-      throw new ConsinzoError("CANNOT_FOLLOW_SELF", "You cannot follow your own profile.", 400);
-    }
-
-    const { data: existing } = await supabase
-      .from("profile_follows")
-      .select("follower_id")
-      .eq("follower_id", followerUserId)
-      .eq("following_id", target.id)
-      .maybeSingle();
-
-    if (existing) {
-      await supabase
-        .from("profile_follows")
-        .delete()
-        .eq("follower_id", followerUserId)
-        .eq("following_id", target.id);
-    } else {
-      await supabase
-        .from("profile_follows")
-        .insert({ follower_id: followerUserId, following_id: target.id });
-      await awardCommunityBadgeIfEligible(target.id);
-    }
-    return getProfileSocialGraph(target.id, followerUserId, `user:${followerUserId}`);
-  }
-
-  const db = readDb();
-  const target = db.users.find((u) => u.username === norm);
-  if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
-  if (target.id === followerUserId) {
-    throw new ConsinzoError("CANNOT_FOLLOW_SELF", "You cannot follow your own profile.", 400);
-  }
-
-  const idx = db.follows.findIndex(
-    (f) => f.followerUserId === followerUserId && f.followingUserId === target.id
-  );
-  if (idx >= 0) {
-    db.follows.splice(idx, 1);
-  } else {
-    db.follows.push({
-      followerUserId,
-      followingUserId: target.id,
-      createdAt: new Date().toISOString(),
-    });
-  }
-  writeDb(db);
-  await awardCommunityBadgeIfEligible(target.id);
-  return getProfileSocialGraph(target.id, followerUserId, `user:${followerUserId}`);
-}
-
-export async function toggleProfileReaction(
-  targetUsername: string,
-  reactorKey: string,
-  reaction: ProfileReactionKind,
-  viewerUserId?: string
-): Promise<ProfileSocialGraph> {
-  const norm = targetUsername.trim().toLowerCase();
-  const env = getServerEnv();
-  const supabase = getSupabaseAdminClient();
-
-  if (env.isSupabaseConfigured && supabase) {
-    const { data: target } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("username", norm)
-      .maybeSingle();
-    if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
-
-    const { data: existing } = await supabase
-      .from("profile_reactions")
-      .select("reaction")
-      .eq("target_user_id", target.id)
-      .eq("reactor_key", reactorKey)
-      .eq("reaction", reaction)
-      .maybeSingle();
-
-    if (existing) {
-      await supabase
-        .from("profile_reactions")
-        .delete()
-        .eq("target_user_id", target.id)
-        .eq("reactor_key", reactorKey)
-        .eq("reaction", reaction);
-    } else {
-      await supabase
-        .from("profile_reactions")
-        .insert({ target_user_id: target.id, reactor_key: reactorKey, reaction });
-      await awardCommunityBadgeIfEligible(target.id);
-    }
-    return getProfileSocialGraph(target.id, viewerUserId, reactorKey);
-  }
-
-  const db = readDb();
-  const target = db.users.find((u) => u.username === norm);
-  if (!target) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
-
-  const idx = db.reactions.findIndex(
-    (r) =>
-      r.targetUserId === target.id && r.reactorKey === reactorKey && r.reaction === reaction
-  );
-  if (idx >= 0) {
-    db.reactions.splice(idx, 1);
-  } else {
-    db.reactions.push({
-      targetUserId: target.id,
-      reactorKey,
-      reaction,
-      createdAt: new Date().toISOString(),
-    });
-  }
-  writeDb(db);
-  await awardCommunityBadgeIfEligible(target.id);
-  return getProfileSocialGraph(target.id, viewerUserId, reactorKey);
-}
-
 export async function searchDeveloperProfiles(
   rawQuery: string,
   limit = 10
@@ -829,7 +559,7 @@ export async function searchDeveloperProfiles(
   const supabase = getSupabaseAdminClient();
 
   const mapSupabaseRows = (rows: Array<Record<string, unknown>> | null): SearchableProfile[] =>
-    (rows ?? []).map((p) => ({
+    (rows ?? []).filter((p) => p.is_private !== true).map((p) => ({
       username: String(p.username ?? ""),
       handleExtension: String(p.handle_extension ?? ""),
       displayName: String(p.display_name ?? p.username ?? ""),
@@ -969,7 +699,7 @@ export async function searchDeveloperProfiles(
   }
 
   const db = readDb();
-  const mapped: SearchableProfile[] = db.users.map((u) => ({
+  const mapped: SearchableProfile[] = db.users.filter((u) => !u.isPrivate).map((u) => ({
     username: u.username,
     handleExtension: u.handleExtension ?? "",
     displayName: u.displayName,
@@ -1714,13 +1444,56 @@ export interface PublicDeveloperPortfolio {
   followersCount: number;
   followingCount: number;
   reactionCounts: Record<ProfileReactionKind, number>;
+  isPrivate: boolean;
+  /**
+   * True when the profile is private and the viewer is not its owner. Only the identity
+   * fields are populated; everything else is blank or zero.
+   */
+  restricted: boolean;
   completedChallenges: Array<{ slug: string; title: string; difficulty: string; category: string }>;
   achievements: Array<{ achievementId: string; awardedAt: string }>;
   contests: Array<{ slug: string; title: string }>;
 }
 
+function restrictedPortfolio(identity: {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  handleExtension: string;
+  joinedAt: string;
+}): PublicDeveloperPortfolio {
+  return {
+    ...identity,
+    bio: "",
+    city: "",
+    country: "",
+    githubUrl: "",
+    websiteUrl: "",
+    xUrl: "",
+    linkedinUrl: "",
+    totalPoints: 0,
+    challengesCompleted: 0,
+    securityMissionsCompleted: 0,
+    streak: { currentDays: 0, longestDays: 0 },
+    followersCount: 0,
+    followingCount: 0,
+    reactionCounts: emptyReactionCounts(),
+    isPrivate: true,
+    restricted: true,
+    completedChallenges: [],
+    achievements: [],
+    contests: [],
+  };
+}
+
+/**
+ * Portfolio for `/u/[username]`. A private profile is returned in full only when
+ * `viewerUserId` is its owner; every other caller gets the identity-only restricted form.
+ */
 export async function getPublicDeveloperPortfolio(
-  username: string
+  username: string,
+  viewerUserId?: string
 ): Promise<PublicDeveloperPortfolio | null> {
   const norm = username.trim().toLowerCase();
   if (!/^[a-z0-9_-]{3,32}$/.test(norm)) return null;
@@ -1734,6 +1507,18 @@ export async function getPublicDeveloperPortfolio(
       .eq("username", norm)
       .maybeSingle();
     if (!profile) return null;
+
+    const isPrivate = profile.is_private === true;
+    if (isPrivate && viewerUserId !== profile.id) {
+      return restrictedPortfolio({
+        id: String(profile.id),
+        username: profile.username,
+        displayName: profile.display_name,
+        avatarUrl: profile.avatar_url ?? "",
+        handleExtension: profile.handle_extension ?? "",
+        joinedAt: profile.created_at,
+      });
+    }
 
     const [{ data: unlockRows }, { data: achRows }, { data: entryRows }, { data: subDateRows }, social, authFallback] =
       await Promise.all([
@@ -1755,7 +1540,7 @@ export async function getPublicDeveloperPortfolio(
           .select("created_at")
           .eq("user_id", profile.id)
           .eq("passed", true),
-        getProfileSocialGraph(profile.id),
+        getProfileSocialGraph(profile.id, undefined, undefined, profile),
         profile.handle_extension === undefined
           ? supabase.auth.admin.getUserById(profile.id).catch(() => ({ data: { user: null } }))
           : Promise.resolve({ data: { user: null } }),
@@ -1790,6 +1575,8 @@ export async function getPublicDeveloperPortfolio(
       followersCount: social.followersCount,
       followingCount: social.followingCount,
       reactionCounts: social.reactions.counts,
+      isPrivate,
+      restricted: false,
       completedChallenges: (unlockRows ?? []).map((r: Record<string, unknown>) => {
         const ch = (Array.isArray(r.challenges) ? r.challenges[0] : r.challenges) as
           | { slug?: string; title?: string; difficulty?: string; category_id?: string }
@@ -1817,6 +1604,17 @@ export async function getPublicDeveloperPortfolio(
   const db = readDb();
   const user = db.users.find((u) => u.username === norm);
   if (!user) return null;
+
+  if (user.isPrivate && viewerUserId !== user.id) {
+    return restrictedPortfolio({
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl ?? "",
+      handleExtension: user.handleExtension ?? "",
+      joinedAt: user.createdAt,
+    });
+  }
 
   const social = await getProfileSocialGraph(user.id);
 
@@ -1857,6 +1655,8 @@ export async function getPublicDeveloperPortfolio(
     followersCount: social.followersCount,
     followingCount: social.followingCount,
     reactionCounts: social.reactions.counts,
+    isPrivate: user.isPrivate === true,
+    restricted: false,
     completedChallenges,
     achievements: db.achievements
       .filter((a) => a.userId === user.id)
