@@ -30,6 +30,9 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
   );
 }
 
+/** Results by normalised query, kept for the life of the page. */
+const resultCache = new Map<string, SearchableProfile[]>();
+
 export function ProfileSearchBar() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -70,18 +73,31 @@ export function ProfileSearchBar() {
 
   useEffect(() => {
     if (!open) return;
+    const term = query.trim().toLowerCase();
+    // Queries already answered this session (e.g. after backspacing) render instantly.
+    const known = resultCache.get(term);
+    if (known) {
+      setResults(known);
+      setActiveIndex(0);
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
         const res = await fetch(
-          `/api/v1/profiles/search?q=${encodeURIComponent(query.trim())}&limit=10`,
+          `/api/v1/profiles/search?q=${encodeURIComponent(term)}&limit=10`,
           { signal: controller.signal }
         );
         if (!res.ok) return;
         const data = (await res.json()) as { profiles?: SearchableProfile[] };
+        const profiles = data.profiles ?? [];
+        if (resultCache.size >= 200) resultCache.clear();
+        resultCache.set(term, profiles);
         if (!controller.signal.aborted) {
-          setResults(data.profiles ?? []);
+          setResults(profiles);
           setActiveIndex(0);
         }
       } catch {

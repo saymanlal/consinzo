@@ -569,6 +569,47 @@ export async function maybeAwardSocialConnector(userId: string) {
   }
 }
 
+/**
+ * Runs `search_profiles`. A trailing handle extension ("alice.eth") is matched on the handle
+ * part, with profiles carrying that extension listed first. Returns null when the function
+ * is not installed.
+ */
+async function searchProfilesRpc(
+  supabase: NonNullable<ReturnType<typeof getSupabaseAdminClient>>,
+  cleaned: string,
+  limit: number
+): Promise<SearchableProfile[] | null> {
+  const dotIdx = cleaned.indexOf(".");
+  const ext = dotIdx >= 0 ? cleaned.slice(dotIdx).toLowerCase() : "";
+  const base = (dotIdx > 0 ? cleaned.slice(0, dotIdx) : dotIdx === 0 ? "" : cleaned).slice(0, 64);
+
+  const { data, error } = await supabase.rpc("search_profiles", {
+    p_query: base,
+    p_limit: ext ? Math.min(limit * 3, 50) : limit,
+  });
+  if (error) return null;
+
+  let rows = ((data as Array<Record<string, unknown>> | null) ?? []).map((p) => ({
+    username: String(p.username ?? ""),
+    handleExtension: String(p.handle_extension ?? ""),
+    displayName: String(p.display_name ?? p.username ?? ""),
+    avatarUrl: String(p.avatar_url ?? ""),
+    city: String(p.city ?? ""),
+    country: String(p.country ?? ""),
+    walletAddress: p.wallet_address ? String(p.wallet_address) : undefined,
+    totalPoints: Number(p.total_points ?? 0),
+    challengesCompleted: Number(p.challenges_completed ?? 0),
+  }));
+  if (ext) {
+    // Stable partition: same-extension profiles first, database ranking kept within each group.
+    rows = [
+      ...rows.filter((r) => r.handleExtension.toLowerCase() === ext),
+      ...rows.filter((r) => r.handleExtension.toLowerCase() !== ext),
+    ];
+  }
+  return rows.slice(0, limit);
+}
+
 export async function searchDeveloperProfiles(
   rawQuery: string,
   limit = 10
@@ -628,6 +669,11 @@ export async function searchDeveloperProfiles(
   };
 
   if (env.isSupabaseConfigured && supabase) {
+    // Preferred: one ranked, index-backed call (migration 0013) that returns only the rows
+    // shown. The multi-query path below remains for databases without the function.
+    const viaRpc = await searchProfilesRpc(supabase, cleaned, limit);
+    if (viaRpc) return viaRpc;
+
     if (!cleaned) {
       const { data } = await supabase
         .from("profiles")
