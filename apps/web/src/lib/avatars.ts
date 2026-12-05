@@ -1,6 +1,8 @@
-export type AvatarCategory = "web3" | "developer" | "security" | "aesthetic";
+export type AvatarCategory = "human" | "robot" | "web3" | "developer" | "security" | "aesthetic";
 
 export type AvatarMotif =
+  | "human"
+  | "robot"
   | "eth-diamond"
   | "sol-velocity"
   | "near-bos"
@@ -30,6 +32,19 @@ export type AvatarMotif =
   | "mesh-liquid"
   | "mesh-prism";
 
+/** Appearance of a People or Robot avatar. Fields not relevant to the motif are ignored. */
+export interface AvatarLook {
+  skin?: string;
+  hair?: string;
+  hairStyle?: "short" | "long" | "bun" | "curly" | "afro" | "mohawk" | "cap" | "hood" | "scarf" | "bald";
+  extras?: Array<"beard" | "glasses" | "shades" | "headphones">;
+  head?: "square" | "round" | "dome" | "hex";
+  eyes?: "leds" | "visor" | "cyclops" | "squares" | "happy";
+  mouth?: "grill" | "smile" | "line" | "none";
+  antenna?: "single" | "double" | "dish" | "none";
+  metal?: string;
+}
+
 export interface AvatarPreset {
   id: string;
   label: string;
@@ -39,10 +54,13 @@ export interface AvatarPreset {
   accent: string;
   secondary: string;
   motif: AvatarMotif;
+  look?: AvatarLook;
 }
 
 export const AVATAR_CATEGORY_LABELS: Array<{ id: "all" | AvatarCategory; label: string }> = [
   { id: "all", label: "All" },
+  { id: "human", label: "People" },
+  { id: "robot", label: "Robots & AI" },
   { id: "web3", label: "Web3 Chains" },
   { id: "developer", label: "Developer & Code" },
   { id: "security", label: "Security & ZK" },
@@ -50,6 +68,250 @@ export const AVATAR_CATEGORY_LABELS: Array<{ id: "all" | AvatarCategory; label: 
 ];
 
 export const AVATAR_PRESETS: AvatarPreset[] = [
+  // People
+  {
+    id: "preset:dev-nova",
+    label: "Nova",
+    vibe: "Frontend builder",
+    category: "human",
+    bg: ["#0b1020", "#1e1b4b"],
+    accent: "#6366f1",
+    secondary: "#22d3ee",
+    motif: "human",
+    look: { skin: "#f1c8a5", hair: "#2b1b12", hairStyle: "short", extras: ["glasses"] },
+  },
+  {
+    id: "preset:dev-kai",
+    label: "Kai",
+    vibe: "Hoodie hacker",
+    category: "human",
+    bg: ["#06110f", "#0f2a26"],
+    accent: "#10b981",
+    secondary: "#34d399",
+    motif: "human",
+    look: { skin: "#d9a074", hair: "#1a1410", hairStyle: "hood", extras: [] },
+  },
+  {
+    id: "preset:dev-zara",
+    label: "Zara",
+    vibe: "Protocol engineer",
+    category: "human",
+    bg: ["#170a22", "#3b0f4d"],
+    accent: "#c026d3",
+    secondary: "#f0abfc",
+    motif: "human",
+    look: { skin: "#8d5a3b", hair: "#120c0a", hairStyle: "long", extras: [] },
+  },
+  {
+    id: "preset:dev-arjun",
+    label: "Arjun",
+    vibe: "Solidity auditor",
+    category: "human",
+    bg: ["#0a1424", "#12305a"],
+    accent: "#2563eb",
+    secondary: "#93c5fd",
+    motif: "human",
+    look: { skin: "#b9794f", hair: "#0f0b09", hairStyle: "short", extras: ["beard"] },
+  },
+  {
+    id: "preset:dev-mei",
+    label: "Mei",
+    vibe: "ZK researcher",
+    category: "human",
+    bg: ["#1a0a12", "#4a1030"],
+    accent: "#e11d48",
+    secondary: "#fda4af",
+    motif: "human",
+    look: { skin: "#f3d3b4", hair: "#15100e", hairStyle: "bun", extras: ["glasses"] },
+  },
+  {
+    id: "preset:dev-omar",
+    label: "Omar",
+    vibe: "Node operator",
+    category: "human",
+    bg: ["#0f1408", "#27330f"],
+    accent: "#84cc16",
+    secondary: "#d9f99d",
+    motif: "human",
+    look: { skin: "#a36a44", hair: "#100c0a", hairStyle: "curly", extras: ["beard"] },
+  },
+  {
+    id: "preset:dev-aisha",
+    label: "Aisha",
+    vibe: "Smart-contract dev",
+    category: "human",
+    bg: ["#07151a", "#0e3a44"],
+    accent: "#0891b2",
+    secondary: "#67e8f9",
+    motif: "human",
+    look: { skin: "#c98d63", hair: "#1a120e", hairStyle: "scarf", extras: [] },
+  },
+  {
+    id: "preset:dev-leo",
+    label: "Leo",
+    vibe: "MEV searcher",
+    category: "human",
+    bg: ["#160d05", "#3a2408"],
+    accent: "#f59e0b",
+    secondary: "#fde68a",
+    motif: "human",
+    look: { skin: "#e9bf99", hair: "#6b3f1d", hairStyle: "cap", extras: ["shades"] },
+  },
+  {
+    id: "preset:dev-ivy",
+    label: "Ivy",
+    vibe: "Design engineer",
+    category: "human",
+    bg: ["#0d0b1f", "#2a1f5c"],
+    accent: "#8b5cf6",
+    secondary: "#f472b6",
+    motif: "human",
+    look: { skin: "#f6d7bd", hair: "#b4532a", hairStyle: "long", extras: ["headphones"] },
+  },
+  {
+    id: "preset:dev-tunde",
+    label: "Tunde",
+    vibe: "Rust systems dev",
+    category: "human",
+    bg: ["#140a06", "#3d1a0c"],
+    accent: "#ea580c",
+    secondary: "#fdba74",
+    motif: "human",
+    look: { skin: "#6f4329", hair: "#0c0908", hairStyle: "afro", extras: [] },
+  },
+  {
+    id: "preset:dev-rio",
+    label: "Rio",
+    vibe: "Punk cryptographer",
+    category: "human",
+    bg: ["#060d14", "#0f2536"],
+    accent: "#0ea5e9",
+    secondary: "#f43f5e",
+    motif: "human",
+    look: { skin: "#dfa87f", hair: "#1c1410", hairStyle: "mohawk", extras: ["shades"] },
+  },
+  {
+    id: "preset:dev-sam",
+    label: "Sam",
+    vibe: "Calm architect",
+    category: "human",
+    bg: ["#0c0c0f", "#1f2230"],
+    accent: "#64748b",
+    secondary: "#e2e8f0",
+    motif: "human",
+    look: { skin: "#eecdb0", hair: "#2a1c14", hairStyle: "bald", extras: ["beard", "glasses"] },
+  },
+  // Robots & AI
+  {
+    id: "preset:bot-pixel",
+    label: "Pixel",
+    vibe: "Friendly helper bot",
+    category: "robot",
+    bg: ["#07101d", "#12284a"],
+    accent: "#38bdf8",
+    secondary: "#f8fafc",
+    motif: "robot",
+    look: { metal: "#cbd5e1", head: "square", eyes: "leds", mouth: "smile", antenna: "single" },
+  },
+  {
+    id: "preset:bot-sentry",
+    label: "Sentry",
+    vibe: "Audit sentinel",
+    category: "robot",
+    bg: ["#140707", "#3b0d0d"],
+    accent: "#ef4444",
+    secondary: "#fca5a5",
+    motif: "robot",
+    look: { metal: "#94a3b8", head: "dome", eyes: "visor", mouth: "line", antenna: "none" },
+  },
+  {
+    id: "preset:bot-oracle",
+    label: "Oracle",
+    vibe: "All-seeing feed",
+    category: "robot",
+    bg: ["#0d0a1f", "#281b5c"],
+    accent: "#a78bfa",
+    secondary: "#22d3ee",
+    motif: "robot",
+    look: { metal: "#c4b5fd", head: "round", eyes: "cyclops", mouth: "none", antenna: "dish" },
+  },
+  {
+    id: "preset:bot-forge",
+    label: "Forge",
+    vibe: "Build pipeline unit",
+    category: "robot",
+    bg: ["#161003", "#3a2a06"],
+    accent: "#f59e0b",
+    secondary: "#fde68a",
+    motif: "robot",
+    look: { metal: "#d6d3d1", head: "hex", eyes: "squares", mouth: "grill", antenna: "double" },
+  },
+  {
+    id: "preset:bot-neon",
+    label: "Neon",
+    vibe: "Arcade android",
+    category: "robot",
+    bg: ["#0b0518", "#2a0a4a"],
+    accent: "#e879f9",
+    secondary: "#22d3ee",
+    motif: "robot",
+    look: { metal: "#a5b4fc", head: "square", eyes: "happy", mouth: "smile", antenna: "double" },
+  },
+  {
+    id: "preset:bot-atlas",
+    label: "Atlas",
+    vibe: "Validator core",
+    category: "robot",
+    bg: ["#04130d", "#0a3323"],
+    accent: "#10b981",
+    secondary: "#a7f3d0",
+    motif: "robot",
+    look: { metal: "#9ca3af", head: "dome", eyes: "leds", mouth: "grill", antenna: "single" },
+  },
+  {
+    id: "preset:bot-echo",
+    label: "Echo",
+    vibe: "Relay drone",
+    category: "robot",
+    bg: ["#06121a", "#0b3142"],
+    accent: "#06b6d4",
+    secondary: "#f0f9ff",
+    motif: "robot",
+    look: { metal: "#e2e8f0", head: "round", eyes: "visor", mouth: "smile", antenna: "dish" },
+  },
+  {
+    id: "preset:bot-volt",
+    label: "Volt",
+    vibe: "Overclocked agent",
+    category: "robot",
+    bg: ["#151504", "#3a3a07"],
+    accent: "#eab308",
+    secondary: "#fef9c3",
+    motif: "robot",
+    look: { metal: "#a8a29e", head: "hex", eyes: "cyclops", mouth: "line", antenna: "single" },
+  },
+  {
+    id: "preset:bot-ghost",
+    label: "Ghost",
+    vibe: "Stealth indexer",
+    category: "robot",
+    bg: ["#0b0c10", "#1c1f2b"],
+    accent: "#94a3b8",
+    secondary: "#e2e8f0",
+    motif: "robot",
+    look: { metal: "#475569", head: "dome", eyes: "squares", mouth: "none", antenna: "none" },
+  },
+  {
+    id: "preset:bot-rose",
+    label: "Rose",
+    vibe: "Gentle companion",
+    category: "robot",
+    bg: ["#1a0812", "#47102c"],
+    accent: "#fb7185",
+    secondary: "#fecdd3",
+    motif: "robot",
+    look: { metal: "#fbcfe8", head: "round", eyes: "happy", mouth: "smile", antenna: "single" },
+  },
   // Web3 Chains & Protocols
   {
     id: "preset:eth-diamond",
