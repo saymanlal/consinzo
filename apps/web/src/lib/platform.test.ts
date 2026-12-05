@@ -41,8 +41,16 @@ import { GET as getAdminOverview } from "../app/api/v1/admin/overview/route";
 import { GET as getSolution } from "../app/api/v1/challenges/[slug]/solution/route";
 import { PATCH as patchProfile } from "../app/api/v1/profiles/route";
 import { GET as searchProfilesRoute } from "../app/api/v1/profiles/search/route";
-import { POST as toggleFollowRoute } from "../app/api/v1/profiles/[username]/follow/route";
-import { POST as toggleReactionRoute } from "../app/api/v1/profiles/[username]/reactions/route";
+import { GET as getConnectionsRoute } from "../app/api/v1/profiles/[username]/connections/route";
+import {
+  DELETE as unfollowRoute,
+  PUT as followRoute,
+} from "../app/api/v1/profiles/[username]/follow/route";
+import {
+  DELETE as removeReactionRoute,
+  PUT as addReactionRoute,
+} from "../app/api/v1/profiles/[username]/reactions/route";
+import { GET as getSocialRoute } from "../app/api/v1/profiles/[username]/social/route";
 import { GET as getSubmissions } from "../app/api/v1/submissions/route";
 
 describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
@@ -413,43 +421,199 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     const searchAddrJson = await searchAddrRes.json();
     expect(searchAddrJson.profiles[0]?.username).toBe("alice_dev");
 
-    // Bob follows Alice via /api/v1/profiles/alice_dev/follow
+    // Bob follows Alice. PUT is idempotent: a repeat must not unfollow or double count.
     currentMockUserId = signSessionToken({ userId: bobId, exp: Date.now() + 60_000 });
-    const followRes = await toggleFollowRoute(
-      new Request("http://localhost/api/v1/profiles/alice_dev/follow", { method: "POST" }),
-      { params: Promise.resolve({ username: "alice_dev" }) }
-    );
-    expect(followRes.status).toBe(200);
-    const followJson = await followRes.json();
-    expect(followJson.isFollowing).toBe(true);
-    expect(followJson.followersCount).toBe(1);
+    const aliceCtx = () => ({ params: Promise.resolve({ username: "alice_dev" }) });
+    const followReq = (method: string) =>
+      new Request("http://localhost/api/v1/profiles/alice_dev/follow", { method });
+    for (let i = 0; i < 2; i++) {
+      const followRes = await followRoute(followReq("PUT"), aliceCtx());
+      expect(followRes.status).toBe(200);
+      const followJson = await followRes.json();
+      expect(followJson.isFollowing).toBe(true);
+      expect(followJson.followersCount).toBe(1);
+    }
 
-    // Public anonymous visitor reacts to Alice with fire and heart (sets visitor cookie if absent)
+    // Public anonymous visitor reacts to Alice with fire
     currentMockUserId = null;
     currentVisitorCookie = "visitor-test-uuid-1234";
-    const reactFire = await toggleReactionRoute(
+    const reactionReq = (method: string) =>
       new Request("http://localhost/api/v1/profiles/alice_dev/reactions", {
-        method: "POST",
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reaction: "fire" }),
-      }),
-      { params: Promise.resolve({ username: "alice_dev" }) }
-    );
-    expect(reactFire.status).toBe(200);
-    const reactJson = await reactFire.json();
-    expect(reactJson.reactions.counts.fire).toBe(1);
-    expect(reactJson.reactions.viewerReactions).toContain("fire");
+      });
+    for (let i = 0; i < 2; i++) {
+      const reactFire = await addReactionRoute(reactionReq("PUT"), aliceCtx());
+      expect(reactFire.status).toBe(200);
+      const reactJson = await reactFire.json();
+      expect(reactJson.reactions.counts.fire).toBe(1);
+      expect(reactJson.reactions.viewerReactions).toContain("fire");
+    }
 
-    // Toggle off
-    const unreactFire = await toggleReactionRoute(
-      new Request("http://localhost/api/v1/profiles/alice_dev/reactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reaction: "fire" }),
-      }),
-      { params: Promise.resolve({ username: "alice_dev" }) }
-    );
+    const unreactFire = await removeReactionRoute(reactionReq("DELETE"), aliceCtx());
     const unreactJson = await unreactFire.json();
     expect(unreactJson.reactions.counts.fire).toBe(0);
+    expect(unreactJson.reactions.viewerReactions).toEqual([]);
+
+    // Signed-out visitors cannot follow
+    const anonFollow = await followRoute(followReq("PUT"), aliceCtx());
+    expect(anonFollow.status).toBe(401);
+  });
+
+  it("11. Lists followers and following with cursor paging and viewer follow state", async () => {
+    const carol = createUserAccount({
+      email: "carol@consinzo.test",
+      username: "carol_dev",
+      displayName: "Carol Dev",
+      password: "StrongPassword123!",
+    });
+    const aliceCtx = () => ({ params: Promise.resolve({ username: "alice_dev" }) });
+
+    currentMockUserId = signSessionToken({ userId: carol.id, exp: Date.now() + 60_000 });
+    await new Promise((r) => setTimeout(r, 5));
+    const carolFollow = await followRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/follow", { method: "PUT" }),
+      aliceCtx()
+    );
+    expect((await carolFollow.json()).followersCount).toBe(2);
+
+    // Anyone can read a public profile's followers, newest first, one page at a time
+    currentMockUserId = null;
+    const page1Res = await getConnectionsRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/connections?type=followers&limit=1"),
+      aliceCtx()
+    );
+    expect(page1Res.status).toBe(200);
+    const page1 = await page1Res.json();
+    expect(page1.items.map((i: { username: string }) => i.username)).toEqual(["carol_dev"]);
+    expect(page1.nextCursor).toBeTruthy();
+
+    const page2Res = await getConnectionsRoute(
+      new Request(
+        `http://localhost/api/v1/profiles/alice_dev/connections?type=followers&limit=1&cursor=${page1.nextCursor}`
+      ),
+      aliceCtx()
+    );
+    const page2 = await page2Res.json();
+    expect(page2.items.map((i: { username: string }) => i.username)).toEqual(["bob_dev"]);
+    expect(page2.nextCursor).toBeNull();
+
+    // Bob's following list contains Alice; viewed by Carol it reports that she follows Alice too
+    currentMockUserId = signSessionToken({ userId: carol.id, exp: Date.now() + 60_000 });
+    const followingRes = await getConnectionsRoute(
+      new Request("http://localhost/api/v1/profiles/bob_dev/connections?type=following"),
+      { params: Promise.resolve({ username: "bob_dev" }) }
+    );
+    const following = await followingRes.json();
+    expect(following.items).toHaveLength(1);
+    expect(following.items[0]).toMatchObject({
+      username: "alice_dev",
+      isFollowing: true,
+      isViewer: false,
+    });
+
+    const badType = await getConnectionsRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/connections?type=everyone"),
+      aliceCtx()
+    );
+    expect(badType.status).toBe(400);
+
+    // Unfollow is idempotent as well
+    for (let i = 0; i < 2; i++) {
+      const res = await unfollowRoute(
+        new Request("http://localhost/api/v1/profiles/alice_dev/follow", { method: "DELETE" }),
+        aliceCtx()
+      );
+      const json = await res.json();
+      expect(json.isFollowing).toBe(false);
+      expect(json.followersCount).toBe(1);
+    }
+  });
+
+  it("12. Private profiles are owner-only: portfolio, lists, search, follows and reactions", async () => {
+    const aliceCtx = () => ({ params: Promise.resolve({ username: "alice_dev" }) });
+    const setPrivacy = async (isPrivate: boolean) => {
+      currentMockUserId = signSessionToken({ userId: aliceId, exp: Date.now() + 60_000 });
+      const res = await patchAccount(
+        new Request("http://localhost/api/v1/account", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "update_privacy", isPrivate }),
+        })
+      );
+      expect(res.status).toBe(200);
+      expect((await res.json()).isPrivate).toBe(isPrivate);
+    };
+
+    await setPrivacy(true);
+
+    // Owner still sees everything
+    const own = await getPublicDeveloperPortfolio("alice_dev", aliceId);
+    expect(own?.restricted).toBe(false);
+    expect(own?.isPrivate).toBe(true);
+    expect(own?.followersCount).toBe(1);
+    const ownList = await getConnectionsRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/connections?type=followers"),
+      aliceCtx()
+    );
+    expect(ownList.status).toBe(200);
+
+    // Everyone else gets identity only
+    const stranger = await getPublicDeveloperPortfolio("alice_dev", bobId);
+    expect(stranger?.restricted).toBe(true);
+    expect(stranger?.displayName).toBeTruthy();
+    expect(stranger?.bio).toBe("");
+    expect(stranger?.totalPoints).toBe(0);
+    expect(stranger?.followersCount).toBe(0);
+    expect(stranger?.achievements).toEqual([]);
+    expect((await getPublicDeveloperPortfolio("alice_dev"))?.restricted).toBe(true);
+
+    currentMockUserId = signSessionToken({ userId: bobId, exp: Date.now() + 60_000 });
+    const listRes = await getConnectionsRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/connections?type=followers"),
+      aliceCtx()
+    );
+    expect(listRes.status).toBe(403);
+    const socialRes = await getSocialRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/social"),
+      aliceCtx()
+    );
+    expect(socialRes.status).toBe(403);
+
+    const followRes = await followRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/follow", { method: "PUT" }),
+      aliceCtx()
+    );
+    expect(followRes.status).toBe(403);
+    const reactRes = await addReactionRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/reactions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reaction: "heart" }),
+      }),
+      aliceCtx()
+    );
+    expect(reactRes.status).toBe(403);
+
+    const searchRes = await searchProfilesRoute(
+      new Request("http://localhost/api/v1/profiles/search?q=alice_dev")
+    );
+    const searchJson = await searchRes.json();
+    expect(
+      searchJson.profiles.some((p: { username: string }) => p.username === "alice_dev")
+    ).toBe(false);
+
+    // Back to public: visible and followable again
+    await setPrivacy(false);
+    currentMockUserId = signSessionToken({ userId: bobId, exp: Date.now() + 60_000 });
+    const socialAgain = await getSocialRoute(
+      new Request("http://localhost/api/v1/profiles/alice_dev/social"),
+      aliceCtx()
+    );
+    expect(socialAgain.status).toBe(200);
+    const socialJson = await socialAgain.json();
+    expect(socialJson.followersCount).toBe(1);
+    expect(socialJson.viewer).toEqual({ isAuthenticated: true, isSelf: false });
   });
 });

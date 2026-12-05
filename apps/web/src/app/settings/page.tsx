@@ -6,6 +6,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Code2,
+  Eye,
+  EyeOff,
   Github,
   Globe2,
   KeyRound,
@@ -32,6 +34,7 @@ interface MeData {
     walletAddress: string | null;
     authProvider: string;
     githubUrl: string;
+    isPrivate?: boolean;
   } | null;
 }
 
@@ -73,6 +76,10 @@ export default function SettingsPage() {
   const [githubInput, setGithubInput] = useState("");
   const [githubMsg, setGithubMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [githubSaving, setGithubSaving] = useState(false);
+
+  // Profile visibility
+  const [privacyMsg, setPrivacyMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [privacySaving, setPrivacySaving] = useState(false);
 
   // Wallet
   const [manualWallet, setManualWallet] = useState("");
@@ -332,6 +339,75 @@ export default function SettingsPage() {
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
+          {/* Profile Visibility */}
+          <Card className="p-6 space-y-4 lg:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-2.5">
+                {user.isPrivate ? (
+                  <EyeOff className="mt-0.5 h-4 w-4 text-zinc-900 shrink-0" />
+                ) : (
+                  <Eye className="mt-0.5 h-4 w-4 text-blue-700 shrink-0" />
+                )}
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-950">
+                    {t("settings.privacySection")}
+                  </h2>
+                  <p className="mt-1 max-w-xl text-xs text-zinc-500">
+                    {user.isPrivate
+                      ? "Your profile is private. Only you can open your portfolio, badges, followers and reactions, and you are hidden from developer search. Nobody new can follow you."
+                      : "Your profile is public. Anyone can open your portfolio, follow you, react, and see your followers and following lists."}
+                  </p>
+                </div>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={t("settings.privacySection")}
+                className="inline-flex shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 p-1 text-xs font-medium"
+              >
+                {[
+                  { value: false, label: "Public", Icon: Eye },
+                  { value: true, label: "Private", Icon: Lock },
+                ].map(({ value, label, Icon }) => {
+                  const active = Boolean(user.isPrivate) === value;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      disabled={privacySaving}
+                      onClick={() => {
+                        if (active) return;
+                        void submitAccountAction(
+                          { action: "update_privacy", isPrivate: value },
+                          setPrivacyMsg,
+                          setPrivacySaving,
+                          value ? "Your profile is now private." : "Your profile is now public."
+                        );
+                      }}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 transition disabled:cursor-wait ${
+                        active
+                          ? "bg-slate-900 text-white shadow-sm"
+                          : "text-zinc-600 hover:text-zinc-950"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {privacyMsg && (
+              <p
+                role="status"
+                className={`text-xs font-medium ${privacyMsg.ok ? "text-emerald-700" : "text-red-700"}`}
+              >
+                {privacyMsg.text}
+              </p>
+            )}
+          </Card>
+
           {/* Email Connection */}
           <Card className="p-6 space-y-4">
             <div className="flex items-start justify-between gap-2">

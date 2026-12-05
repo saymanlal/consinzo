@@ -1,68 +1,44 @@
-import crypto from "node:crypto";
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/auth";
-import {
-  getProfileSocialGraph,
-  getPublicDeveloperPortfolio,
-  toggleProfileReaction,
-} from "@/lib/data-adapter";
+import { PROFILE_REACTION_KINDS, setProfileReaction } from "@/lib/data-adapter";
 import { handleApiError } from "@/lib/http";
+import {
+  enforceSocialWriteLimit,
+  persistVisitor,
+  resolveSocialViewer,
+} from "@/lib/social-viewer";
 
-const VISITOR_COOKIE = "consinzo_visitor";
+type Context = { params: Promise<{ username: string }> };
 
 const ReactionSchema = z.object({
-  reaction: z.enum(["heart", "fire", "rocket", "shield", "bolt"]),
+  reaction: z.enum(PROFILE_REACTION_KINDS as [string, ...string[]]),
 });
 
-export async function GET(
-  _req: Request,
-  context: { params: Promise<{ username: string }> }
-) {
-  const { username } = await context.params;
-  const portfolio = await getPublicDeveloperPortfolio(username);
-  if (!portfolio) {
-    return NextResponse.json({ error: { code: "NOT_FOUND", message: "Profile not found." } }, { status: 404 });
-  }
-  const session = await getSessionUser();
-  const visitorId = (await cookies()).get(VISITOR_COOKIE)?.value;
-  const reactorKey = session ? `user:${session.id}` : visitorId ? `anon:${visitorId}` : undefined;
-  const graph = await getProfileSocialGraph(portfolio.id, session?.id, reactorKey);
-  return NextResponse.json(graph);
-}
-
-export async function POST(
-  req: Request,
-  context: { params: Promise<{ username: string }> }
-) {
+async function setReaction(req: Request, context: Context, active: boolean) {
   try {
     const { username } = await context.params;
-    const body = ReactionSchema.parse(await req.json());
-    const session = await getSessionUser();
-    const cookieStore = await cookies();
-    let visitorId = cookieStore.get(VISITOR_COOKIE)?.value;
-    let shouldSetCookie = false;
-
-    if (!session && !visitorId) {
-      visitorId = crypto.randomUUID();
-      shouldSetCookie = true;
-    }
-
-    const reactorKey = session ? `user:${session.id}` : `anon:${visitorId}`;
-    const graph = await toggleProfileReaction(username, reactorKey, body.reaction, session?.id);
-    const res = NextResponse.json(graph);
-
-    if (shouldSetCookie && visitorId) {
-      res.cookies.set(VISITOR_COOKIE, visitorId, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 365 * 24 * 60 * 60,
-      });
-    }
-    return res;
+    const { reaction } = ReactionSchema.parse(await req.json());
+    const viewer = await resolveSocialViewer(true);
+    await enforceSocialWriteLimit(req, viewer);
+    const graph = await setProfileReaction(
+      username,
+      viewer.reactorKey!,
+      reaction as (typeof PROFILE_REACTION_KINDS)[number],
+      active,
+      viewer.session?.id
+    );
+    return persistVisitor(NextResponse.json(graph), viewer);
   } catch (err) {
     return handleApiError(err);
   }
+}
+
+/** Add a reaction. Open to signed-out visitors; idempotent per visitor and kind. */
+export function PUT(req: Request, context: Context) {
+  return setReaction(req, context, true);
+}
+
+/** Remove a reaction. Idempotent. */
+export function DELETE(req: Request, context: Context) {
+  return setReaction(req, context, false);
 }

@@ -26,6 +26,8 @@ export const CRITICAL_DATABASE_TABLES = [
   "ecosystem_partnerships",
   "sales_prospects",
   "rate_limit_buckets",
+  "profile_follows",
+  "profile_reactions",
 ] as const;
 
 export interface DatabaseHealthReport {

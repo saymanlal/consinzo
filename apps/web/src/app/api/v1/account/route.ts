@@ -15,6 +15,7 @@ import {
   getUserPasswordHashLocal,
   getUserProfileById,
   setAccountPassword,
+  setProfilePrivacy,
   updateAccountEmail,
   updateAccountWallet,
   updateUserProfileSafe,
@@ -51,8 +52,14 @@ const PasswordSchema = z.object({
   newPassword: z.string().min(8, "Password must be at least 8 characters.").max(128),
 });
 
+const PrivacySchema = z.object({
+  action: z.literal("update_privacy"),
+  isPrivate: z.boolean(),
+});
+
 const AccountActionSchema = z.discriminatedUnion("action", [
   EmailSchema,
+  PrivacySchema,
   GithubSchema,
   LinkWalletSchema,
   UnlinkWalletSchema,
@@ -89,6 +96,11 @@ export async function PATCH(req: Request) {
       const email = await updateAccountEmail(session.id, payload.email);
       const profile = await getUserProfileById(session.id);
       return NextResponse.json({ ok: true, email, profile });
+    }
+
+    if (payload.action === "update_privacy") {
+      const isPrivate = await setProfilePrivacy(session.id, payload.isPrivate);
+      return NextResponse.json({ ok: true, isPrivate });
     }
 
     if (payload.action === "update_github") {

@@ -9,6 +9,7 @@ import {
   Github,
   Globe,
   Linkedin,
+  Lock,
   MapPin,
   Trophy,
 } from "lucide-react";
@@ -20,9 +21,10 @@ import { PortfolioOwnerActions } from "@/components/portfolio-owner-bar";
 import { ProfileSocialActions } from "@/components/profile-social-actions";
 import { getAchievementMeta } from "@/lib/achievements";
 import { getAvatarPreset } from "@/lib/avatars";
-import { getPublicDeveloperPortfolio } from "@/lib/data-adapter";
+import { getProfileSocialGraph, getPublicDeveloperPortfolio } from "@/lib/data-adapter";
 import { getHandleExtensionMeta } from "@/lib/handle-extensions";
 import { SITE } from "@/lib/site";
+import { resolveSocialViewer } from "@/lib/social-viewer";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { badge } = await searchParams;
   const portfolio = await getPublicDeveloperPortfolio(username);
   if (!portfolio) return { title: "Developer not found", robots: { index: false } };
+  if (portfolio.restricted) {
+    return {
+      title: `${portfolio.displayName} (@${portfolio.username}${portfolio.handleExtension || ""})`,
+      description: `This ${SITE.name} profile is private.`,
+      robots: { index: false, follow: false },
+    };
+  }
 
   const sharedBadge =
     badge && portfolio.achievements.some((a) => a.achievementId === badge)
@@ -77,8 +86,56 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function PublicDeveloperProfilePage({ params, searchParams }: Props) {
   const { username } = await params;
   const { badge } = await searchParams;
-  const portfolio = await getPublicDeveloperPortfolio(username);
+  const viewer = await resolveSocialViewer();
+  const portfolio = await getPublicDeveloperPortfolio(username, viewer.session?.id);
   if (!portfolio) notFound();
+
+  if (portfolio.restricted) {
+    const restrictedExt = getHandleExtensionMeta(portfolio.handleExtension);
+    return (
+      <DarkBand aurora={false}>
+        <div className="mx-auto flex min-h-screen max-w-4xl flex-col items-center border-x border-white/10 bg-[#09090B] px-5 pt-24 text-center">
+          <Avatar
+            username={portfolio.username}
+            displayName={portfolio.displayName}
+            avatarUrl={portfolio.avatarUrl}
+            className="h-24 w-24 text-2xl"
+          />
+          <h1 className="mt-5 text-xl font-bold tracking-tight text-white sm:text-2xl">
+            {portfolio.displayName}
+          </h1>
+          <p className="font-mono text-sm text-zinc-400">
+            @{portfolio.username}
+            {restrictedExt ? (
+              <span className="font-semibold text-cyan-300">{restrictedExt.ext}</span>
+            ) : null}
+          </p>
+          <div className="mt-8 flex max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-7">
+            <span className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/5">
+              <Lock className="h-5 w-5 text-zinc-300" />
+            </span>
+            <h2 className="text-sm font-semibold text-white">This profile is private</h2>
+            <p className="text-xs leading-relaxed text-zinc-400">
+              Only {portfolio.displayName} can see their verified builds, badges, followers and
+              reactions.
+            </p>
+          </div>
+        </div>
+      </DarkBand>
+    );
+  }
+
+  // Counters already came with the portfolio; only the viewer's own state is looked up here.
+  const social = await getProfileSocialGraph(
+    portfolio.id,
+    viewer.session?.id,
+    viewer.reactorKey,
+    {
+      followers_count: portfolio.followersCount,
+      following_count: portfolio.followingCount,
+      reaction_counts: portfolio.reactionCounts,
+    }
+  );
 
   const locationLabel = [portfolio.city, portfolio.country].filter(Boolean).join(", ");
   const extMeta = getHandleExtensionMeta(portfolio.handleExtension);
@@ -186,6 +243,12 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
               @{portfolio.username}
               {extMeta ? <span className="text-cyan-300 font-semibold">{extMeta.ext}</span> : null}
             </p>
+            {portfolio.isPrivate && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[11px] font-medium text-amber-100">
+                <Lock className="h-3 w-3" />
+                Private profile: only you can see this page
+              </p>
+            )}
           </div>
 
           {portfolio.bio && (
@@ -262,9 +325,13 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
               badgeCount: portfolio.achievements.length,
               streakDays: portfolio.streak.currentDays,
             }}
-            initialFollowersCount={portfolio.followersCount}
-            initialFollowingCount={portfolio.followingCount}
-            initialReactionCounts={portfolio.reactionCounts}
+            initialState={{
+              ...social,
+              viewer: {
+                isAuthenticated: Boolean(viewer.session),
+                isSelf: viewer.session?.id === portfolio.id,
+              },
+            }}
           />
         </div>
 
