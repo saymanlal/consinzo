@@ -1,3 +1,4 @@
+import { ActivityHeatmap } from "@/components/activity-heatmap";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -358,6 +359,13 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
             canShare={viewer.session?.id === portfolio.id}
           />
         </div>
+
+        <ActivityHeatmap
+          activity={portfolio.activity}
+          streak={portfolio.streak}
+          owner={viewer.session?.id === portfolio.id}
+          className="border-t border-white/10"
+        />
 
         {/* Sharp Architectural Columns for Verified Completions & Competitions */}
         <div className="grid border-t border-white/10 lg:grid-cols-[1.45fr_0.85fr] lg:divide-x lg:divide-white/10">

@@ -34,6 +34,8 @@ export {
   type ProfileSocialGraph,
 } from "./social";
 
+import { buildActivityCalendar, emptyActivityCalendar, type ActivityCalendar } from "./activity";
+
 export interface StreakStats {
   currentDays: number;
   longestDays: number;
@@ -1297,6 +1299,7 @@ export async function getUserDashboardState(userId: string): Promise<{
   achievements: Array<{ achievementId: string; awardedAt: string }>;
   bookmarks: string[];
   streak: StreakStats;
+  activity: ActivityCalendar;
 }> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
@@ -1318,6 +1321,10 @@ export async function getUserDashboardState(userId: string): Promise<{
           .eq("user_id", userId)
           .eq("passed", true),
       ]);
+
+    const passDates = (subDateRows ?? []).map((s: Record<string, unknown>) =>
+      String(s.created_at ?? "")
+    );
 
     return {
       unlocks: (unlockRows ?? []).map((r: Record<string, unknown>) => {
@@ -1346,22 +1353,23 @@ export async function getUserDashboardState(userId: string): Promise<{
           return chal?.slug ?? "";
         })
         .filter(Boolean),
-      streak: computeStreakStats(
-        (subDateRows ?? []).map((s: Record<string, unknown>) => String(s.created_at ?? ""))
-      ),
+      streak: computeStreakStats(passDates),
+      activity: buildActivityCalendar(passDates),
     };
   }
 
   const db = readDb();
+  const localPassDates = db.submissions
+    .filter((s) => s.userId === userId && s.passed)
+    .map((s) => s.createdAt);
   return {
     unlocks: db.unlocks.filter((u) => u.userId === userId),
     achievements: db.achievements
       .filter((a) => a.userId === userId)
       .map((a) => ({ achievementId: a.achievementId, awardedAt: a.awardedAt })),
     bookmarks: db.bookmarks.filter((b) => b.userId === userId).map((b) => b.challengeSlug),
-    streak: computeStreakStats(
-      db.submissions.filter((s) => s.userId === userId && s.passed).map((s) => s.createdAt)
-    ),
+    streak: computeStreakStats(localPassDates),
+    activity: buildActivityCalendar(localPassDates),
   };
 }
 
@@ -1505,6 +1513,7 @@ export interface PublicDeveloperPortfolio {
   challengesCompleted: number;
   securityMissionsCompleted: number;
   streak: StreakStats;
+  activity: ActivityCalendar;
   joinedAt: string;
   followersCount: number;
   followingCount: number;
@@ -1541,6 +1550,7 @@ function restrictedPortfolio(identity: {
     challengesCompleted: 0,
     securityMissionsCompleted: 0,
     streak: { currentDays: 0, longestDays: 0 },
+    activity: emptyActivityCalendar(),
     followersCount: 0,
     followingCount: 0,
     reactionCounts: emptyReactionCounts(),
@@ -1613,6 +1623,10 @@ export async function getPublicDeveloperPortfolio(
 
     const authMeta = (authFallback?.data?.user?.user_metadata ?? {}) as Record<string, unknown>;
 
+    const passDates = (subDateRows ?? []).map((s: Record<string, unknown>) =>
+      String(s.created_at ?? "")
+    );
+
     return {
       id: String(profile.id),
       username: profile.username,
@@ -1633,9 +1647,8 @@ export async function getPublicDeveloperPortfolio(
       totalPoints: profile.total_points ?? 0,
       challengesCompleted: profile.challenges_completed ?? 0,
       securityMissionsCompleted: profile.security_missions_completed ?? 0,
-      streak: computeStreakStats(
-        (subDateRows ?? []).map((s: Record<string, unknown>) => String(s.created_at ?? ""))
-      ),
+      streak: computeStreakStats(passDates),
+      activity: buildActivityCalendar(passDates),
       joinedAt: profile.created_at,
       followersCount: social.followersCount,
       followingCount: social.followingCount,
@@ -1697,6 +1710,10 @@ export async function getPublicDeveloperPortfolio(
       category: c.manifest.category,
     }));
 
+  const userPassDates = db.submissions
+    .filter((s) => s.userId === user.id && s.passed)
+    .map((s) => s.createdAt);
+
   return {
     id: user.id,
     username: user.username,
@@ -1713,9 +1730,8 @@ export async function getPublicDeveloperPortfolio(
     totalPoints: user.totalPoints,
     challengesCompleted: user.challengesCompleted,
     securityMissionsCompleted: user.securityMissionsCompleted,
-    streak: computeStreakStats(
-      db.submissions.filter((s) => s.userId === user.id && s.passed).map((s) => s.createdAt)
-    ),
+    streak: computeStreakStats(userPassDates),
+    activity: buildActivityCalendar(userPassDates),
     joinedAt: user.createdAt,
     followersCount: social.followersCount,
     followingCount: social.followingCount,

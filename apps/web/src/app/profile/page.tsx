@@ -1,5 +1,7 @@
 "use client";
 
+import { ActivityHeatmap } from "@/components/activity-heatmap";
+import type { ActivityCalendar } from "@/lib/activity";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,6 +58,7 @@ interface MeData {
   } | null;
   achievements?: Array<{ achievementId: string; awardedAt: string }>;
   streak?: { currentDays: number; longestDays: number };
+  activity?: ActivityCalendar;
 }
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -392,6 +395,13 @@ export default function ProfilePage() {
             </p>
           )}
         </div>
+
+        <ActivityHeatmap
+          activity={data?.activity}
+          streak={data?.streak}
+          owner
+          className="border-t border-white/10"
+        />
 
         {/* X-style Segmented Profile Tabs */}
         <div role="tablist" aria-label="Profile sections" className="flex border-y border-white/10">
