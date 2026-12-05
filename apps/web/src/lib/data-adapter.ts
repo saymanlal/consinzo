@@ -221,22 +221,40 @@ async function resolveSupabaseChallengeId(slug: string): Promise<string | null> 
   return inserted.id as string;
 }
 
-export async function getUserProfileById(userId: string): Promise<PublicProfileView | null> {
+/** The parts of a Supabase auth user (or of verified JWT claims) a profile view needs. */
+export interface KnownAuthUser {
+  email?: string | null;
+  phone?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+  app_metadata?: Record<string, unknown> | null;
+}
+
+/**
+ * Loads a profile with its roles in one parallel batch.
+ *
+ * Pass `knownAuth` when the caller already holds the auth user (sign-in response or
+ * verified session claims): the auth admin lookup, the slowest of the three calls, is then
+ * skipped entirely.
+ */
+export async function getUserProfileById(
+  userId: string,
+  knownAuth?: KnownAuthUser
+): Promise<PublicProfileView | null> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .maybeSingle();
+    const [{ data: profile }, { data: roleRows }, authUser] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("user_roles").select("roles(name)").eq("user_id", userId),
+      knownAuth
+        ? Promise.resolve(knownAuth)
+        : supabase.auth.admin
+            .getUserById(userId)
+            .then((res) => (res.data?.user ?? null) as KnownAuthUser | null)
+            .catch(() => null),
+    ]);
     if (!profile) return null;
-
-    const { data: authData } = await supabase.auth.admin.getUserById(userId);
-    const { data: roleRows } = await supabase
-      .from("user_roles")
-      .select("roles(name)")
-      .eq("user_id", userId);
+    const authData = { user: authUser };
 
     const roles: RoleName[] =
       (roleRows ?? [])
@@ -272,7 +290,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
       walletAddress: profile.wallet_address ?? undefined,
       phone: profile.phone ?? authData?.user?.phone ?? undefined,
       authProvider:
-        profile.auth_provider ?? authData?.user?.app_metadata?.provider ?? undefined,
+        profile.auth_provider ?? (authData?.user?.app_metadata?.provider as string | undefined) ?? undefined,
       isPrivate: profile.is_private === true,
     };
   }

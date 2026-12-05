@@ -2,7 +2,11 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { RoleName } from "@consinzo/shared";
 import { ConsinzoError } from "@consinzo/shared";
-import { getUserProfileById } from "./data-adapter";
+import {
+  getUserProfileById,
+  type KnownAuthUser,
+  type PublicProfileView,
+} from "./data-adapter";
 import { getServerEnv } from "./env";
 import { readDb, writeDb, type StoredUser } from "./store";
 import { getSupabaseAdminClient, getSupabaseServerAuthClient } from "./supabase";
@@ -73,28 +77,41 @@ export function toSessionUser(u: StoredUser): SessionUser {
   };
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+/**
+ * Verified identity of the caller in Supabase mode.
+ *
+ * `getClaims` checks the session JWT's signature locally against the project's cached
+ * signing keys, so an authenticated request costs no round trip to the auth server.
+ * (Projects still on a shared-secret JWT fall back to a server check inside the SDK.)
+ */
+async function getSupabaseAuthIdentity(): Promise<(KnownAuthUser & { id: string }) | null> {
+  const supabaseAuth = await getSupabaseServerAuthClient();
+  if (!supabaseAuth) return null;
+  try {
+    const { data, error } = await supabaseAuth.auth.getClaims();
+    const claims = data?.claims;
+    if (error || !claims?.sub) return null;
+    return {
+      id: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : null,
+      phone: typeof claims.phone === "string" ? claims.phone : null,
+      user_metadata: (claims.user_metadata ?? null) as Record<string, unknown> | null,
+      app_metadata: (claims.app_metadata ?? null) as Record<string, unknown> | null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The signed-in user's full profile, or null. One parallel database batch in Supabase mode. */
+export async function getSessionProfile(): Promise<PublicProfileView | null> {
   const env = getServerEnv();
   if (env.isSupabaseConfigured) {
-    const supabaseAuth = await getSupabaseServerAuthClient();
-    if (supabaseAuth) {
-      const {
-        data: { user },
-      } = await supabaseAuth.auth.getUser();
-      if (user) {
-        const profile = await getUserProfileById(user.id);
-        if (profile) {
-          return {
-            id: profile.id,
-            email: profile.email || user.email || "",
-            username: profile.username,
-            displayName: profile.displayName,
-            roles: profile.roles,
-          };
-        }
-      }
-      return null;
-    }
+    const identity = await getSupabaseAuthIdentity();
+    if (!identity) return null;
+    const profile = await getUserProfileById(identity.id, identity);
+    if (!profile) return null;
+    return { ...profile, email: profile.email || identity.email || "" };
   }
 
   const cookieStore = await cookies();
@@ -102,9 +119,19 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!token) return null;
   const verified = verifySessionToken(token);
   if (!verified) return null;
-  const db = readDb();
-  const user = db.users.find((u) => u.id === verified.userId);
-  return user ? toSessionUser(user) : null;
+  return getUserProfileById(verified.userId);
+}
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const profile = await getSessionProfile();
+  if (!profile) return null;
+  return {
+    id: profile.id,
+    email: profile.email,
+    username: profile.username,
+    displayName: profile.displayName,
+    roles: profile.roles,
+  };
 }
 
 export async function requireSessionUser(): Promise<SessionUser> {
@@ -166,6 +193,18 @@ export function createUserAccount(input: {
   return user;
 }
 
+let cachedDeveloperRoleId: string | null = null;
+
+/** The `developer` role id never changes, so it is looked up once per server instance. */
+async function getDeveloperRoleId(): Promise<string | null> {
+  if (cachedDeveloperRoleId) return cachedDeveloperRoleId;
+  const admin = getSupabaseAdminClient();
+  if (!admin) return null;
+  const { data } = await admin.from("roles").select("id").eq("name", "developer").maybeSingle();
+  if (data?.id) cachedDeveloperRoleId = String(data.id);
+  return cachedDeveloperRoleId;
+}
+
 export async function registerSupabaseAccount(input: {
   email: string;
   username: string;
@@ -181,11 +220,10 @@ export async function registerSupabaseAccount(input: {
   const normEmail = input.email.trim().toLowerCase();
   const normUsername = input.username.trim().toLowerCase();
 
-  const { data: existingUsername } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("username", normUsername)
-    .maybeSingle();
+  const [{ data: existingUsername }, devRoleId] = await Promise.all([
+    admin.from("profiles").select("id").eq("username", normUsername).maybeSingle(),
+    getDeveloperRoleId(),
+  ]);
   if (existingUsername) {
     throw new ConsinzoError("USERNAME_EXISTS", "This username is already taken.", 409);
   }
@@ -211,20 +249,13 @@ export async function registerSupabaseAccount(input: {
     display_name: input.displayName.trim(),
   });
 
-  const { data: devRole } = await admin
-    .from("roles")
-    .select("id")
-    .eq("name", "developer")
-    .maybeSingle();
-  if (devRole?.id) {
-    await admin.from("user_roles").insert({
-      user_id: created.user.id,
-      role_id: devRole.id,
-    });
-  }
-
-  // Sign in so SSR cookies are set on response
-  await authClient.auth.signInWithPassword({ email: normEmail, password: input.password });
+  // The role grant and the sign-in (which sets the SSR cookies) do not depend on each other.
+  await Promise.all([
+    devRoleId
+      ? admin.from("user_roles").insert({ user_id: created.user.id, role_id: devRoleId })
+      : Promise.resolve(),
+    authClient.auth.signInWithPassword({ email: normEmail, password: input.password }),
+  ]);
 
   return {
     id: created.user.id,
@@ -438,13 +469,9 @@ export async function ensureSupabaseProfile(
     throw new ConsinzoError("PROFILE_CREATE_FAILED", "Could not create your profile.", 500);
   }
 
-  const { data: devRole } = await admin
-    .from("roles")
-    .select("id")
-    .eq("name", "developer")
-    .maybeSingle();
-  if (devRole?.id) {
-    await admin.from("user_roles").insert({ user_id: authUser.id, role_id: devRole.id });
+  const devRoleId = await getDeveloperRoleId();
+  if (devRoleId) {
+    await admin.from("user_roles").insert({ user_id: authUser.id, role_id: devRoleId });
   }
 }
 

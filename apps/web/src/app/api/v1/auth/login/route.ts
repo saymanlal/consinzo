@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       if (error || !data.user) {
         throw new ConsinzoError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
       }
-      const profile = await getUserProfileById(data.user.id);
+      const profile = await getUserProfileById(data.user.id, data.user);
       return NextResponse.json({
         user: profile ?? {
           id: data.user.id,
