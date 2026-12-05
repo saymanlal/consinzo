@@ -70,7 +70,12 @@ html[data-theme="dark"] main pre:not(.cz-dark *) {
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -180,17 +185,31 @@ pre,
     animation: cz-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
   }
 
-  /* glass card with a gradient hairline that lights up on hover */
+  /* Glass card. A spotlight and a lit edge follow the pointer (see <CardFx/>); cards that
+     lead somewhere (.cz-card-hover) also lift and run a light round their border. */
   .cz-card {
+    --mx: 50%;
+    --my: 0px;
     position: relative;
     border-radius: 1rem;
     border: 1px solid var(--cz-line);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+    background:
+      radial-gradient(
+        420px circle at var(--mx) var(--my),
+        rgb(34 211 238 / calc(var(--cz-spot) * 0.11)),
+        rgb(139 92 246 / calc(var(--cz-spot) * 0.05)) 40%,
+        transparent 65%
+      ),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
     backdrop-filter: blur(10px);
     transition:
-      transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+      translate 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
       border-color 0.35s,
-      box-shadow 0.35s;
+      box-shadow 0.4s,
+      --cz-spot 0.45s;
+  }
+  .cz-card:hover {
+    --cz-spot: 1;
   }
   .cz-card::before {
     content: "";
@@ -198,22 +217,146 @@ pre,
     inset: -1px;
     border-radius: inherit;
     padding: 1px;
-    background: var(--cz-grad);
+    background: radial-gradient(
+      260px circle at var(--mx) var(--my),
+      rgba(34, 211, 238, 0.95),
+      rgba(139, 92, 246, 0.6) 45%,
+      transparent 72%
+    );
     -webkit-mask:
       linear-gradient(#000 0 0) content-box,
       linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     opacity: 0;
-    transition: opacity 0.35s;
+    transition: opacity 0.45s;
     pointer-events: none;
   }
-  .cz-card-hover:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 24px 60px -28px rgba(34, 211, 238, 0.45);
+  .cz-card:hover::before {
+    opacity: 1;
   }
-  .cz-card-hover:hover::before {
-    opacity: 0.9;
+  /* a band of light that crosses the card once as it arrives, and again on hover */
+  .cz-card-hover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      105deg,
+      transparent 42%,
+      rgba(255, 255, 255, 0.09) 50%,
+      transparent 58%
+    );
+    background-size: 280% 100%;
+    background-position: 130% 0;
+    background-repeat: no-repeat;
+    pointer-events: none;
+  }
+  .cz-card-hover.is-visible::after,
+  .is-visible > .cz-card-hover::after {
+    animation: cz-sheen 1.3s cubic-bezier(0.3, 0.6, 0.2, 1) calc(var(--cz-delay, 0ms) + 350ms) 1
+      both;
+  }
+  .cz-card.cz-card-hover:hover {
+    translate: 0 -6px;
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 28px 60px -30px rgba(34, 211, 238, 0.5),
+      0 28px 60px -34px rgba(139, 92, 246, 0.55);
+  }
+  .cz-card.cz-card-hover:hover::before {
+    background:
+      radial-gradient(
+        260px circle at var(--mx) var(--my),
+        rgba(34, 211, 238, 0.95),
+        rgba(139, 92, 246, 0.5) 45%,
+        transparent 72%
+      ),
+      conic-gradient(
+        from var(--cz-angle),
+        transparent 0deg,
+        transparent 230deg,
+        #8b5cf6 290deg,
+        #22d3ee 330deg,
+        #34d399 352deg,
+        transparent 360deg
+      );
+    animation: cz-angle 3.2s linear infinite;
+  }
+  .cz-card.cz-card-hover:hover::after {
+    animation: cz-sheen 0.9s cubic-bezier(0.3, 0.6, 0.2, 1) 1 both;
+  }
+  .cz-card-hover .lucide:not(.transition) {
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .cz-card-hover:hover .lucide:not(.transition) {
+    transform: scale(1.14) rotate(-6deg);
+  }
+
+  /* App cards (<Card/>): the same pointer light, tuned to sit on the light and dark themes. */
+  .cz-surface {
+    --mx: 50%;
+    --my: 0px;
+    position: relative;
+    background-image: radial-gradient(
+      380px circle at var(--mx) var(--my),
+      rgb(34 211 238 / calc(var(--cz-spot) * 0.07)),
+      rgb(139 92 246 / calc(var(--cz-spot) * 0.035)) 45%,
+      transparent 68%
+    );
+    transition:
+      translate 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.4s,
+      --cz-spot 0.45s;
+    animation: cz-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  /* cards in a list arrive one after another */
+  .cz-surface:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .cz-surface:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .cz-surface:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .cz-surface:nth-child(5) {
+    animation-delay: 240ms;
+  }
+  .cz-surface:nth-child(n + 6) {
+    animation-delay: 300ms;
+  }
+  /* cards that lead somewhere lift; cards you type into stay put */
+  .cz-surface:has(a):not(:has(input, textarea, select)):hover {
+    translate: 0 -4px;
+  }
+  .cz-surface:hover {
+    --cz-spot: 1;
+    box-shadow: 0 18px 44px -30px rgba(34, 211, 238, 0.55);
+  }
+  .cz-surface::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: radial-gradient(
+      240px circle at var(--mx) var(--my),
+      rgba(6, 182, 212, 0.9),
+      rgba(139, 92, 246, 0.55) 45%,
+      transparent 72%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.45s;
+    pointer-events: none;
+  }
+  .cz-surface:hover::before {
+    opacity: 1;
   }
 
   .cz-btn {
@@ -359,6 +502,259 @@ pre,
   .cz-prose p + p {
     margin-top: 0.85rem;
   }
+
+  /* ── hero console: editor + live test run inside a lit, pointer-tilted frame ── */
+  .cz-console-wrap {
+    --cz-rx: 0deg;
+    --cz-ry: 0deg;
+    --cz-gx: 50%;
+    --cz-gy: 0%;
+    position: relative;
+    perspective: 1400px;
+  }
+  .cz-console {
+    position: relative;
+    border-radius: 1.1rem;
+    background:
+      radial-gradient(
+        60% 50% at var(--cz-gx) var(--cz-gy),
+        rgba(34, 211, 238, 0.1),
+        transparent 70%
+      ),
+      linear-gradient(180deg, rgba(20, 20, 26, 0.94), rgba(10, 10, 14, 0.96));
+    backdrop-filter: blur(14px);
+    box-shadow:
+      0 40px 90px -40px rgba(0, 0, 0, 0.9),
+      0 30px 80px -50px rgba(34, 211, 238, 0.55),
+      0 30px 80px -50px rgba(139, 92, 246, 0.5);
+    transform: rotateX(var(--cz-rx)) rotateY(var(--cz-ry));
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    overflow: hidden;
+  }
+  /* a light that travels round the frame */
+  .cz-console::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--cz-angle),
+      rgba(255, 255, 255, 0.1) 0deg,
+      rgba(255, 255, 255, 0.1) 200deg,
+      #8b5cf6 265deg,
+      #22d3ee 310deg,
+      #34d399 340deg,
+      rgba(255, 255, 255, 0.1) 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: cz-angle 7s linear infinite;
+    pointer-events: none;
+  }
+  .cz-console-code {
+    background-image: linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.03) 2.5rem,
+      transparent 2.5rem
+    );
+    mask-image: linear-gradient(to right, #000 78%, transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 78%, transparent);
+  }
+  .cz-console-scan {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1.65em;
+    background: linear-gradient(to right, rgba(34, 211, 238, 0.14), transparent 70%);
+    border-left: 2px solid var(--cz-cyan);
+    animation: cz-scan 8s steps(8) infinite;
+  }
+  .cz-console-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 0.45rem 0.45rem 0 0;
+    padding: 0.35rem 0.7rem;
+    color: #71717a;
+  }
+  .cz-console-tab.is-active {
+    background: rgba(255, 255, 255, 0.06);
+    color: #e4e4e7;
+    box-shadow: inset 0 -1px 0 var(--cz-cyan);
+  }
+  .cz-console-prompt {
+    background: var(--cz-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-weight: 700;
+  }
+  .cz-console-pass {
+    border-radius: 0.3rem;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    background: rgba(52, 211, 153, 0.12);
+    padding: 0 0.4rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+    color: #6ee7b7;
+  }
+  .cz-console-verified {
+    margin-top: 0.3rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    background: linear-gradient(90deg, rgba(52, 211, 153, 0.16), rgba(34, 211, 238, 0.06));
+    padding: 0.3rem 0.6rem;
+    color: #a7f3d0;
+    box-shadow: 0 0 28px -8px rgba(52, 211, 153, 0.6);
+  }
+  .cz-console-log {
+    mask-image: linear-gradient(to bottom, transparent, #000 1.1rem);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.1rem);
+  }
+  .cz-console-row {
+    animation: cz-row-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .cz-console-live {
+    background: var(--cz-cyan);
+    animation: cz-blink 1s steps(1) infinite;
+  }
+  .cz-console-stage {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.4rem;
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: #52525b;
+    transition: color 0.4s;
+  }
+  @media (max-width: 639px) {
+    .cz-console-stage {
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.5625rem;
+    }
+  }
+  .cz-console-stage + .cz-console-stage {
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .cz-console-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: var(--cz-grad);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .cz-console-stage.is-done::after {
+    transform: scaleX(1);
+  }
+  .cz-console-stage.is-active::after {
+    transform: scaleX(0.45);
+  }
+  .cz-console-stage-dot {
+    display: grid;
+    width: 1.1rem;
+    height: 1.1rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition:
+      background-color 0.4s,
+      border-color 0.4s,
+      color 0.4s;
+  }
+  .cz-console-stage.is-active {
+    color: #e4e4e7;
+  }
+  .cz-console-stage.is-active .cz-console-stage-dot {
+    border-color: var(--cz-cyan);
+    color: var(--cz-cyan);
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.6);
+  }
+  .cz-console-stage.is-done {
+    color: #a7f3d0;
+  }
+  .cz-console-stage.is-done .cz-console-stage-dot {
+    border-color: transparent;
+    background: var(--cz-mint);
+    color: #052e1b;
+  }
+  .cz-console-float {
+    position: absolute;
+    z-index: 3;
+    align-items: center;
+    gap: 0.7rem;
+    border-radius: 0.9rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(14, 14, 18, 0.82);
+    backdrop-filter: blur(12px);
+    padding: 0.7rem 0.9rem;
+    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.9);
+    right: -1.5rem;
+    top: 5.4rem;
+    animation: cz-float 7s ease-in-out infinite;
+  }
+  .cz-console-bar {
+    background: var(--cz-grad);
+    transform-origin: left;
+    transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@property --cz-spot {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes cz-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes cz-sheen {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+@property --cz-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes cz-angle {
+  to {
+    --cz-angle: 360deg;
+  }
+}
+@keyframes cz-scan {
+  to {
+    transform: translateY(800%);
+  }
+}
+@keyframes cz-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
 }
 
 @keyframes cz-drift-a {
@@ -420,8 +816,16 @@ pre,
   .cz-orb-ring,
   .cz-orb-core,
   .cz-marquee-track,
-  .cz-caret {
+  .cz-caret,
+  .cz-console::before,
+  .cz-console-scan,
+  .cz-console-row,
+  .cz-console-live,
+  .cz-console-float {
     animation: none !important;
+  }
+  .cz-console {
+    transition: none;
   }
   .cz-reveal {
     opacity: 1;
@@ -429,8 +833,24 @@ pre,
     transition: none;
   }
   .cz-card,
-  .cz-btn {
+  .cz-surface,
+  .cz-btn,
+  .cz-card-hover .lucide {
     transition: none;
+  }
+  .cz-card::before,
+  .cz-card::after {
+    animation: none !important;
+  }
+  .cz-card.cz-card-hover:hover {
+    translate: none;
+  }
+  .cz-card-hover:hover .lucide:not(.transition) {
+    transform: none;
+  }
+  .cz-surface {
+    animation: none !important;
+    translate: none !important;
   }
 }
 
