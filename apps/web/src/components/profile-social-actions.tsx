@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Image as ImageIcon, Loader2, Share2, UserCheck, UserPlus } from "lucide-react";
+import { Check, Image as ImageIcon, Loader2, Share2, UserCheck, UserPlus } from "lucide-react";
 import { ProfileConnectionsDialog } from "@/components/profile-connections-dialog";
 import { ShareDialog } from "@/components/share-dialog";
 import type { ShareSubject } from "@/lib/share";
@@ -28,6 +28,29 @@ const REACTION_UI: Array<{ kind: ProfileReactionKind; emoji: string; label: stri
 
 const LIVE_REFRESH_MS = 20_000;
 
+/** Clipboard API first; a hidden field and the legacy copy command where it is unavailable. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+    }
+  }
+}
+
 const EMPTY_STATE: SocialState = {
   followersCount: 0,
   followingCount: 0,
@@ -41,8 +64,9 @@ const EMPTY_STATE: SocialState = {
 };
 
 /**
- * Follow button, follower / following counters (which open the lists), reactions, and share
- * actions for a profile.
+ * Follow button, follower / following counters (which open the lists), the single-choice
+ * reaction row, and share actions for a profile. Visitors get a share-link button; the owner
+ * gets the post and profile-card composers.
  *
  * When the page already resolved the social state on the server it passes `initialState`
  * and nothing is fetched on mount. Follow and reaction clicks update the UI immediately and
@@ -74,7 +98,8 @@ export function ProfileSocialActions({
   const ready = Boolean(data);
 
   const [followBusy, setFollowBusy] = useState(false);
-  const [busyReactions, setBusyReactions] = useState<ReadonlySet<ProfileReactionKind>>(new Set());
+  const [reactionBusy, setReactionBusy] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareMode, setShareMode] = useState<"post" | "card" | null>(null);
   const [listKind, setListKind] = useState<ConnectionKind | null>(null);
@@ -120,32 +145,52 @@ export function ProfileSocialActions({
     setFollowBusy(false);
   }
 
+  /** One reaction per visitor: picking another kind moves it, picking the same one clears it. */
   async function toggleReaction(kind: ProfileReactionKind) {
-    if (!ready || state.viewer.isSelf || busyReactions.has(kind)) return;
+    if (!ready || state.viewer.isSelf || reactionBusy) return;
     const active = !state.reactions.viewerReactions.includes(kind);
-    const delta = active ? 1 : -1;
-    setBusyReactions((prev) => new Set(prev).add(kind));
+    setReactionBusy(true);
     await mutate(
-      (prev) => ({
-        ...prev,
-        reactions: {
-          counts: {
-            ...prev.reactions.counts,
-            [kind]: Math.max(0, prev.reactions.counts[kind] + delta),
+      (prev) => {
+        const counts = { ...prev.reactions.counts };
+        for (const held of prev.reactions.viewerReactions) {
+          counts[held] = Math.max(0, counts[held] - 1);
+        }
+        if (active) counts[kind] += 1;
+        return {
+          ...prev,
+          reactions: {
+            counts,
+            total: Object.values(counts).reduce((a, b) => a + b, 0),
+            viewerReactions: active ? [kind] : [],
           },
-          total: Math.max(0, prev.reactions.total + delta),
-          viewerReactions: active
-            ? [...prev.reactions.viewerReactions, kind]
-            : prev.reactions.viewerReactions.filter((k) => k !== kind),
-        },
-      }),
+        };
+      },
       () => requestReaction(username, kind, active)
     );
-    setBusyReactions((prev) => {
-      const next = new Set(prev);
-      next.delete(kind);
-      return next;
-    });
+    setReactionBusy(false);
+  }
+
+  useEffect(() => {
+    if (!linkCopied) return;
+    const timer = window.setTimeout(() => setLinkCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [linkCopied]);
+
+  /** Hands the profile link to the device share sheet where there is one, else copies it. */
+  async function shareLink() {
+    const url = `${window.location.origin}/u/${username}`;
+    const touch = window.matchMedia?.("(pointer: coarse)").matches;
+    if (touch && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: `${subject.displayName} on CONSINZO`, url });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+    if (await copyText(url)) setLinkCopied(true);
+    else setError(`Could not copy automatically. The link is ${url}`);
   }
 
   const counterButton =
@@ -201,7 +246,28 @@ export function ProfileSocialActions({
             </button>
           )}
 
-{state.viewer.isSelf && (
+          {ready && !state.viewer.isSelf && (
+            <button
+              type="button"
+              onClick={() => void shareLink()}
+              aria-label="Share profile link"
+              title="Share or copy this profile's link"
+              className={`cz-focus inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition ${
+                linkCopied
+                  ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-200"
+                  : "border-white/15 bg-white/5 text-zinc-100 hover:border-white/35 hover:bg-white/10"
+              }`}
+            >
+              {linkCopied ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5 text-cyan-300" />
+              )}
+              <span aria-live="polite">{linkCopied ? "Link copied" : "Share"}</span>
+            </button>
+          )}
+
+          {state.viewer.isSelf && (
             <>
           <button
             type="button"
@@ -240,7 +306,7 @@ export function ProfileSocialActions({
                 own
                   ? `${item.label} reactions you received`
                   : active
-                    ? `Remove ${item.label}`
+                    ? `Remove your ${item.label} reaction`
                     : `React with ${item.label}`
               }
               onClick={() => void toggleReaction(item.kind)}

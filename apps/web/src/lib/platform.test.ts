@@ -108,6 +108,28 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     expect(pub?.hasHiddenTests).toBe(true);
   });
 
+  it("4b. Rejects profile links that are not plain web addresses", async () => {
+    currentMockUserId = signSessionToken({ userId: aliceId, exp: Date.now() + 60_000 });
+    const patch = (body: Record<string, string>) =>
+      patchProfile(
+        new Request("http://localhost/api/v1/profiles", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      );
+    for (const bad of ["javascript:alert(1)", "data:text/html,<script>1</script>", "ftp://x.y/z"]) {
+      const res = await patch({ websiteUrl: bad });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.details.fieldErrors.websiteUrl).toBeTruthy();
+    }
+    expect((await patch({ websiteUrl: "https://example.dev" })).status).toBe(200);
+    expect((await patch({ websiteUrl: "" })).status).toBe(200);
+    expect((await patch({ avatarUrl: "preset:dev-nova" })).status).toBe(200);
+    expect((await patch({ avatarUrl: "preset:bot-pixel" })).status).toBe(200);
+    expect((await patch({ avatarUrl: "" })).status).toBe(200);
+  });
+
   it("4. Prevents users from mutating their own scores via profile PATCH", async () => {
     currentMockUserId = signSessionToken({ userId: aliceId, exp: Date.now() + 60_000 });
     const req = new Request("http://localhost/api/v1/profiles", {
@@ -450,6 +472,21 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
       expect(reactJson.reactions.counts.fire).toBe(1);
       expect(reactJson.reactions.viewerReactions).toContain("fire");
     }
+
+    // A visitor holds one reaction per profile: choosing heart replaces fire
+    const heartReq = (method: string) =>
+      new Request("http://localhost/api/v1/profiles/alice_dev/reactions", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reaction: "heart" }),
+      });
+    const switched = await (await addReactionRoute(heartReq("PUT"), aliceCtx())).json();
+    expect(switched.reactions.counts).toMatchObject({ fire: 0, heart: 1 });
+    expect(switched.reactions.viewerReactions).toEqual(["heart"]);
+    expect(switched.reactions.total).toBe(1);
+    const switchedBack = await (await addReactionRoute(reactionReq("PUT"), aliceCtx())).json();
+    expect(switchedBack.reactions.counts).toMatchObject({ fire: 1, heart: 0 });
+    expect(switchedBack.reactions.viewerReactions).toEqual(["fire"]);
 
     const unreactFire = await removeReactionRoute(reactionReq("DELETE"), aliceCtx());
     const unreactJson = await unreactFire.json();

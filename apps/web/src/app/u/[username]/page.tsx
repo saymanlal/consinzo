@@ -23,6 +23,7 @@ import { getAchievementMeta } from "@/lib/achievements";
 import { getAvatarPreset } from "@/lib/avatars";
 import { getProfileSocialGraph, getPublicDeveloperPortfolio } from "@/lib/data-adapter";
 import { getHandleExtensionMeta } from "@/lib/handle-extensions";
+import { safeWebUrl } from "@/lib/safe-url";
 import { SITE } from "@/lib/site";
 import { resolveSocialViewer } from "@/lib/social-viewer";
 
@@ -137,6 +138,12 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
     }
   );
 
+  const links = {
+    github: safeWebUrl(portfolio.githubUrl),
+    linkedin: safeWebUrl(portfolio.linkedinUrl),
+    x: safeWebUrl(portfolio.xUrl),
+    website: safeWebUrl(portfolio.websiteUrl),
+  };
   const locationLabel = [portfolio.city, portfolio.country].filter(Boolean).join(", ");
   const extMeta = getHandleExtensionMeta(portfolio.handleExtension);
   const preset = getAvatarPreset(portfolio.avatarUrl);
@@ -191,9 +198,9 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
             </div>
 
             <div className="flex flex-wrap items-center gap-2 sm:pt-3">
-              {portfolio.githubUrl && (
+              {links.github && (
                 <a
-                  href={portfolio.githubUrl}
+                  href={links.github}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
@@ -201,9 +208,9 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
                   <Github className="h-3.5 w-3.5" /> GitHub
                 </a>
               )}
-              {portfolio.linkedinUrl && (
+              {links.linkedin && (
                 <a
-                  href={portfolio.linkedinUrl}
+                  href={links.linkedin}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
@@ -211,9 +218,9 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
                   <Linkedin className="h-3.5 w-3.5" /> LinkedIn
                 </a>
               )}
-              {portfolio.xUrl && (
+              {links.x && (
                 <a
-                  href={portfolio.xUrl}
+                  href={links.x}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
@@ -221,9 +228,9 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
                   <ExternalLink className="h-3.5 w-3.5" /> X
                 </a>
               )}
-              {portfolio.websiteUrl && (
+              {links.website && (
                 <a
-                  href={portfolio.websiteUrl}
+                  href={links.website}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
@@ -252,7 +259,7 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
           </div>
 
           {portfolio.bio && (
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-200">
+            <p className="mt-3 max-w-2xl whitespace-pre-line break-words text-sm leading-relaxed text-zinc-200">
               {portfolio.bio}
             </p>
           )}

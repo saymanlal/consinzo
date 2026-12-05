@@ -1,8 +1,10 @@
 import React from "react";
+import { HumanAvatarArt, RobotAvatarArt } from "@/components/avatar-characters";
 import type { AvatarPreset } from "@/lib/avatars";
 
 /**
- * Shared server-and-client pure SVG renderer for all 28 Web3 / Developer / Security presets.
+ * Shared server-and-client pure SVG renderer for every avatar preset: people, robots, and
+ * the Web3 / developer / security emblems.
  * Set `forOg` in Satori/ImageResponse contexts so text-free vector badges are drawn reliably.
  */
 export function AvatarPresetSvg({
@@ -60,6 +62,9 @@ export function AvatarPresetSvg({
         strokeOpacity="0.24"
         strokeWidth="1.2"
       />
+
+      {preset.motif === "human" && <HumanAvatarArt preset={preset} />}
+      {preset.motif === "robot" && <RobotAvatarArt preset={preset} />}
 
       {preset.motif === "eth-diamond" && (
         <g>
