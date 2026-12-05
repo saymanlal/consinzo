@@ -45,11 +45,23 @@ export function Button({
   );
 }
 
+export type BadgeShape = "cut" | "pill" | "flag" | "slant" | "bracket";
+
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   tone?: "neutral" | "blue" | "green" | "amber" | "red";
+  /** Defaults to the shape that goes with the tone, so each kind of label reads differently. */
+  shape?: BadgeShape;
 }
 
-export function Badge({ className, tone = "neutral", ...props }: BadgeProps) {
+const BADGE_SHAPE_FOR_TONE: Record<NonNullable<BadgeProps["tone"]>, BadgeShape> = {
+  neutral: "bracket",
+  blue: "cut",
+  green: "pill",
+  amber: "slant",
+  red: "flag",
+};
+
+export function Badge({ className, tone = "neutral", shape, ...props }: BadgeProps) {
   const tones: Record<NonNullable<BadgeProps["tone"]>, string> = {
     neutral: "bg-zinc-100 text-zinc-800 border-zinc-200",
     blue: "bg-blue-50 text-blue-800 border-blue-200",
@@ -60,7 +72,8 @@ export function Badge({ className, tone = "neutral", ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium",
+        "cz-chip border",
+        `cz-chip-${shape ?? BADGE_SHAPE_FOR_TONE[tone]}`,
         tones[tone],
         className
       )}

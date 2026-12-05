@@ -3,13 +3,9 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, CheckCircle2, Clock } from "lucide-react";
+import { BookOpen, Clock } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
-import {
-  ACADEMY_TRACK_LABELS,
-  type AcademyCourse,
-  type AcademyTrackType,
-} from "@/lib/academy";
+import { ACADEMY_TRACK_LABELS, type AcademyCourse, type AcademyTrackType } from "@/lib/academy";
 
 export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }) {
   const [trackFilter, setTrackFilter] = useState<"all" | AcademyTrackType>("all");
@@ -37,7 +33,7 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
         <button
           type="button"
           onClick={() => setTrackFilter("all")}
-          className={`rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+          className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
             trackFilter === "all"
               ? "border-slate-900 bg-slate-900 text-white"
               : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
@@ -51,7 +47,7 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
               key={key}
               type="button"
               onClick={() => setTrackFilter(key)}
-              className={`rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+              className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                 trackFilter === key
                   ? "border-slate-900 bg-slate-900 text-white"
                   : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
@@ -63,113 +59,76 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
         )}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filtered.map((course) => {
           const allSlugs = course.modules.flatMap((m) => m.challengeSlugs);
           const completedCount = allSlugs.filter((s) => passedSlugs.has(s)).length;
-          const pct = allSlugs.length > 0 ? Math.round((completedCount / allSlugs.length) * 100) : 0;
+          const pct =
+            allSlugs.length > 0 ? Math.round((completedCount / allSlugs.length) * 100) : 0;
+          const lessonCount = course.modules.reduce((acc, m) => acc + m.lessons.length, 0);
 
           return (
-            <Card key={course.slug} className="p-6 flex flex-col justify-between space-y-5">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
-                    <Badge tone="neutral">{course.ecosystemId}</Badge>
-                  </div>
+            <Card key={course.slug} className="flex flex-col p-5">
+              <div className="flex items-center justify-between gap-2">
+                <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
+                {pct === 100 ? (
+                  <Badge tone="green">Completed</Badge>
+                ) : (
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
                     <Clock className="h-3 w-3" />
                     {course.durationLabel ?? `~${course.estimatedHours}h`}
                   </span>
-                </div>
-
-                <h2 className="mt-3 text-lg font-semibold text-zinc-950">
-                  <Link href={`/academy/${course.slug}`} className="hover:text-blue-700">
-                    {course.title}
-                  </Link>
-                </h2>
-                <div className="mt-1 font-mono text-[11px] text-zinc-500">
-                  {course.language} · {course.difficulty}
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-zinc-600">{course.description}</p>
-
-                {(course.hasTheoryAssessment || course.guidedProjects?.length) && (
-                  <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px] text-blue-800">
-                    <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5">
-                      {course.modules.reduce((acc, m) => acc + m.lessons.length, 0)} Tutor Lessons
-                    </span>
-                    {course.totalTheoryQuestions ? (
-                      <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5">
-                        {course.totalTheoryQuestions} Theory Qs
-                      </span>
-                    ) : null}
-                    {course.guidedProjects?.length ? (
-                      <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5">
-                        {course.guidedProjects.length} Projects
-                      </span>
-                    ) : null}
-                  </div>
                 )}
-
-                {course.prerequisites.length > 0 && (
-                  <div className="mt-3 text-[11px] text-zinc-500">
-                    Prerequisites:{" "}
-                    <span className="font-mono text-zinc-700">
-                      {course.prerequisites
-                        .map((pre) => courses.find((c) => c.slug === pre)?.title ?? pre)
-                        .join(", ")}
-                    </span>
-                  </div>
-                )}
-
-                <div className="mt-4">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
-                    <span>Verified Progress</span>
-                    <span>
-                      {completedCount}/{allSlugs.length} challenges ({pct}%)
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                    <div
-                      className="h-full bg-emerald-600 transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                    Modules ({course.modules.length})
-                  </div>
-                  {course.modules.map((mod) => (
-                    <div
-                      key={mod.id}
-                      className="flex items-center justify-between rounded border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs"
-                    >
-                      <span className="truncate font-medium text-zinc-800">{mod.title}</span>
-                      <span className="font-mono text-[11px] text-zinc-500 shrink-0 ml-2">
-                        {mod.challengeSlugs.filter((s) => passedSlugs.has(s)).length}/
-                        {mod.challengeSlugs.length}
-                      </span>
-                    </div>
-                  ))}
-                </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-100 pt-3 text-xs">
+              <h2 className="mt-3 text-base font-semibold text-zinc-950">
+                <Link href={`/academy/${course.slug}`} className="hover:text-violet-700">
+                  {course.title}
+                </Link>
+              </h2>
+              <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">
+                {course.description}
+              </p>
+
+              <dl className="mt-4 grid grid-cols-3 divide-x divide-zinc-200 rounded-xl border border-zinc-200 text-center">
+                {[
+                  { label: "Modules", value: course.modules.length },
+                  { label: "Lessons", value: lessonCount },
+                  { label: "Challenges", value: allSlugs.length },
+                ].map((stat) => (
+                  <div key={stat.label} className="px-2 py-2">
+                    <dd className="font-mono text-sm font-semibold text-zinc-950">{stat.value}</dd>
+                    <dt className="text-[10px] uppercase tracking-wider text-zinc-500">
+                      {stat.label}
+                    </dt>
+                  </div>
+                ))}
+              </dl>
+
+              <p className="mt-3 font-mono text-[11px] text-zinc-500">
+                {course.language} · {course.difficulty}
+              </p>
+
+              <div className="mt-auto pt-4">
+                <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                  <span>
+                    {completedCount}/{allSlugs.length} passed
+                  </span>
+                  <span>{pct}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
                 <Link
                   href={`/academy/${course.slug}`}
-                  className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:underline"
+                  className="cz-mini cz-mini-solid mt-4 w-full justify-center"
                 >
                   <BookOpen className="h-3.5 w-3.5" />
-                  Open Course &amp; Quizzes
+                  {completedCount > 0 && pct < 100 ? "Continue course" : "Open course"}
                 </Link>
-                {pct === 100 && (
-                  <Badge tone="green">
-                    <CheckCircle2 className="mr-1 h-3 w-3" />
-                    Completed
-                  </Badge>
-                )}
               </div>
             </Card>
           );
