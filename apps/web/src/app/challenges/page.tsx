@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { BookOpen, Compass, Cpu, Layers, Shield, Sparkles, Trophy } from "lucide-react";
+import { Compass } from "lucide-react";
 import { pageMetadata } from "@/lib/site";
 import { listPublishedChallenges } from "@/lib/challenges";
 import { ChallengeCatalogueClient } from "@/components/challenge-catalogue";
@@ -18,49 +17,6 @@ export default function ChallengesPage() {
   const ecosystemCount = new Set(challenges.map((c) => c.ecosystem)).size;
   const languageCount = new Set(challenges.map((c) => c.language)).size;
   const securityCount = challenges.filter((c) => c.is_security_mission).length;
-  const multiLanguageCount = challenges.filter(
-    (c) => (c.language_variants?.length ?? 0) > 0
-  ).length;
-  const beginnerCount = challenges.filter((c) => c.difficulty === "beginner").length;
-
-  const quickRoutes = [
-    {
-      href: "/challenges?difficulty=beginner&sort=easiest",
-      icon: Sparkles,
-      title: "Beginner Route",
-      detail: `${beginnerCount} entry-level exercises`,
-    },
-    {
-      href: "/challenges?kind=security",
-      icon: Shield,
-      title: "Security Exercises",
-      detail: `${securityCount} exploit & patch labs`,
-    },
-    {
-      href: "/challenges?kind=multi-language",
-      icon: Layers,
-      title: "Multi-Language",
-      detail: `${multiLanguageCount} cross-runtime variants`,
-    },
-    {
-      href: "/ecosystems",
-      icon: Cpu,
-      title: "Explore Ecosystems",
-      detail: `${ecosystemCount} active networks`,
-    },
-    {
-      href: "/academy",
-      icon: BookOpen,
-      title: "Learning Paths",
-      detail: "Structured tracks",
-    },
-    {
-      href: "/competitions",
-      icon: Trophy,
-      title: "Competitions",
-      detail: "Timed engineering sprints",
-    },
-  ];
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-6">
@@ -71,11 +27,11 @@ export default function ChallengesPage() {
             CONSINZO SolveDeck
           </div>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-zinc-950">
-            SolveDeck Engineering Workspace
+            SolveDeck
           </h1>
           <p className="mt-1 text-sm text-zinc-600">
-            Validated smart contract and protocol engineering challenges with starter projects,
-            real compiler diagnostics, public test suites, and server-isolated evaluation.
+            Pick a challenge, write the contract, run the tests. Your code is compiled and checked
+            for real.
           </p>
         </div>
 
@@ -97,25 +53,6 @@ export default function ChallengesPage() {
             <dd className="font-mono text-lg font-semibold text-zinc-950">{securityCount}</dd>
           </div>
         </dl>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        {quickRoutes.map((route) => {
-          const Icon = route.icon;
-          return (
-            <Link
-              key={route.title}
-              href={route.href}
-              className="group rounded-lg border border-zinc-200 bg-white p-3.5 transition-colors hover:border-zinc-400"
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-950">
-                <Icon className="h-3.5 w-3.5 text-blue-700 dark:text-cyan-400" />
-                {route.title}
-              </div>
-              <p className="mt-1 text-[11px] text-zinc-500">{route.detail}</p>
-            </Link>
-          );
-        })}
       </div>
 
       <GuestNotice />

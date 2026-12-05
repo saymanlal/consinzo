@@ -138,11 +138,10 @@ export default function CompetitionsPage() {
             Competitions, Teams &amp; Leaderboards
           </div>
           <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-            Engineering Sprints &amp; Security Contests
+            Competitions
           </h1>
           <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-            Time-bounded smart contract engineering and security tournaments backed by server-verified
-            timestamps, team rosters, and immutable submission scores.
+            Timed contests, solo or with a team. Every score is checked on the server.
           </p>
         </div>
         <Link

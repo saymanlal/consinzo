@@ -38,12 +38,12 @@ export default function EcosystemsPage() {
           Ecosystem Hub
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Blockchain Ecosystems, VMs & Verified Toolchains
+          Ecosystems
         </h1>
         <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          {ECOSYSTEM_REGISTRY.length} core curriculum ecosystems, {DISCOVERY_ECOSYSTEM_REGISTRY.length}{" "}
-          extended discovery networks, and {LANGUAGE_REGISTRY.length} smart-contract and protocol
-          languages. Every runtime capability is explicitly verified and gated.
+          {ECOSYSTEM_REGISTRY.length} blockchains you can learn here, {DISCOVERY_ECOSYSTEM_REGISTRY.length}{" "}
+          more to explore, and {LANGUAGE_REGISTRY.length} languages. We show exactly what runs today
+          and what does not yet.
         </p>
       </div>
 
