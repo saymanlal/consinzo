@@ -26,6 +26,8 @@ const REACTION_UI: Array<{ kind: ProfileReactionKind; emoji: string; label: stri
   { kind: "bolt", emoji: "⚡", label: "Cracked" },
 ];
 
+const LIVE_REFRESH_MS = 20_000;
+
 const EMPTY_STATE: SocialState = {
   followersCount: 0,
   followingCount: 0,
@@ -63,6 +65,10 @@ export function ProfileSocialActions({
     queryKey: key,
     queryFn: () => fetchSocialState(username),
     initialData: initialState,
+    // Keep counters live while the tab is in view; each poll is a constant-time read.
+    refetchInterval: LIVE_REFRESH_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
   const state = data ?? EMPTY_STATE;
   const ready = Boolean(data);
@@ -115,7 +121,7 @@ export function ProfileSocialActions({
   }
 
   async function toggleReaction(kind: ProfileReactionKind) {
-    if (!ready || busyReactions.has(kind)) return;
+    if (!ready || state.viewer.isSelf || busyReactions.has(kind)) return;
     const active = !state.reactions.viewerReactions.includes(kind);
     const delta = active ? 1 : -1;
     setBusyReactions((prev) => new Set(prev).add(kind));
@@ -195,6 +201,8 @@ export function ProfileSocialActions({
             </button>
           )}
 
+{state.viewer.isSelf && (
+            <>
           <button
             type="button"
             onClick={() => setShareMode("post")}
@@ -212,24 +220,36 @@ export function ProfileSocialActions({
             <ImageIcon className="h-3.5 w-3.5 text-cyan-300" />
             <span>Profile Card</span>
           </button>
+            </>
+          )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
         {REACTION_UI.map((item) => {
           const active = state.reactions.viewerReactions.includes(item.kind);
+          const own = state.viewer.isSelf;
           return (
             <button
               key={item.kind}
               type="button"
+              disabled={own}
               aria-pressed={active}
               aria-label={`${item.label}: ${state.reactions.counts[item.kind]}`}
-              title={active ? `Remove ${item.label}` : `React with ${item.label}`}
+              title={
+                own
+                  ? `${item.label} reactions you received`
+                  : active
+                    ? `Remove ${item.label}`
+                    : `React with ${item.label}`
+              }
               onClick={() => void toggleReaction(item.kind)}
-              className={`cz-focus inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                active
-                  ? "border-cyan-400/60 bg-cyan-400/15 text-white shadow-[0_0_16px_-4px_rgba(34,211,238,0.45)]"
-                  : "border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
+              className={`cz-focus inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                own
+                  ? "cursor-default border-white/10 bg-white/[0.03] text-zinc-300"
+                  : active
+                    ? "cursor-pointer border-cyan-400/60 bg-cyan-400/15 text-white shadow-[0_0_16px_-4px_rgba(34,211,238,0.45)]"
+                    : "cursor-pointer border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
               }`}
             >
               <span aria-hidden>{item.emoji}</span>

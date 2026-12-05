@@ -129,7 +129,7 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
   const social = await getProfileSocialGraph(
     portfolio.id,
     viewer.session?.id,
-    viewer.reactorKey,
+    viewer.session?.id === portfolio.id ? undefined : viewer.reactorKey,
     {
       followers_count: portfolio.followersCount,
       following_count: portfolio.followingCount,
@@ -348,6 +348,7 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
             }}
             earned={portfolio.achievements}
             highlightId={badge}
+            canShare={viewer.session?.id === portfolio.id}
           />
         </div>
 

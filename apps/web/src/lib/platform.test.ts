@@ -459,6 +459,16 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     // Signed-out visitors cannot follow
     const anonFollow = await followRoute(followReq("PUT"), aliceCtx());
     expect(anonFollow.status).toBe(401);
+
+    // Nobody can follow or react to their own profile
+    currentVisitorCookie = null;
+    currentMockUserId = signSessionToken({ userId: aliceId, exp: Date.now() + 60_000 });
+    const selfFollow = await followRoute(followReq("PUT"), aliceCtx());
+    expect(selfFollow.status).toBe(400);
+    expect((await selfFollow.json()).error.code).toBe("CANNOT_FOLLOW_SELF");
+    const selfReact = await addReactionRoute(reactionReq("PUT"), aliceCtx());
+    expect(selfReact.status).toBe(400);
+    expect((await selfReact.json()).error.code).toBe("CANNOT_REACT_SELF");
   });
 
   it("11. Lists followers and following with cursor paging and viewer follow state", async () => {

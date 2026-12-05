@@ -22,6 +22,7 @@ import { getSupabaseAdminClient } from "./supabase";
 export {
   PROFILE_REACTION_KINDS,
   getProfileSocialGraph,
+  getProfileSocialState,
   listProfileConnections,
   setProfileFollow,
   setProfilePrivacy,

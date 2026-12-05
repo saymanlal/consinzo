@@ -36,10 +36,13 @@ export function BadgeShowcase({
   profile,
   earned,
   highlightId,
+  canShare = true,
 }: {
   profile: ShowcaseProfile;
   earned: Array<{ achievementId: string; awardedAt: string }>;
   highlightId?: string;
+  /** Share actions are for the profile's owner; visitors can only look. */
+  canShare?: boolean;
 }) {
   const [filter, setFilter] = useState<FilterTab>("all");
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -110,10 +113,11 @@ export function BadgeShowcase({
           </div>
           <p className="mt-0.5 text-xs text-zinc-400">
             {earnedMap.size} of {sortedIds.length} unlocked across Core, Rare, Epic, Streak, and
-            Legend tiers. Select any crest to preview or share.
+            Legend tiers. Select any crest to preview{canShare ? " or share" : ""}.
           </p>
         </div>
 
+{canShare && (
         <button
           type="button"
           onClick={() => setSharing({})}
@@ -122,6 +126,7 @@ export function BadgeShowcase({
           <Share2 className="h-3.5 w-3.5" />
           Share profile card
         </button>
+        )}
       </div>
 
       {/* X-style hairline underline filter strip */}
@@ -226,6 +231,7 @@ export function BadgeShowcase({
                         <Eye className="h-3 w-3" />
                         Preview
                       </button>
+{canShare && (
                       <button
                         type="button"
                         onClick={() => setSharing({ badgeId: id })}
@@ -234,6 +240,7 @@ export function BadgeShowcase({
                         <Share2 className="h-3 w-3" />
                         Share
                       </button>
+                      )}
                     </div>
                   </>
                 ) : (
