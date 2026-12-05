@@ -4,7 +4,11 @@
  * - Unicode Mathematical Sans-Serif Bold on headings ONLY (zero markdown `**` or `__`).
  * - Zero `--`, em-dashes (`—`), or en-dashes (`–`).
  * - Facts sourced strictly from verified profile / badge metrics.
+ * - No hashtags. Every caption credits the official CONSINZO account instead.
  */
+
+/** The official CONSINZO account, mentioned at the end of every drafted caption. */
+export const CONSINZO_SOCIAL_HANDLE = "@consinzoislive";
 export type SharePlatformId =
   | "x"
   | "linkedin"
@@ -25,8 +29,6 @@ export interface SharePlatform {
   /** Recommended image card ratio when attaching the badge PNG. */
   defaultImageFormat: "landscape" | "square";
   mediaHint: string;
-  /** Whether hashtags are idiomatic on this network. */
-  hashtags: boolean;
   /** Builds the web composer URL. */
   compose: (text: string, url: string, title: string) => string;
 }
@@ -40,7 +42,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 3000,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 PNG + Auto OG Preview",
-    hashtags: true,
     compose: (text, url) =>
       `https://www.linkedin.com/feed/?shareActive=true&text=${e(`${text}\n\n${url}`)}`,
   },
@@ -50,7 +51,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 280,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 PNG + Auto Card",
-    hashtags: true,
     compose: (text, url) => `https://x.com/intent/post?text=${e(text)}&url=${e(url)}`,
   },
   {
@@ -59,7 +59,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 2200,
     defaultImageFormat: "square",
     mediaHint: "1080x1080 Square Badge PNG",
-    hashtags: true,
     compose: () => "https://www.instagram.com/",
   },
   {
@@ -68,7 +67,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 300,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 PNG (Image Post) + Link Preview",
-    hashtags: false,
     compose: (_text, url, title) => `https://www.reddit.com/submit?url=${e(url)}&title=${e(title)}`,
   },
   {
@@ -77,7 +75,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 320,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 PNG + Cast Embed",
-    hashtags: false,
     compose: (text, url) => `https://warpcast.com/~/compose?text=${e(text)}&embeds[]=${e(url)}`,
   },
   {
@@ -86,7 +83,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 300,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 PNG + Card",
-    hashtags: true,
     compose: (text, url) => `https://bsky.app/intent/compose?text=${e(`${text}\n${url}`)}`,
   },
   {
@@ -95,7 +91,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 500,
     defaultImageFormat: "square",
     mediaHint: "1080x1080 Square PNG + Link",
-    hashtags: false,
     compose: (text, url) => `https://www.threads.net/intent/post?text=${e(`${text}\n\n${url}`)}`,
   },
   {
@@ -104,7 +99,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 500,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 PNG",
-    hashtags: true,
     compose: (text, url) => `https://hey.xyz/?text=${e(text)}&url=${e(url)}`,
   },
   {
@@ -113,7 +107,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 1024,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 Photo + Caption",
-    hashtags: false,
     compose: (text, url) => `https://t.me/share/url?url=${e(url)}&text=${e(text)}`,
   },
   {
@@ -122,7 +115,6 @@ export const SHARE_PLATFORMS: SharePlatform[] = [
     limit: 1000,
     defaultImageFormat: "landscape",
     mediaHint: "1200x630 Image + Caption",
-    hashtags: false,
     compose: (text, url) => `https://wa.me/?text=${e(`${text}\n\n${url}`)}`,
   },
 ];
@@ -178,6 +170,11 @@ export function sanitizeSocialCopy(input: string): string {
     .trim();
 }
 
+/** Drops any #hashtag, so no caption can carry one whatever the copy says. */
+function stripHashtags(input: string): string {
+  return input.replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "$1").replace(/[ \t]{2,}/g, " ").trim();
+}
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function statsLine(s: ShareSubject): string {
@@ -189,21 +186,6 @@ function statsLine(s: ShareSubject): string {
   if (s.totalPoints > 0) parts.push(`${s.totalPoints.toLocaleString("en-US")} verified points`);
   if (s.streakDays && s.streakDays >= 2) parts.push(`${s.streakDays}d active streak`);
   return parts.join(" · ");
-}
-
-function hashtagsFor(s: ShareSubject): string {
-  const tags = ["#Web3Engineering", "#SmartContracts"];
-  if (s.badge?.track === "Security" || (!s.badge && s.securityMissionsCompleted > 0)) {
-    tags.push("#Web3Security");
-  } else if (s.badge?.track === "DeFi") {
-    tags.push("#DeFi");
-  } else if (s.badge?.track === "Ecosystem") {
-    tags.push("#NEARProtocol");
-  } else {
-    tags.push("#Solidity");
-  }
-  tags.push("#CONSINZO", "#web3");
-  return tags.join(" ");
 }
 
 function headingLine(s: ShareSubject, compact: boolean): string {
@@ -225,7 +207,7 @@ function headingLine(s: ShareSubject, compact: boolean): string {
   );
 }
 
-/** Non-AI platform-marketing copy body before hashtags/URL. */
+/** Non-AI platform-marketing copy body before the mention and URL. */
 function body(s: ShareSubject, tone: CaptionTone, platform: SharePlatform): string {
   const stats = statsLine(s);
   const compact = platform.limit <= 340;
@@ -398,15 +380,12 @@ export function buildCaption(
   url: string
 ): string {
   const platform = SHARE_PLATFORMS.find((p) => p.id === platformId) ?? SHARE_PLATFORMS[0]!;
-  const tags = platform.hashtags ? hashtagsFor(subject) : "";
+  const mention = CONSINZO_SOCIAL_HANDLE;
   // X shortens any https URL to 23 characters via t.co; reserve link budget across platforms.
   const urlCost = (platformId === "x" ? 23 : url.length) + 2;
-  const tagCost = tags ? tags.length + 2 : 0;
-  const maxBody = Math.max(24, platform.limit - urlCost - tagCost);
-  const cleanBody = sanitizeSocialCopy(body(subject, tone, platform));
-  const clamped = sliceSafe(cleanBody, maxBody);
-  const combined = tags ? `${clamped}\n\n${tags}` : clamped;
-  return sanitizeSocialCopy(combined);
+  const maxBody = Math.max(24, platform.limit - urlCost - (mention.length + 2));
+  const cleanBody = stripHashtags(sanitizeSocialCopy(body(subject, tone, platform)));
+  return `${sliceSafe(cleanBody, maxBody)}\n\n${mention}`;
 }
 
 /** Builds Reddit link/image post headline strictly under Reddit's 300-char title limit, zero `--` or `**`. */

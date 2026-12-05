@@ -93,9 +93,15 @@ describe("Share captions & badge formatting", () => {
   });
 
   it("supports LinkedIn, X, Instagram, Reddit, and composer links cleanly", () => {
-    expect(buildCaption(base, "x", "proud", url)).toContain("#web3");
-    expect(buildCaption(base, "instagram", "proud", url)).toContain("#Web3Engineering");
-    expect(buildCaption(base, "farcaster", "proud", url)).not.toContain("#");
+    for (const platform of SHARE_PLATFORMS) {
+      for (const tone of CAPTION_TONES) {
+        for (const shareKind of ["post", "card"] as const) {
+          const caption = buildCaption({ ...base, shareKind }, platform.id, tone.id, url);
+          expect(caption).not.toContain("#");
+          expect(caption.endsWith("@consinzoislive")).toBe(true);
+        }
+      }
+    }
 
     const title = buildShareTitle(base);
     expect(title.length).toBeLessThanOrEqual(300);
