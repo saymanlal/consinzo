@@ -268,7 +268,8 @@ export async function registerSupabaseAccount(input: {
 
 // ───────────────────────── Additional sign-in methods ─────────────────────────
 
-const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+/** Local-mode sessions last 30 days and are renewed while the account stays in use. */
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /** Domain used for placeholder emails of wallet accounts in Supabase. Not deliverable. */
 export const SYNTHETIC_EMAIL_DOMAIN = "@wallet.consinzo.invalid";

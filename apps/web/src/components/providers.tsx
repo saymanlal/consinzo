@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthCache } from "@/components/auth-cache";
 import { CardFx } from "@/components/card-fx";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -27,6 +28,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <ThemeProvider>
         <I18nProvider>{children}</I18nProvider>
         <CardFx />
+        <AuthCache />
       </ThemeProvider>
     </QueryClientProvider>
   );

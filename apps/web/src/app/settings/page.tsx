@@ -11,6 +11,7 @@ import {
   Github,
   Globe2,
   KeyRound,
+  LogOut,
   Lock,
   Mail,
   Palette,
@@ -66,6 +67,17 @@ export default function SettingsPage() {
     },
   });
   const user = data?.user ?? null;
+
+  const [signingOut, setSigningOut] = useState(false);
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await fetch("/api/v1/auth/logout", { method: "POST" });
+    } finally {
+      queryClient.setQueryData(["auth-me"], { user: null });
+      window.location.assign("/");
+    }
+  }
 
   // Email
   const [emailInput, setEmailInput] = useState("");
@@ -677,6 +689,27 @@ export default function SettingsPage() {
             )}
           </Card>
         </div>
+      )}
+
+      {user && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-950">Sign out</h2>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Signed in as <span className="font-medium text-zinc-700">@{user.username}</span>. You
+              stay signed in on this device until you sign out.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={signOut}
+            disabled={signingOut}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-60"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
+        </Card>
       )}
     </div>
   );
