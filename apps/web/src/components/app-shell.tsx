@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Code2,
   Cpu,
-  ExternalLink,
   GraduationCap,
   Layers,
   LayoutDashboard,
