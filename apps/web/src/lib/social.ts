@@ -70,6 +70,8 @@ interface SocialCounters {
 interface SocialTarget {
   id: string;
   isPrivate: boolean;
+  /** Raw profile row in Supabase mode, reused so counters are not read twice. */
+  row: Row | undefined;
   /** Present when the profile row carries the denormalised counters. */
   counters: SocialCounters | null;
 }
@@ -151,12 +153,13 @@ async function resolveTarget(
     return {
       id: String(row.id),
       isPrivate: row.is_private === true,
+      row,
       counters: readSocialCounters(row),
     };
   }
   const user = readDb().users.find((u) => u.username === norm);
   if (!user) throw new ConsinzoError("NOT_FOUND", "Profile not found.", 404);
-  return { id: user.id, isPrivate: user.isPrivate === true, counters: null };
+  return { id: user.id, isPrivate: user.isPrivate === true, row: undefined, counters: null };
 }
 
 /** Fallback for a database that has the social tables (0010) but not the counters (0012). */
@@ -278,6 +281,27 @@ export async function getProfileSocialGraph(
   }
 }
 
+/**
+ * Social state for a profile addressed by username: one profile read plus the viewer's two
+ * primary-key probes, all the polling endpoint needs.
+ */
+export async function getProfileSocialState(
+  targetUsername: string,
+  viewerUserId?: string,
+  viewerReactorKey?: string
+): Promise<ProfileSocialGraph & { targetUserId: string }> {
+  const supabase = supabaseOrNull();
+  const target = await resolveTarget(supabase, targetUsername);
+  if (target.isPrivate && viewerUserId !== target.id) throw profilePrivate();
+  const graph = await getProfileSocialGraph(
+    target.id,
+    viewerUserId,
+    viewerUserId === target.id ? undefined : viewerReactorKey,
+    target.row
+  );
+  return { ...graph, targetUserId: target.id };
+}
+
 /** Awards the community badge once a profile has gathered enough followers and reactions. */
 async function awardCommunityBadge(
   supabase: SupabaseClient | null,
@@ -286,11 +310,17 @@ async function awardCommunityBadge(
 ) {
   if (graph.followersCount + graph.reactions.total < COMMUNITY_BADGE_THRESHOLD) return;
   if (supabase) {
-    await supabase
+    // Not awaited: the click's response must not wait on a badge write. The upsert is
+    // idempotent and is attempted again on every later follow or reaction.
+    void supabase
       .from("user_achievements")
       .upsert(
         { user_id: userId, achievement_id: COMMUNITY_BADGE_ID },
         { onConflict: "user_id,achievement_id", ignoreDuplicates: true }
+      )
+      .then(
+        () => undefined,
+        () => undefined
       );
     return;
   }
@@ -310,10 +340,13 @@ async function awardCommunityBadge(
 export async function setProfileFollow(
   followerUserId: string,
   targetUsername: string,
-  follow: boolean
+  follow: boolean,
+  precheck?: Promise<unknown>
 ): Promise<ProfileSocialGraph> {
   const supabase = supabaseOrNull();
-  const target = await resolveTarget(supabase, targetUsername);
+  // `precheck` (the rate limiter) runs alongside the target lookup; both must pass
+  // before anything is written.
+  const [target] = await Promise.all([resolveTarget(supabase, targetUsername), precheck]);
   if (target.id === followerUserId) {
     throw new ConsinzoError("CANNOT_FOLLOW_SELF", "You cannot follow your own profile.", 400);
   }
@@ -366,11 +399,15 @@ export async function setProfileReaction(
   reactorKey: string,
   reaction: ProfileReactionKind,
   active: boolean,
-  viewerUserId?: string
+  viewerUserId?: string,
+  precheck?: Promise<unknown>
 ): Promise<ProfileSocialGraph> {
   const supabase = supabaseOrNull();
-  const target = await resolveTarget(supabase, targetUsername);
-  if (active && target.isPrivate && viewerUserId !== target.id) throw profilePrivate();
+  const [target] = await Promise.all([resolveTarget(supabase, targetUsername), precheck]);
+  if (viewerUserId === target.id) {
+    throw new ConsinzoError("CANNOT_REACT_SELF", "You cannot react to your own profile.", 400);
+  }
+  if (active && target.isPrivate) throw profilePrivate();
 
   if (supabase) {
     const { error } = active
@@ -406,7 +443,7 @@ export async function setProfileReaction(
     }
   }
 
-  if (target.isPrivate && viewerUserId !== target.id) return emptyGraph();
+  if (target.isPrivate) return emptyGraph();
 
   const graph = await getProfileSocialGraph(target.id, viewerUserId, reactorKey);
   if (active) await awardCommunityBadge(supabase, target.id, graph);

@@ -19,13 +19,13 @@ async function setReaction(req: Request, context: Context, active: boolean) {
     const { username } = await context.params;
     const { reaction } = ReactionSchema.parse(await req.json());
     const viewer = await resolveSocialViewer(true);
-    await enforceSocialWriteLimit(req, viewer);
     const graph = await setProfileReaction(
       username,
       viewer.reactorKey!,
       reaction as (typeof PROFILE_REACTION_KINDS)[number],
       active,
-      viewer.session?.id
+      viewer.session?.id,
+      enforceSocialWriteLimit(req, viewer)
     );
     return persistVisitor(NextResponse.json(graph), viewer);
   } catch (err) {

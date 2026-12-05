@@ -320,14 +320,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
                       >
                         <User className="h-3.5 w-3.5 text-cyan-300" />
-                        Profile &amp; Badges
-                      </Link>
-                      <Link
-                        href={`/u/${user.username}`}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
-                        Public Portfolio
+                        Profile
                       </Link>
                       <Link
                         href="/settings"

@@ -22,6 +22,7 @@ import { getSupabaseAdminClient } from "./supabase";
 export {
   PROFILE_REACTION_KINDS,
   getProfileSocialGraph,
+  getProfileSocialState,
   listProfileConnections,
   setProfileFollow,
   setProfilePrivacy,
@@ -220,22 +221,40 @@ async function resolveSupabaseChallengeId(slug: string): Promise<string | null> 
   return inserted.id as string;
 }
 
-export async function getUserProfileById(userId: string): Promise<PublicProfileView | null> {
+/** The parts of a Supabase auth user (or of verified JWT claims) a profile view needs. */
+export interface KnownAuthUser {
+  email?: string | null;
+  phone?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+  app_metadata?: Record<string, unknown> | null;
+}
+
+/**
+ * Loads a profile with its roles in one parallel batch.
+ *
+ * Pass `knownAuth` when the caller already holds the auth user (sign-in response or
+ * verified session claims): the auth admin lookup, the slowest of the three calls, is then
+ * skipped entirely.
+ */
+export async function getUserProfileById(
+  userId: string,
+  knownAuth?: KnownAuthUser
+): Promise<PublicProfileView | null> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .maybeSingle();
+    const [{ data: profile }, { data: roleRows }, authUser] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("user_roles").select("roles(name)").eq("user_id", userId),
+      knownAuth
+        ? Promise.resolve(knownAuth)
+        : supabase.auth.admin
+            .getUserById(userId)
+            .then((res) => (res.data?.user ?? null) as KnownAuthUser | null)
+            .catch(() => null),
+    ]);
     if (!profile) return null;
-
-    const { data: authData } = await supabase.auth.admin.getUserById(userId);
-    const { data: roleRows } = await supabase
-      .from("user_roles")
-      .select("roles(name)")
-      .eq("user_id", userId);
+    const authData = { user: authUser };
 
     const roles: RoleName[] =
       (roleRows ?? [])
@@ -271,7 +290,7 @@ export async function getUserProfileById(userId: string): Promise<PublicProfileV
       walletAddress: profile.wallet_address ?? undefined,
       phone: profile.phone ?? authData?.user?.phone ?? undefined,
       authProvider:
-        profile.auth_provider ?? authData?.user?.app_metadata?.provider ?? undefined,
+        profile.auth_provider ?? (authData?.user?.app_metadata?.provider as string | undefined) ?? undefined,
       isPrivate: profile.is_private === true,
     };
   }
@@ -550,6 +569,47 @@ export async function maybeAwardSocialConnector(userId: string) {
   }
 }
 
+/**
+ * Runs `search_profiles`. A trailing handle extension ("alice.eth") is matched on the handle
+ * part, with profiles carrying that extension listed first. Returns null when the function
+ * is not installed.
+ */
+async function searchProfilesRpc(
+  supabase: NonNullable<ReturnType<typeof getSupabaseAdminClient>>,
+  cleaned: string,
+  limit: number
+): Promise<SearchableProfile[] | null> {
+  const dotIdx = cleaned.indexOf(".");
+  const ext = dotIdx >= 0 ? cleaned.slice(dotIdx).toLowerCase() : "";
+  const base = (dotIdx > 0 ? cleaned.slice(0, dotIdx) : dotIdx === 0 ? "" : cleaned).slice(0, 64);
+
+  const { data, error } = await supabase.rpc("search_profiles", {
+    p_query: base,
+    p_limit: ext ? Math.min(limit * 3, 50) : limit,
+  });
+  if (error) return null;
+
+  let rows = ((data as Array<Record<string, unknown>> | null) ?? []).map((p) => ({
+    username: String(p.username ?? ""),
+    handleExtension: String(p.handle_extension ?? ""),
+    displayName: String(p.display_name ?? p.username ?? ""),
+    avatarUrl: String(p.avatar_url ?? ""),
+    city: String(p.city ?? ""),
+    country: String(p.country ?? ""),
+    walletAddress: p.wallet_address ? String(p.wallet_address) : undefined,
+    totalPoints: Number(p.total_points ?? 0),
+    challengesCompleted: Number(p.challenges_completed ?? 0),
+  }));
+  if (ext) {
+    // Stable partition: same-extension profiles first, database ranking kept within each group.
+    rows = [
+      ...rows.filter((r) => r.handleExtension.toLowerCase() === ext),
+      ...rows.filter((r) => r.handleExtension.toLowerCase() !== ext),
+    ];
+  }
+  return rows.slice(0, limit);
+}
+
 export async function searchDeveloperProfiles(
   rawQuery: string,
   limit = 10
@@ -609,6 +669,11 @@ export async function searchDeveloperProfiles(
   };
 
   if (env.isSupabaseConfigured && supabase) {
+    // Preferred: one ranked, index-backed call (migration 0013) that returns only the rows
+    // shown. The multi-query path below remains for databases without the function.
+    const viaRpc = await searchProfilesRpc(supabase, cleaned, limit);
+    if (viaRpc) return viaRpc;
+
     if (!cleaned) {
       const { data } = await supabase
         .from("profiles")
