@@ -261,7 +261,8 @@ export async function getProfileSocialGraph(
         .eq("reactor_key", viewerReactorKey);
       return ((data as Row[] | null) ?? [])
         .map((r) => r.reaction as ProfileReactionKind)
-        .filter((kind) => PROFILE_REACTION_KINDS.includes(kind));
+        .filter((kind) => PROFILE_REACTION_KINDS.includes(kind))
+        .slice(0, 1);
     };
 
     const [counters, isFollowing, viewerReactions] = await Promise.all([
@@ -393,7 +394,10 @@ export async function setProfileFollow(
   return graph;
 }
 
-/** Idempotently adds or removes one reaction kind from `reactorKey` on a profile. */
+/**
+ * Idempotently sets (`active`) or clears `reactorKey`'s reaction on a profile. A visitor holds
+ * at most one reaction per profile.
+ */
 export async function setProfileReaction(
   targetUsername: string,
   reactorKey: string,
@@ -409,38 +413,55 @@ export async function setProfileReaction(
   }
   if (active && target.isPrivate) throw profilePrivate();
 
+  // One reaction per visitor per profile: choosing another kind replaces the previous one.
   if (supabase) {
-    const { error } = active
-      ? await supabase
-          .from("profile_reactions")
-          .upsert(
-            { target_user_id: target.id, reactor_key: reactorKey, reaction },
-            { onConflict: "target_user_id,reactor_key,reaction", ignoreDuplicates: true }
-          )
-      : await supabase
+    if (active) {
+      const row = { target_user_id: target.id, reactor_key: reactorKey, reaction };
+      // Atomic replace on the (target, reactor) key from migration 0014.
+      let { error } = await supabase
+        .from("profile_reactions")
+        .upsert(row, { onConflict: "target_user_id,reactor_key" });
+      if (error?.code === "42P10") {
+        // Older schema keyed on (target, reactor, kind): clear the other kinds, then add.
+        await supabase
           .from("profile_reactions")
           .delete()
           .eq("target_user_id", target.id)
           .eq("reactor_key", reactorKey)
-          .eq("reaction", reaction);
-    assertWriteOk(error);
+          .neq("reaction", reaction);
+        ({ error } = await supabase
+          .from("profile_reactions")
+          .upsert(row, {
+            onConflict: "target_user_id,reactor_key,reaction",
+            ignoreDuplicates: true,
+          }));
+      }
+      assertWriteOk(error);
+    } else {
+      const { error } = await supabase
+        .from("profile_reactions")
+        .delete()
+        .eq("target_user_id", target.id)
+        .eq("reactor_key", reactorKey)
+        .eq("reaction", reaction);
+      assertWriteOk(error);
+    }
   } else {
     const db = readDb();
-    const idx = db.reactions.findIndex(
-      (r) => r.targetUserId === target.id && r.reactorKey === reactorKey && r.reaction === reaction
-    );
-    if (active && idx < 0) {
+    const mine = (r: (typeof db.reactions)[number]) =>
+      r.targetUserId === target.id && r.reactorKey === reactorKey;
+    const before = db.reactions.length;
+    const had = db.reactions.some((r) => mine(r) && r.reaction === reaction);
+    db.reactions = db.reactions.filter((r) => !mine(r) || (active && r.reaction === reaction));
+    if (active && !had) {
       db.reactions.push({
         targetUserId: target.id,
         reactorKey,
         reaction,
         createdAt: new Date().toISOString(),
       });
-      writeDb(db);
-    } else if (!active && idx >= 0) {
-      db.reactions.splice(idx, 1);
-      writeDb(db);
     }
+    if (db.reactions.length !== before || (active && !had)) writeDb(db);
   }
 
   if (target.isPrivate) return emptyGraph();
