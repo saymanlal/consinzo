@@ -24,7 +24,8 @@ import {
   LogoOrb,
   SectionHeading,
 } from "@/components/marketing/blocks";
-import { CountUp, Reveal, TerminalDemo, type TerminalLine } from "@/components/marketing/motion";
+import { HeroConsole } from "@/components/marketing/hero-console";
+import { CountUp, Reveal, type TerminalLine } from "@/components/marketing/motion";
 import { JsonLd } from "@/components/json-ld";
 import { describeSignInMethods } from "@/lib/auth-methods";
 import { listPublishedChallenges } from "@/lib/challenges";
@@ -228,7 +229,7 @@ export default function OverviewPage() {
         <Reveal delay={200} className="relative min-w-0">
           <LogoOrb className="pointer-events-none absolute -right-10 -top-24 hidden w-72 opacity-70 lg:grid" />
           <div className="relative lg:mt-24">
-            <TerminalDemo lines={TERMINAL_LINES} title="erc20-token-vault — example run" />
+            <HeroConsole lines={TERMINAL_LINES} title="erc20-token-vault — example run" />
           </div>
         </Reveal>
       </Container>
