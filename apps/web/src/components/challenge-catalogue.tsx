@@ -398,13 +398,13 @@ export function ChallengeCatalogueClient({
                     {c.title}
                   </h2>
                 </Link>
-                <p className="mt-1.5 line-clamp-4 text-xs leading-relaxed text-zinc-600">{c.description}</p>
+                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">{c.description}</p>
 
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {c.tags.slice(0, 4).map((t) => (
+                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
+                  {c.tags.slice(0, 3).map((t) => (
                     <span
                       key={t}
-                      className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-600"
+                      className="cz-chip cz-chip-topic text-zinc-500"
                     >
                       {t}
                     </span>
@@ -420,13 +420,13 @@ export function ChallengeCatalogueClient({
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/challenges/${c.slug}`}
-                    className="rounded border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                    className="cz-mini cz-mini-ghost"
                   >
-                    Specs
+                    Details
                   </Link>
                   <Link
                     href={`/workspace/${c.slug}`}
-                    className="inline-flex items-center gap-1 rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800"
+                    className="cz-mini cz-mini-solid"
                   >
                     <Code2 className="h-3 w-3" />
                     Solve

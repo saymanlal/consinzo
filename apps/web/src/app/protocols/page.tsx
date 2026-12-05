@@ -23,11 +23,10 @@ export default function ProtocolsPage() {
           Protocol Architecture &amp; DeFi Lab
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Core Protocol Mechanics, Simulators &amp; Invariants
+          Protocol Lab
         </h1>
         <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Inspect live mathematical models, simulate DeFi edge cases and inflation attacks, and jump
-          directly into verified Consinzo protocol implementations.
+          See how DeFi protocols work by changing the numbers yourself, then build one.
         </p>
       </div>
 

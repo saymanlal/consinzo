@@ -13,7 +13,7 @@ export function DifficultyBadge({
   const meta = getDifficultyMeta(difficulty);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
+      className={`inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-2 pr-2.5 text-xs font-medium ${
         surface === "dark" ? meta.dark : meta.light
       } ${className}`}
     >

@@ -145,11 +145,11 @@ export default function SecurityArenaPage() {
           Security Arena &amp; Bug Bounty Center
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Exploit Defense, Auditing &amp; Vulnerability Research
+          Security Arena
         </h1>
         <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Reproduce real vulnerability classes in isolated sandboxes, patch vulnerable contracts
-          against adversarial tests, and submit structured audit findings for human security review.
+          Find the bug, exploit it, then fix it. Every mission is a real vulnerability in a safe
+          sandbox.
         </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3 max-w-2xl">

@@ -20,12 +20,10 @@ export default function AcademyPage() {
           Developer Academy
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Structured Engineering Courses &amp; Learning Paths
+          Academy
         </h1>
         <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Progress through prerequisite-ordered modules with lessons, interactive knowledge checks,
-          and hands-on SolveDeck challenges. Course completion is awarded exclusively from
-          server-verified challenge passes.
+          Step-by-step courses. Learn a topic, then prove it by passing real challenges.
         </p>
       </div>
 

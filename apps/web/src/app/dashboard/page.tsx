@@ -51,10 +51,9 @@ export default function DashboardPage() {
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <Card className="p-8">
           <Lock className="mx-auto h-8 w-8 text-zinc-400" />
-          <h1 className="mt-3 text-lg font-semibold text-zinc-950">Authentication Required</h1>
+          <h1 className="mt-3 text-lg font-semibold text-zinc-950">Sign in to continue</h1>
           <p className="mt-1 text-xs text-zinc-600">
-            Sign in to inspect your submission history, unlocked solutions, bookmarks, and verified
-            progression.
+            See your progress, saved challenges and unlocked solutions.
           </p>
           <Link
             href="/auth"

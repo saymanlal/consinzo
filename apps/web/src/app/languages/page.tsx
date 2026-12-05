@@ -28,11 +28,10 @@ export default function LanguagesPage() {
           Language Registry
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Smart Contract, ZK & Protocol Languages
+          Languages
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-zinc-600">
-          Each language is classified honestly by its execution role — native contract VM language,
-          WASM target, ZK circuit DSL, protocol script, or testing/off-chain SDK.
+          What each language is for: contracts, WASM, ZK circuits, scripts or testing.
         </p>
       </div>
 

@@ -46,6 +46,7 @@ export async function GET() {
     achievements: state.achievements,
     bookmarks: state.bookmarks,
     streak: state.streak,
+    activity: state.activity,
     social,
   });
 }

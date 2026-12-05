@@ -23,11 +23,10 @@ export default function KnowledgePage() {
           Curated Multi-Chain Knowledge Hub
         </div>
         <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Versioned Standards, Languages &amp; Security References
+          Knowledge Hub
         </h1>
         <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Every article tracks explicit toolchain versions, official canonical sources, and verification
-          dates across {ecosystemsCovered} supported blockchain ecosystems.
+          Short reference notes with sources and versions, covering {ecosystemsCovered} ecosystems.
         </p>
       </div>
 

@@ -23,10 +23,9 @@ export function GuestNotice() {
       <p className="flex min-w-0 items-start gap-2">
         <UserRound className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
-          <strong>You are browsing as a guest.</strong> Open any{" "}
-          {GUEST_LIMITS.TIERS.map((t) => DIFFICULTY_META[t].label).join(", ")} challenge and run
-          its public tests, up to {GUEST_LIMITS.RUNS_PER_HOUR} runs an hour. An account adds
-          hidden-suite scoring, points, badges, solutions and every difficulty.
+          <strong>Guest mode.</strong> Run public tests on{" "}
+          {GUEST_LIMITS.TIERS.map((t) => DIFFICULTY_META[t].label).join(", ")} challenges (
+          {GUEST_LIMITS.RUNS_PER_HOUR} runs an hour). Sign up to get scores, badges and every level.
         </span>
       </p>
       <Link
