@@ -87,6 +87,11 @@ export function AuthPanel() {
   const [vaultPassword, setVaultPassword] = useState("");
   const [hasInjected, setHasInjected] = useState(false);
 
+  // Have the destination ready before the form is submitted.
+  useEffect(() => {
+    router.prefetch(next);
+  }, [router, next]);
+
   useEffect(() => {
     setVaults(listVaults());
     setHasInjected(Boolean(getInjectedProvider()));
@@ -100,7 +105,8 @@ export function AuthPanel() {
   const methods = data?.methods;
 
   async function completeSignIn() {
-    await queryClient.invalidateQueries({ queryKey: ["auth-me"] });
+    // Move on at once; the account details load while the next page is already showing.
+    void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     router.push(next);
     router.refresh();
   }

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./learn-pages.css";
+@import "./explore-pages.css";
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @source "../../packages/ui/src";
 @source "../../packages/editor/src";
@@ -111,6 +112,12 @@ html[data-theme="dark"] main .bg-blue-50:not(.cz-dark *) {
 }
 html[data-theme="dark"] main .bg-cyan-50:not(.cz-dark *) {
   background-color: rgba(34, 211, 238, 0.12);
+}
+html[data-theme="dark"] main .bg-violet-50:not(.cz-dark *) {
+  background-color: rgba(139, 92, 246, 0.18);
+}
+html[data-theme="dark"] main .text-violet-900:not(.cz-dark *) {
+  color: #ddd6fe;
 }
 html[data-theme="dark"] main .border-cyan-200:not(.cz-dark *) {
   border-color: rgba(34, 211, 238, 0.35);

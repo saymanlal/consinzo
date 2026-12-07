@@ -6,6 +6,7 @@ import { Badge } from "@consinzo/ui";
 import { ACADEMY_COURSES, ACADEMY_TRACK_LABELS, getAcademyCourseBySlug } from "@/lib/academy";
 import { getPublicTheoryQuestions } from "@/lib/courses/complete-solidity-1/theory-bank";
 import { AcademyCourseDetail } from "@/components/academy-course-detail";
+import { loadCourseLessonContent } from "@/lib/courses/catalog/content";
 import { pageMetadata } from "@/lib/site";
 
 export async function generateStaticParams() {
@@ -34,6 +35,7 @@ export default async function AcademyCoursePage({
   const { slug } = await params;
   const course = getAcademyCourseBySlug(slug);
   if (!course) notFound();
+  const lessonContent = await loadCourseLessonContent(slug);
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-6">
@@ -77,6 +79,7 @@ export default async function AcademyCoursePage({
 
       <AcademyCourseDetail
         course={course}
+        lessonContent={lessonContent}
         publicTheoryQuestions={course.hasTheoryAssessment ? getPublicTheoryQuestions() : []}
       />
     </div>

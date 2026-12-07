@@ -1,8 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, CheckCircle2, ExternalLink, GitCompare, Search, XCircle } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  ExternalLink,
+  GitCompare,
+  GraduationCap,
+  Lightbulb,
+  Search,
+  Terminal,
+  XCircle,
+} from "lucide-react";
 import {
   CAPABILITY_MATRIX,
   CAPABILITY_STATUS_META,
@@ -13,21 +24,36 @@ import {
   SUPPORT_LEVEL_LABELS,
 } from "@consinzo/ecosystem-registry";
 import { Badge, Card } from "@consinzo/ui";
+import { ECOSYSTEM_OFFICIAL_SITES, ecosystemLogoPath } from "@/lib/ecosystem-links";
+import { CHAIN_GUIDES, academyCourseHref, chainStatus } from "@/components/explore/chain-guide";
+import { ReadingLevelSwitch, useReadingLevel } from "@/components/explore/reading-level";
 
 interface Props {
   challengeCounts: Record<string, number>;
   guideSlugs: Record<string, string>;
 }
 
+type StatusFilter = "all" | "live" | "lessons";
+
+const selectClass =
+  "h-9 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800";
+
 export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
+  const [level, setLevel] = useReadingLevel();
   const [query, setQuery] = useState("");
   const [languageFilter, setLanguageFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [compareA, setCompareA] = useState("ethereum-evm");
   const [compareB, setCompareB] = useState("solana");
+
+  const liveCount = ECOSYSTEM_REGISTRY.filter((e) => (challengeCounts[e.id] ?? 0) > 0).length;
 
   const filteredCore = useMemo(() => {
     const q = query.trim().toLowerCase();
     return ECOSYSTEM_REGISTRY.filter((eco) => {
+      const live = (challengeCounts[eco.id] ?? 0) > 0;
+      if (statusFilter === "live" && !live) return false;
+      if (statusFilter === "lessons" && live) return false;
       if (languageFilter !== "all") {
         const caps = CAPABILITY_MATRIX.filter((c) => c.ecosystemId === eco.id);
         const matchesCap = caps.some((c) => c.languageId === languageFilter);
@@ -35,278 +61,350 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
         if (!matchesCap && !matchesPrimary) return false;
       }
       if (!q) return true;
+      const guide = CHAIN_GUIDES[eco.id];
       return (
         eco.name.toLowerCase().includes(q) ||
         eco.shortName.toLowerCase().includes(q) ||
         eco.architectureNotes.toLowerCase().includes(q) ||
-        eco.primaryLanguages.some((l) => l.toLowerCase().includes(q))
+        eco.primaryLanguages.some((l) => l.toLowerCase().includes(q)) ||
+        Boolean(guide && `${guide.tagline} ${guide.what} ${guide.goodFor}`.toLowerCase().includes(q))
       );
     });
-  }, [query, languageFilter]);
+  }, [query, languageFilter, statusFilter, challengeCounts]);
 
   const filteredDiscovery = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return DISCOVERY_ECOSYSTEM_REGISTRY.filter((eco) => {
-      if (languageFilter !== "all" && !eco.primaryLanguages.includes(languageFilter)) {
+    if (statusFilter === "live") return [];
+    return DISCOVERY_ECOSYSTEM_REGISTRY.filter((net) => {
+      if (
+        languageFilter !== "all" &&
+        !net.primaryLanguages.some((l) => l.toLowerCase() === languageFilter)
+      ) {
         return false;
       }
       if (!q) return true;
       return (
-        eco.name.toLowerCase().includes(q) ||
-        eco.family.toLowerCase().includes(q) ||
-        eco.vm.toLowerCase().includes(q) ||
-        eco.summary.toLowerCase().includes(q)
+        net.name.toLowerCase().includes(q) ||
+        net.family.toLowerCase().includes(q) ||
+        net.vm.toLowerCase().includes(q) ||
+        net.summary.toLowerCase().includes(q) ||
+        net.primaryLanguages.some((l) => l.toLowerCase().includes(q))
       );
     });
-  }, [query, languageFilter]);
+  }, [query, languageFilter, statusFilter]);
 
-  const ecoA = ECOSYSTEM_REGISTRY.find((e) => e.id === compareA) ?? ECOSYSTEM_REGISTRY[0];
-  const ecoB = ECOSYSTEM_REGISTRY.find((e) => e.id === compareB) ?? ECOSYSTEM_REGISTRY[1];
-  const profileA = ecoA ? ECOSYSTEM_ARCHITECTURE_PROFILES[ecoA.id] : undefined;
-  const profileB = ecoB ? ECOSYSTEM_ARCHITECTURE_PROFILES[ecoB.id] : undefined;
+  const ecoA = ECOSYSTEM_REGISTRY.find((e) => e.id === compareA);
+  const ecoB = ECOSYSTEM_REGISTRY.find((e) => e.id === compareB);
+  const profileA = ECOSYSTEM_ARCHITECTURE_PROFILES[compareA];
+  const profileB = ECOSYSTEM_ARCHITECTURE_PROFILES[compareB];
+
+  const compareRows: Array<{ label: string; hint: string; a: string; b: string; plain?: boolean }> =
+    ecoA && ecoB
+      ? [
+          {
+            label: "In one line",
+            hint: "what it is",
+            a: CHAIN_GUIDES[ecoA.id]?.tagline ?? ecoA.architectureNotes,
+            b: CHAIN_GUIDES[ecoB.id]?.tagline ?? ecoB.architectureNotes,
+            plain: true,
+          },
+          {
+            label: "You write",
+            hint: "the programming language",
+            a: ecoA.primaryLanguages.join(", "),
+            b: ecoB.primaryLanguages.join(", "),
+            plain: true,
+          },
+          {
+            label: "Code it here?",
+            hint: "challenges on this site",
+            a: chainStatus(challengeCounts[ecoA.id] ?? 0).label,
+            b: chainStatus(challengeCounts[ecoB.id] ?? 0).label,
+            plain: true,
+          },
+          {
+            label: "Mostly used for",
+            hint: "typical apps",
+            a: CHAIN_GUIDES[ecoA.id]?.goodFor ?? "—",
+            b: CHAIN_GUIDES[ecoB.id]?.goodFor ?? "—",
+            plain: true,
+          },
+          {
+            label: "Virtual machine",
+            hint: "the engine that runs the code",
+            a: profileA?.vm ?? "—",
+            b: profileB?.vm ?? "—",
+          },
+          {
+            label: "Account model",
+            hint: "how ownership is recorded",
+            a: profileA?.accountModel ?? "—",
+            b: profileB?.accountModel ?? "—",
+          },
+          {
+            label: "Storage model",
+            hint: "where data lives",
+            a: profileA?.storageModel ?? "—",
+            b: profileB?.storageModel ?? "—",
+          },
+          {
+            label: "Security model",
+            hint: "what you must check yourself",
+            a: profileA?.securityModel ?? "—",
+            b: profileB?.securityModel ?? "—",
+          },
+          {
+            label: "Support level",
+            hint: "what this site can run",
+            a: `Level ${ecoA.supportLevel}: ${SUPPORT_LEVEL_LABELS[ecoA.supportLevel].name}`,
+            b: `Level ${ecoB.supportLevel}: ${SUPPORT_LEVEL_LABELS[ecoB.supportLevel].name}`,
+          },
+        ]
+      : [];
+  const visibleCompareRows = level === "simple" ? compareRows.filter((r) => r.plain) : compareRows;
 
   return (
-    <div className="mt-6 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-4">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search ecosystems, VMs, or languages..."
-            aria-label="Search ecosystems"
-            className="h-9 w-full rounded border border-zinc-200 bg-zinc-50 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:outline-none"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-12">
+      {/* ── find a chain ── */}
+      <section className="space-y-5">
+        <div className="cz-xbar">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search a chain, a language or a use, e.g. payments"
+              aria-label="Search blockchains"
+              className="h-9 w-full rounded-md border border-zinc-300 bg-white pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-violet-600 focus:outline-none"
+            />
+          </div>
           <select
             value={languageFilter}
             onChange={(e) => setLanguageFilter(e.target.value)}
             aria-label="Filter by programming language"
-            className="h-9 rounded border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-800 focus:border-blue-600 focus:outline-none"
+            className={`${selectClass} sm:w-52`}
           >
-            <option value="all">All Languages ({LANGUAGE_REGISTRY.length})</option>
+            <option value="all">Any language ({LANGUAGE_REGISTRY.length})</option>
             {LANGUAGE_REGISTRY.map((lang) => (
               <option key={lang.id} value={lang.id}>
                 {lang.name}
               </option>
             ))}
           </select>
+          <ReadingLevelSwitch level={level} onChange={setLevel} />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="cz-seg" role="group" aria-label="Filter by status">
+            {(
+              [
+                ["all", `All chains (${ECOSYSTEM_REGISTRY.length})`],
+                ["live", `Code it here now (${liveCount})`],
+                ["lessons", `Lessons only (${ECOSYSTEM_REGISTRY.length - liveCount})`],
+              ] as Array<[StatusFilter, string]>
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={statusFilter === key}
+                onClick={() => setStatusFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <Link
             href="/languages"
-            className="inline-flex h-9 items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-100"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:underline"
           >
-            Language Directory
+            Compare the languages instead
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-      </div>
 
-      {/* Side-by-side architecture comparison */}
-      {ecoA && ecoB && profileA && profileB && (
-        <Card className="p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
-            <div className="flex items-center gap-2">
-              <GitCompare className="h-4 w-4 text-blue-700" />
-              <h2 className="text-sm font-semibold text-zinc-950">Architecture Comparison</h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <select
-                value={compareA}
-                onChange={(e) => setCompareA(e.target.value)}
-                aria-label="First ecosystem to compare"
-                className="h-8 rounded border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-900"
-              >
-                {ECOSYSTEM_REGISTRY.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </select>
-              <span className="font-mono text-zinc-400">vs</span>
-              <select
-                value={compareB}
-                onChange={(e) => setCompareB(e.target.value)}
-                aria-label="Second ecosystem to compare"
-                className="h-8 rounded border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-900"
-              >
-                {ECOSYSTEM_REGISTRY.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+        <p className="text-xs text-zinc-600">
+          {level === "simple"
+            ? "Showing the simple view: plain words, no jargon. Switch to Technical for virtual machines, toolchain versions and support levels."
+            : "Showing the technical view: execution model, pinned toolchains and what this platform can compile and test."}
+        </p>
 
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-zinc-200 text-zinc-500">
-                  <th className="py-2 pr-4 font-medium w-40">Property</th>
-                  <th className="py-2 pr-4 font-semibold text-zinc-950">{ecoA.name}</th>
-                  <th className="py-2 font-semibold text-zinc-950">{ecoB.name}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 text-zinc-700">
-                <tr>
-                  <td className="py-2.5 pr-4 font-medium text-zinc-500">Virtual Machine</td>
-                  <td className="py-2.5 pr-4">{profileA.vm}</td>
-                  <td className="py-2.5">{profileB.vm}</td>
-                </tr>
-                <tr>
-                  <td className="py-2.5 pr-4 font-medium text-zinc-500">Account Model</td>
-                  <td className="py-2.5 pr-4">{profileA.accountModel}</td>
-                  <td className="py-2.5">{profileB.accountModel}</td>
-                </tr>
-                <tr>
-                  <td className="py-2.5 pr-4 font-medium text-zinc-500">Storage Model</td>
-                  <td className="py-2.5 pr-4">{profileA.storageModel}</td>
-                  <td className="py-2.5">{profileB.storageModel}</td>
-                </tr>
-                <tr>
-                  <td className="py-2.5 pr-4 font-medium text-zinc-500">Security Model</td>
-                  <td className="py-2.5 pr-4">{profileA.securityModel}</td>
-                  <td className="py-2.5">{profileB.securityModel}</td>
-                </tr>
-                <tr>
-                  <td className="py-2.5 pr-4 font-medium text-zinc-500">Languages</td>
-                  <td className="py-2.5 pr-4 font-mono">{ecoA.primaryLanguages.join(", ")}</td>
-                  <td className="py-2.5 font-mono">{ecoB.primaryLanguages.join(", ")}</td>
-                </tr>
-                <tr>
-                  <td className="py-2.5 pr-4 font-medium text-zinc-500">Support Level</td>
-                  <td className="py-2.5 pr-4">
-                    Level {ecoA.supportLevel}: {SUPPORT_LEVEL_LABELS[ecoA.supportLevel].name}
-                  </td>
-                  <td className="py-2.5">
-                    Level {ecoB.supportLevel}: {SUPPORT_LEVEL_LABELS[ecoB.supportLevel].name}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* Core Ecosystems */}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-zinc-950">
-            Core Execution & Curriculum Ecosystems ({filteredCore.length})
-          </h2>
-        </div>
         {filteredCore.length === 0 ? (
-          <Card className="p-6 text-center text-xs text-zinc-500">
-            No core ecosystems match your current filter.
+          <Card className="p-8 text-center text-sm text-zinc-600">
+            No blockchain matches that search. Try a shorter word, or clear the filters.
           </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {filteredCore.map((eco) => {
-              const level = SUPPORT_LEVEL_LABELS[eco.supportLevel];
+              const guide = CHAIN_GUIDES[eco.id];
               const count = challengeCounts[eco.id] ?? 0;
+              const status = chainStatus(count);
+              const courseHref = academyCourseHref(eco.id);
               const guideSlug = guideSlugs[eco.id];
+              const profile = ECOSYSTEM_ARCHITECTURE_PROFILES[eco.id];
               const caps = CAPABILITY_MATRIX.filter((c) => c.ecosystemId === eco.id);
+              const style = { "--tier": guide?.color ?? "#8b5cf6" } as CSSProperties;
+
               return (
-                <Card key={eco.id} className="p-5 space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={`/ecosystems/${eco.id}`}
-                          className="text-base font-semibold text-zinc-950 hover:text-blue-700"
-                        >
-                          {eco.name}
-                        </Link>
-                        <span className="font-mono text-xs text-zinc-400">({eco.shortName})</span>
-                      </div>
-                      <div className="mt-1 font-mono text-xs text-zinc-500">
-                        Adapter: {eco.adapterId}
-                      </div>
+                <Card key={eco.id} className="cz-ctile cz-etile" style={style}>
+                  <span className="cz-ctile-rail" aria-hidden />
+
+                  <div className="cz-pop flex items-start gap-3">
+                    <span className="cz-xlogo" aria-hidden>
+                      <img src={ecosystemLogoPath(eco.id)} alt="" width={30} height={30} loading="lazy" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/ecosystems/${eco.id}`} className="block">
+                        <h3 className="cz-ctile-title">{eco.name}</h3>
+                      </Link>
+                      <p className="mt-0.5 text-xs text-zinc-600">
+                        {guide?.tagline ?? eco.shortName}
+                      </p>
                     </div>
-                    <Badge tone={eco.supportLevel >= 3 ? "green" : eco.supportLevel === 1 ? "blue" : "neutral"}>
-                      Level {eco.supportLevel}: {level.name}
-                    </Badge>
                   </div>
 
-                  <p className="text-xs leading-relaxed text-zinc-600">{eco.architectureNotes}</p>
+                  <div className="cz-pop mt-3">
+                    <span className={`cz-xstatus ${status.live ? "cz-xstatus-live" : ""}`}>
+                      <span className="cz-xstatus-dot" aria-hidden />
+                      {status.label}
+                    </span>
+                  </div>
 
-                  {caps.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {caps.map((cap) => (
-                        <Link
-                          key={cap.id}
-                          href={`/languages/${cap.languageId}`}
-                          className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-700 hover:border-blue-600 hover:text-blue-700"
-                        >
-                          {cap.languageId} · {cap.framework} ({CAPABILITY_STATUS_META[cap.supportStatus].label})
-                        </Link>
-                      ))}
+                  {level === "simple" ? (
+                    <div className="mt-3 space-y-3">
+                      <p className="text-[13px] leading-relaxed text-zinc-700">
+                        {guide?.what ?? eco.architectureNotes}
+                      </p>
+                      <dl className="cz-xfacts">
+                        <div>
+                          <dt>You write</dt>
+                          <dd>{eco.primaryLanguages.join(", ")}</dd>
+                        </div>
+                        {guide && (
+                          <div>
+                            <dt>Used for</dt>
+                            <dd>{guide.goodFor}</dd>
+                          </div>
+                        )}
+                      </dl>
+                      {guide && (
+                        <p className="cz-xsay">
+                          <Lightbulb aria-hidden />
+                          <span>
+                            <b>Think of it as:</b> {guide.analogy}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-3 space-y-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={eco.supportLevel >= 3 ? "green" : "neutral"}>
+                          L{eco.supportLevel} · {SUPPORT_LEVEL_LABELS[eco.supportLevel].name}
+                        </Badge>
+                        <span className="font-mono text-[11px] text-zinc-500">
+                          {eco.shortName} · {eco.adapterId}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-zinc-700">{eco.architectureNotes}</p>
+                      <dl className="cz-xfacts">
+                        {profile && (
+                          <div>
+                            <dt>VM</dt>
+                            <dd>{profile.vm}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Toolchain</dt>
+                          <dd className="font-mono">
+                            {eco.toolchains.map((t) => `${t.id} ${t.pinnedVersion}`).join(" · ")}
+                          </dd>
+                        </div>
+                      </dl>
+                      {caps.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {caps.map((cap) => (
+                            <Link
+                              key={cap.id}
+                              href={`/languages/${cap.languageId}`}
+                              className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-700 hover:border-violet-500"
+                            >
+                              {cap.languageId} · {cap.framework} (
+                              {CAPABILITY_STATUS_META[cap.supportStatus].label})
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-zinc-600">
+                        {(
+                          [
+                            ["Editor syntax", eco.capabilities.editorSyntax],
+                            ["Local compile", eco.capabilities.localCliCompile],
+                            ["Test execution", eco.capabilities.localCliTest],
+                            ["Hidden evaluation", eco.capabilities.remoteHiddenEval],
+                          ] as Array<[string, boolean]>
+                        ).map(([label, on]) => (
+                          <span key={label} className="inline-flex items-center gap-1">
+                            {on ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            ) : (
+                              <XCircle className="h-3.5 w-3.5 text-zinc-400" />
+                            )}
+                            {label}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    {(
-                      [
-                        ["Editor Syntax", eco.capabilities.editorSyntax],
-                        ["Local Compile", eco.capabilities.localCliCompile],
-                        ["Test Execution", eco.capabilities.localCliTest],
-                        ["Hidden Eval", eco.capabilities.remoteHiddenEval],
-                      ] as const
-                    ).map(([label, enabled]) => (
-                      <div
-                        key={label}
-                        className="flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1.5"
-                      >
-                        {enabled ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-                        ) : (
-                          <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                        )}
-                        <span className={enabled ? "text-zinc-900 font-medium" : "text-zinc-500"}>
-                          {label}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="border-t border-zinc-100 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <Link
-                      href={`/ecosystems/${eco.id}`}
-                      className="font-semibold text-zinc-900 hover:text-blue-700 inline-flex items-center gap-1"
-                    >
-                      Architecture Profile
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                    <div className="flex flex-wrap items-center gap-3 shrink-0">
-                      {guideSlug && (
+                  <div className="cz-ctile-foot cz-pop pt-4">
+                    <div className="flex flex-wrap gap-2">
+                      {status.live ? (
+                        <Link href={`/challenges?ecosystem=${eco.id}`} className="cz-mini cz-mini-solid">
+                          <Terminal className="h-3.5 w-3.5" />
+                          {count} {count === 1 ? "challenge" : "challenges"}
+                        </Link>
+                      ) : null}
+                      {courseHref && (
                         <Link
-                          href={`/knowledge/${guideSlug}`}
-                          className="inline-flex items-center gap-1 font-medium text-zinc-700 hover:text-zinc-950"
+                          href={courseHref}
+                          className={`cz-mini ${status.live ? "cz-mini-ghost" : "cz-mini-solid"}`}
                         >
-                          <BookOpen className="h-3 w-3" />
-                          Guide
+                          <GraduationCap className="h-3.5 w-3.5" />
+                          Course
                         </Link>
                       )}
-                      {count > 0 && (
-                        <Link
-                          href={`/challenges?ecosystem=${eco.id}`}
-                          className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
-                        >
-                          {count} Challenges
-                          <ArrowRight className="h-3 w-3" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+                      <Link href={`/ecosystems/${eco.id}`} className="cz-xlink">
+                        Details
+                      </Link>
+                      {guideSlug && (
+                        <Link href={`/knowledge/${guideSlug}`} className="cz-xlink">
+                          <BookOpen className="h-3 w-3" />
+                          Note
                         </Link>
                       )}
                       <a
-                        href={eco.officialDocsUrl}
+                        href={ECOSYSTEM_OFFICIAL_SITES[eco.id] ?? eco.officialDocsUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-900"
+                        className="cz-xlink"
                       >
-                        Docs
+                        Official site
                         <ExternalLink className="h-3 w-3" />
                       </a>
+                      {level === "technical" && (
+                        <a
+                          href={eco.officialDocsUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="cz-xlink"
+                        >
+                          Docs
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
                     </div>
                   </div>
                 </Card>
@@ -314,57 +412,117 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Extended Discovery Registry */}
-      <div>
-        <div className="mb-3">
-          <h2 className="text-base font-semibold text-zinc-950">
-            Extended Network Discovery Registry ({filteredDiscovery.length})
+      {/* ── compare two ── */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="cz-section-title">
+            <GitCompare className="h-4 w-4 text-violet-500" />
+            Compare two chains side by side
           </h2>
-          <p className="text-xs text-zinc-500">
-            Additional blockchain networks mapped with verified VM, language, and honest runtime status.
+          <p className="cz-section-lead">
+            Not sure which one to learn? Pick any two.{" "}
+            {level === "simple"
+              ? "The simple view shows the four things that matter first."
+              : "The technical view adds the execution, storage and security models."}
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredDiscovery.map((net) => {
-            const statusMeta = CAPABILITY_STATUS_META[net.supportStatus];
-            return (
-              <Card key={net.id} className="p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
+
+        <div className="cz-xcompare">
+          <div className="cz-xcompare-head">
+            <span className="hidden sm:block" />
+            {(
+              [
+                [compareA, setCompareA, ecoA, "First chain"],
+                [compareB, setCompareB, ecoB, "Second chain"],
+              ] as const
+            ).map(([value, setter, eco, label]) => (
+              <div key={label} className="flex min-w-0 items-center gap-2">
+                {eco && (
+                  <span className="cz-xlogo cz-xlogo-sm" aria-hidden>
+                    <img src={ecosystemLogoPath(eco.id)} alt="" width={20} height={20} />
+                  </span>
+                )}
+                <select
+                  value={value}
+                  onChange={(e) => setter(e.target.value)}
+                  aria-label={label}
+                  className={selectClass}
+                >
+                  {ECOSYSTEM_REGISTRY.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+          {visibleCompareRows.map((row) => (
+            <div key={row.label} className="cz-xcompare-row">
+              <div className="cz-xcompare-label">
+                {row.label}
+                <span>{row.hint}</span>
+              </div>
+              <p>{row.a}</p>
+              <p>{row.b}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── more networks ── */}
+      {filteredDiscovery.length > 0 && (
+        <section className="space-y-4">
+          <div>
+            <h2 className="cz-section-title">More networks, for reference</h2>
+            <p className="cz-section-lead">
+              {DISCOVERY_ECOSYSTEM_REGISTRY.length} other blockchains you may hear about. There is
+              nothing to code for them here yet. Each one has a short description and a link to
+              its official documentation.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredDiscovery.map((net) => {
+              const statusMeta = CAPABILITY_STATUS_META[net.supportStatus];
+              return (
+                <Card key={net.id} className="flex flex-col p-4">
+                  <div className="flex items-start justify-between gap-2">
                     <Link
                       href={`/ecosystems/${net.id}`}
-                      className="text-sm font-semibold text-zinc-950 hover:text-blue-700"
+                      className="text-sm font-semibold text-zinc-950 hover:text-violet-700"
                     >
                       {net.name}
                     </Link>
-                    <div className="font-mono text-[11px] text-zinc-500">
-                      {net.family} · {net.vm}
-                    </div>
+                    {level === "technical" && <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>}
                   </div>
-                  <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                </div>
-                <p className="text-xs text-zinc-600 leading-relaxed">{net.summary}</p>
-                <div className="flex items-center justify-between pt-1 text-[11px]">
-                  <span className="font-mono text-zinc-500">
-                    {net.primaryLanguages.join(", ")}
-                  </span>
-                  <a
-                    href={net.officialDocsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-zinc-600 hover:text-zinc-950"
-                  >
-                    Docs
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      </div>
+                  <p className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                    {level === "technical" ? `${net.family} · ${net.vm}` : net.family}
+                  </p>
+                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-zinc-600">
+                    {net.summary}
+                  </p>
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px]">
+                    <span className="truncate text-zinc-500">
+                      You write {net.primaryLanguages.join(", ")}
+                    </span>
+                    <a
+                      href={net.officialDocsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="cz-xlink shrink-0"
+                    >
+                      Docs
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

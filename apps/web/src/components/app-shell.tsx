@@ -45,17 +45,17 @@ interface MeResponse {
 
 const PRIMARY_NAV = [
   { href: "/challenges", label: "SolveDeck", icon: Code2 },
+  { href: "/academy", label: "Academy", icon: GraduationCap },
   { href: "/security", label: "Security", icon: Shield },
   { href: "/protocols", label: "Protocols", icon: Layers },
   { href: "/competitions", label: "Competitions", icon: Trophy },
-  { href: "/leaderboard", label: "Leaderboard", icon: Medal },
 ];
 
 const EXPLORE_NAV = [
-  { href: "/", label: "Overview", desc: "Platform summary & benchmarks", icon: Terminal },
-  { href: "/ecosystems", label: "Ecosystems", desc: "EVM, NEAR & chain tracks", icon: Cpu },
-  { href: "/knowledge", label: "Knowledge", desc: "Protocol specs & notes", icon: BookOpen },
-  { href: "/academy", label: "Academy", desc: "Structured guided paths", icon: GraduationCap },
+  { href: "/leaderboard", label: "Leaderboard", desc: "Daily to all-time rankings", icon: Medal },
+  { href: "/ecosystems", label: "Ecosystems", desc: "Every blockchain we cover", icon: Cpu },
+  { href: "/knowledge", label: "Knowledge", desc: "Short notes on key ideas", icon: BookOpen },
+  { href: "/", label: "Overview", desc: "What CONSINZO is", icon: Terminal },
 ];
 
 const ALL_NAV_ITEMS = [...PRIMARY_NAV, ...EXPLORE_NAV];

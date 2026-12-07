@@ -20,19 +20,30 @@ const LoginSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    await enforceRateLimitGlobal(`login:${getClientIp(req)}`, 20, 15 * 60 * 1000, "sign-in attempts");
     const body = LoginSchema.parse(await req.json());
     const env = getServerEnv();
+    // The limit check is one database call. It runs alongside the sign-in instead of in
+    // front of it; if the limit is exceeded the request still fails before anything is set.
+    const rateLimit = enforceRateLimitGlobal(
+      `login:${getClientIp(req)}`,
+      20,
+      15 * 60 * 1000,
+      "sign-in attempts"
+    );
+    rateLimit.catch(() => undefined);
 
     if (env.isSupabaseConfigured) {
       const supabaseAuth = await getSupabaseServerAuthClient();
       if (!supabaseAuth) {
         throw new ConsinzoError("SUPABASE_UNAVAILABLE", "Auth client unavailable.", 500);
       }
-      const { data, error } = await supabaseAuth.auth.signInWithPassword({
-        email: body.email.trim().toLowerCase(),
-        password: body.password,
-      });
+      const [{ data, error }] = await Promise.all([
+        supabaseAuth.auth.signInWithPassword({
+          email: body.email.trim().toLowerCase(),
+          password: body.password,
+        }),
+        rateLimit,
+      ]);
       if (error || !data.user) {
         throw new ConsinzoError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
       }
@@ -48,6 +59,7 @@ export async function POST(req: Request) {
       });
     }
 
+    await rateLimit;
     const db = readDb();
     const user = db.users.find((u) => u.email === body.email.trim().toLowerCase());
     // Accounts created by wallet, email code or phone have no password to check.

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Clock } from "lucide-react";
+import { Clock, Play } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
+import { readAllCourseProgress } from "@/lib/course-progress";
 import { ACADEMY_TRACK_LABELS, type AcademyCourse, type AcademyTrackType } from "@/lib/academy";
 
 export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }) {
@@ -16,6 +17,10 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
     queryKey: ["auth-me"],
     queryFn: async () => (await fetch("/api/v1/auth/me")).json(),
   });
+
+  // Lessons already read on this device, so a started course says "Continue".
+  const [lessonsRead, setLessonsRead] = useState<Record<string, number>>({});
+  useEffect(() => setLessonsRead(readAllCourseProgress()), []);
 
   const passedSlugs = useMemo(
     () => new Set((meData?.unlocks ?? []).filter((u) => u.passed).map((u) => u.challengeSlug)),
@@ -127,15 +132,17 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                   </>
                 ) : (
                   <p className="text-[11px] leading-relaxed text-zinc-500">
-                    Lessons and quizzes. Coding challenges for this one are coming.
+                    {lessonCount} lessons to read, with a quiz after each module.
                   </p>
                 )}
                 <Link
                   href={`/academy/${course.slug}`}
                   className="cz-mini cz-mini-solid mt-4 w-full justify-center"
                 >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  {completedCount > 0 && pct < 100 ? "Continue course" : "Open course"}
+                  <Play className="h-3.5 w-3.5" />
+                  {(completedCount > 0 && pct < 100) || (lessonsRead[course.slug] ?? 0) > 0
+                    ? "Continue course"
+                    : "Start course"}
                 </Link>
               </div>
             </Card>
