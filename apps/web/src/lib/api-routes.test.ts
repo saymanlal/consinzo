@@ -102,8 +102,8 @@ describe("Multi-Ecosystem API Route & Dispatch Integration", () => {
   });
 
   it("explicitly rejects ecosystems without a provisioned server runner with HTTP 422", () => {
-    expect(() => getEcosystemRunner("cardano")).toThrowError(/not yet available/i);
-    expect(() => getEcosystemRunner("algorand")).toThrowError(/not yet available/i);
+    expect(() => getEcosystemRunner("polygon-pos")).toThrowError(/not yet available/i);
+    expect(() => getEcosystemRunner("unknown-chain")).toThrowError(/not yet available/i);
   });
 
   it("supports slug search and NEAR security mission filtering via GET /api/v1/challenges", async () => {
