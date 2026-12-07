@@ -1,9 +1,22 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Image as ImageIcon, Loader2, Share2, UserCheck, UserPlus } from "lucide-react";
+import {
+  Flame,
+  Heart,
+  Image as ImageIcon,
+  Loader2,
+  Rocket,
+  Share2,
+  ShieldCheck,
+  UserCheck,
+  UserPlus,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { ShareProfileSheet } from "@/components/profile/share-profile-sheet";
 import { ProfileConnectionsDialog } from "@/components/profile-connections-dialog";
 import { ShareDialog } from "@/components/share-dialog";
 import type { ShareSubject } from "@/lib/share";
@@ -18,38 +31,16 @@ import {
 } from "@/lib/social-client";
 import type { ProfileReactionKind } from "@/lib/store";
 
-const REACTION_UI: Array<{ kind: ProfileReactionKind; emoji: string; label: string }> = [
-  { kind: "heart", emoji: "❤️", label: "Love" },
-  { kind: "fire", emoji: "🔥", label: "Fire" },
-  { kind: "rocket", emoji: "🚀", label: "Shipped" },
-  { kind: "shield", emoji: "🛡️", label: "Security" },
-  { kind: "bolt", emoji: "⚡", label: "Cracked" },
+/** Same reaction ids the API stores; drawn as line icons with a plain label. */
+const REACTION_UI: Array<{ kind: ProfileReactionKind; icon: LucideIcon; label: string }> = [
+  { kind: "heart", icon: Heart, label: "Respect" },
+  { kind: "fire", icon: Flame, label: "On a streak" },
+  { kind: "rocket", icon: Rocket, label: "Ships" },
+  { kind: "shield", icon: ShieldCheck, label: "Secure" },
+  { kind: "bolt", icon: Zap, label: "Sharp" },
 ];
 
 const LIVE_REFRESH_MS = 20_000;
-
-/** Clipboard API first; a hidden field and the legacy copy command where it is unavailable. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const field = document.createElement("textarea");
-    field.value = text;
-    field.setAttribute("readonly", "");
-    field.style.position = "fixed";
-    field.style.opacity = "0";
-    document.body.appendChild(field);
-    field.select();
-    try {
-      return document.execCommand("copy");
-    } catch {
-      return false;
-    } finally {
-      field.remove();
-    }
-  }
-}
 
 const EMPTY_STATE: SocialState = {
   followersCount: 0,
@@ -65,8 +56,8 @@ const EMPTY_STATE: SocialState = {
 
 /**
  * Follow button, follower / following counters (which open the lists), the single-choice
- * reaction row, and share actions for a profile. Visitors get a share-link button; the owner
- * gets the post and profile-card composers.
+ * reaction row, and share actions for a profile. "Share profile" hands out the link (copy,
+ * device share sheet, networks); the owner also gets "Profile card", which opens the card image.
  *
  * When the page already resolved the social state on the server it passes `initialState`
  * and nothing is fetched on mount. Follow and reaction clicks update the UI immediately and
@@ -99,9 +90,9 @@ export function ProfileSocialActions({
 
   const [followBusy, setFollowBusy] = useState(false);
   const [reactionBusy, setReactionBusy] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [shareMode, setShareMode] = useState<"post" | "card" | null>(null);
+  const [sharing, setSharing] = useState<"link" | "card" | null>(null);
+  const closeSharing = useCallback(() => setSharing(null), []);
   const [listKind, setListKind] = useState<ConnectionKind | null>(null);
   const closeList = useCallback(() => setListKind(null), []);
 
@@ -171,33 +162,11 @@ export function ProfileSocialActions({
     setReactionBusy(false);
   }
 
-  useEffect(() => {
-    if (!linkCopied) return;
-    const timer = window.setTimeout(() => setLinkCopied(false), 2000);
-    return () => window.clearTimeout(timer);
-  }, [linkCopied]);
-
-  /** Hands the profile link to the device share sheet where there is one, else copies it. */
-  async function shareLink() {
-    const url = `${window.location.origin}/u/${username}`;
-    const touch = window.matchMedia?.("(pointer: coarse)").matches;
-    if (touch && typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: `${subject.displayName} on CONSINZO`, url });
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-      }
-    }
-    if (await copyText(url)) setLinkCopied(true);
-    else setError(`Could not copy automatically. The link is ${url}`);
-  }
-
   const counterButton =
     "cz-focus cursor-pointer rounded text-left transition hover:text-white hover:underline underline-offset-4";
 
   return (
-    <div className="mt-4 space-y-3">
+    <div className="mt-5 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <button type="button" onClick={() => setListKind("following")} className={counterButton}>
@@ -229,16 +198,12 @@ export function ProfileSocialActions({
               disabled={followBusy}
               aria-pressed={state.isFollowing}
               onClick={() => void toggleFollow()}
-              className={`cz-focus inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
-                state.isFollowing
-                  ? "border border-white/25 bg-white/10 text-white hover:border-rose-400/50 hover:text-rose-200"
-                  : "bg-white text-black hover:bg-zinc-200"
-              }`}
+              className={state.isFollowing ? "cz-pf-btn" : "cz-pf-btn cz-pf-btn-solid"}
             >
               {followBusy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : state.isFollowing ? (
-                <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
+                <UserCheck className="h-3.5 w-3.5" />
               ) : (
                 <UserPlus className="h-3.5 w-3.5" />
               )}
@@ -246,82 +211,56 @@ export function ProfileSocialActions({
             </button>
           )}
 
-          {ready && !state.viewer.isSelf && (
-            <button
-              type="button"
-              onClick={() => void shareLink()}
-              aria-label="Share profile link"
-              title="Share or copy this profile's link"
-              className={`cz-focus inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition ${
-                linkCopied
-                  ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-200"
-                  : "border-white/15 bg-white/5 text-zinc-100 hover:border-white/35 hover:bg-white/10"
-              }`}
-            >
-              {linkCopied ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <Share2 className="h-3.5 w-3.5 text-cyan-300" />
-              )}
-              <span aria-live="polite">{linkCopied ? "Link copied" : "Share"}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setSharing("link")}
+            title="Copy this profile's link or send it to an app"
+            className="cz-pf-btn"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span>Share profile</span>
+          </button>
 
           {state.viewer.isSelf && (
-            <>
-          <button
-            type="button"
-            onClick={() => setShareMode("post")}
-            className="cz-focus inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 text-xs font-medium text-zinc-100 transition hover:border-white/35 hover:bg-white/10"
-          >
-            <Share2 className="h-3.5 w-3.5 text-cyan-300" />
-            <span>Share Profile</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShareMode("card")}
-            className="cz-focus inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-400/15 px-3.5 text-xs font-semibold text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-400/25"
-          >
-            <ImageIcon className="h-3.5 w-3.5 text-cyan-300" />
-            <span>Profile Card</span>
-          </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setSharing("card")}
+              title="Preview and download your profile card image"
+              className="cz-pf-btn"
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              <span>Profile card</span>
+            </button>
           )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="group" aria-label="Reactions">
         {REACTION_UI.map((item) => {
           const active = state.reactions.viewerReactions.includes(item.kind);
           const own = state.viewer.isSelf;
+          const count = state.reactions.counts[item.kind];
           return (
             <button
               key={item.kind}
               type="button"
               disabled={own}
               aria-pressed={active}
-              aria-label={`${item.label}: ${state.reactions.counts[item.kind]}`}
+              aria-label={`${item.label}: ${count}`}
               title={
                 own
-                  ? `${item.label} reactions you received`
+                  ? `"${item.label}" reactions you received`
                   : active
-                    ? `Remove your ${item.label} reaction`
-                    : `React with ${item.label}`
+                    ? `Remove your "${item.label}" reaction`
+                    : `React with "${item.label}"`
               }
               onClick={() => void toggleReaction(item.kind)}
-              className={`cz-focus inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                own
-                  ? "cursor-default border-white/10 bg-white/[0.03] text-zinc-300"
-                  : active
-                    ? "cursor-pointer border-cyan-400/60 bg-cyan-400/15 text-white shadow-[0_0_16px_-4px_rgba(34,211,238,0.45)]"
-                    : "cursor-pointer border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
-              }`}
+              className="cz-pf-react"
+              data-active={active || undefined}
             >
-              <span aria-hidden>{item.emoji}</span>
-              <span className="font-mono text-[11px]">
-                {state.reactions.counts[item.kind].toLocaleString("en-US")}
-              </span>
+              <item.icon className="h-3.5 w-3.5" strokeWidth={active ? 2.25 : 1.75} />
+              <span>{item.label}</span>
+              <span className="cz-pf-react-count">{count.toLocaleString("en-US")}</span>
             </button>
           );
         })}
@@ -343,9 +282,15 @@ export function ProfileSocialActions({
         />
       )}
 
-      {shareMode && (
-        <ShareDialog subject={subject} initialMode={shareMode} onClose={() => setShareMode(null)} />
+      {sharing === "link" && (
+        <ShareProfileSheet
+          username={username}
+          displayName={subject.displayName}
+          onClose={closeSharing}
+        />
       )}
+
+      {sharing === "card" && <ShareDialog subject={subject} cardOnly onClose={closeSharing} />}
     </div>
   );
 }

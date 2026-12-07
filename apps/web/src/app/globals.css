@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./learn-pages.css";
 @import "./explore-pages.css";
+@import "./profile-pages.css";
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @source "../../packages/ui/src";
 @source "../../packages/editor/src";
@@ -95,6 +96,21 @@ html[data-theme="dark"] main .hover\:bg-slate-800:hover:not(.cz-dark *) {
 }
 html[data-theme="dark"] main .border-slate-900:not(.cz-dark *) {
   border-color: #7c3aed;
+}
+/* Chart series colours (validated for colour-blind separation on each surface). */
+:root {
+  --cz-series-1: #257de0;
+  --cz-series-2: #f47230;
+}
+html[data-theme="dark"] {
+  --cz-series-1: #338ced;
+  --cz-series-2: #e76624;
+}
+html[data-theme="dark"] main .stroke-zinc-100:not(.cz-dark *) {
+  stroke: #27272a;
+}
+html[data-theme="dark"] main .fill-zinc-950:not(.cz-dark *) {
+  fill: #fafafa;
 }
 /* Tinted notices keep their hue but drop to a dark tint, with text light enough to read. */
 html[data-theme="dark"] main .bg-emerald-50:not(.cz-dark *) {

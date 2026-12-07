@@ -9,10 +9,7 @@
     font-size: 0.6875rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #7c3aed;
-  }
-  html[data-theme="dark"] .cz-page-eyebrow {
-    color: #a78bfa;
+    color: var(--ink-secondary);
   }
   .cz-page-title {
     font-size: 1.875rem;
@@ -23,13 +20,7 @@
   }
   .cz-page-title b {
     font-weight: inherit;
-    background: linear-gradient(100deg, #7c3aed, #0891b2);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  html[data-theme="dark"] .cz-page-title b {
-    background-image: var(--cz-grad);
+    color: var(--ink-secondary);
   }
 
   /* headline numbers: plain figures on a rule, not boxes */
@@ -60,10 +51,7 @@
     position: relative;
     border-radius: 1.5rem 0.5rem 1.5rem 0.5rem;
     border: 1px solid var(--border-hairline);
-    background:
-      radial-gradient(60% 120% at 0% 0%, rgba(139, 92, 246, 0.1), transparent 60%),
-      radial-gradient(50% 120% at 100% 100%, rgba(34, 211, 238, 0.1), transparent 60%),
-      var(--bg-surface);
+    background: var(--bg-surface);
     padding: 1.1rem 1.25rem 1.25rem;
   }
   .cz-guide-title {
@@ -93,17 +81,13 @@
     flex-shrink: 0;
     place-items: center;
     border-radius: 0.7rem 0.25rem 0.7rem 0.25rem;
-    background: linear-gradient(135deg, #8b5cf6, #22d3ee);
-    color: #fff;
-    box-shadow: 0 8px 18px -8px rgba(124, 58, 237, 0.9);
-    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-muted);
+    color: var(--ink-primary);
   }
   .cz-guide-num svg {
     width: 0.95rem;
     height: 0.95rem;
-  }
-  .cz-guide-step:hover .cz-guide-num {
-    transform: perspective(300px) rotateY(180deg);
   }
   .cz-guide-step h3 {
     font-size: 0.8125rem;
@@ -120,7 +104,7 @@
   .cz-guide-step .cz-guide-count {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.625rem;
-    color: #8b5cf6;
+    color: var(--ink-secondary);
   }
 
   /* ── deep tile: a <Card/> with a plate behind it and content on raised layers ── */
@@ -128,19 +112,11 @@
     --tier: #8b5cf6;
     display: flex;
     flex-direction: column;
-    padding: 1.25rem 1.25rem 1.1rem 1.4rem;
+    padding: 1.25rem 1.25rem 1.1rem;
   }
-  /* a coloured rail on the leading edge that says how hard the challenge is */
+  /* difficulty and severity are stated by their labels, so the edge rail is not drawn */
   .cz-ctile > .cz-ctile-rail {
-    position: absolute;
-    left: 0;
-    top: 1.5rem;
-    bottom: 1.5rem;
-    width: 3px;
-    border-radius: 0 9999px 9999px 0;
-    background: var(--tier);
-    box-shadow: 0 0 14px var(--tier);
-    opacity: 0.85;
+    display: none;
   }
   /* the plate that appears behind a tilted tile, so it reads as a stack with thickness */
   .cz-ctile::after {
@@ -149,8 +125,8 @@
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    border: 1px solid color-mix(in srgb, var(--tier) 45%, transparent);
-    background: linear-gradient(140deg, color-mix(in srgb, var(--tier) 22%, transparent), transparent 70%);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-muted);
     opacity: 0;
     transform: translateZ(-1px);
     transition:
@@ -185,7 +161,7 @@
   }
   html[data-theme="dark"] a:hover > .cz-ctile-title,
   html[data-theme="dark"] a:focus-visible > .cz-ctile-title {
-    color: #67e8f9;
+    color: #c4b5fd;
   }
   .cz-ctile-foot {
     margin-top: auto;
@@ -205,13 +181,14 @@
     align-items: center;
     gap: 0.25rem;
     border-radius: 0 0.4rem 0 0.7rem;
-    background: #059669;
+    border: 1px solid color-mix(in srgb, #10b981 45%, var(--border-hairline));
+    background: var(--bg-surface);
     padding: 0.15rem 0.55rem;
     font-size: 0.625rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #fff;
+    color: color-mix(in srgb, #059669 70%, var(--ink-primary));
   }
 
   /* ── choice tile: a pressable topic / tab that sinks when chosen ── */
@@ -225,26 +202,25 @@
     background: var(--bg-surface);
     padding: 0.9rem 1rem;
     text-align: left;
-    box-shadow: 0 5px 0 -1px var(--border-hairline);
+    box-shadow: 0 3px 0 -1px var(--border-hairline);
     transition:
       translate 0.2s,
       box-shadow 0.2s,
       border-color 0.2s;
   }
   .cz-pick:hover {
-    translate: 0 -3px;
-    border-color: #8b5cf6;
-    box-shadow: 0 8px 0 -1px rgba(139, 92, 246, 0.45);
+    translate: 0 -2px;
+    border-color: var(--ink-secondary);
+    box-shadow: 0 5px 0 -1px var(--border-hairline);
   }
   .cz-pick[aria-pressed="true"] {
-    translate: 0 3px;
+    translate: 0 2px;
     border-color: #7c3aed;
-    background:
-      linear-gradient(140deg, rgba(139, 92, 246, 0.16), rgba(34, 211, 238, 0.1)), var(--bg-surface);
+    background: var(--bg-surface-muted);
     box-shadow: 0 0 0 1px #7c3aed;
   }
   .cz-pick:focus-visible {
-    outline: 2px solid var(--cz-cyan);
+    outline: 2px solid #8b5cf6;
     outline-offset: 2px;
   }
 
@@ -273,17 +249,17 @@
     color: var(--ink-primary);
   }
   .cz-seg button[aria-pressed="true"] {
-    background: linear-gradient(100deg, #7c3aed, #0891b2);
-    color: #fff;
+    background: var(--ink-primary);
+    color: var(--bg-surface);
   }
 
   /* one plain sentence that says what the thing below is for */
   .cz-plain {
     display: flex;
     gap: 0.6rem;
-    border-left: 3px solid #8b5cf6;
-    border-radius: 0 0.6rem 0.6rem 0;
-    background: color-mix(in srgb, #8b5cf6 9%, transparent);
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.6rem;
+    background: var(--bg-surface-muted);
     padding: 0.6rem 0.8rem;
     font-size: 0.8125rem;
     line-height: 1.55;
@@ -294,7 +270,7 @@
     width: 1rem;
     height: 1rem;
     flex-shrink: 0;
-    color: #8b5cf6;
+    color: var(--ink-secondary);
   }
 
   .cz-section-title {
@@ -352,10 +328,7 @@
     overflow: hidden;
     border-radius: 1.75rem 0.6rem 1.75rem 0.6rem;
     border: 1px solid var(--border-hairline);
-    background:
-      radial-gradient(55% 120% at 100% 0%, rgba(244, 63, 94, 0.14), transparent 62%),
-      radial-gradient(50% 120% at 0% 100%, rgba(139, 92, 246, 0.14), transparent 60%),
-      var(--bg-surface);
+    background: var(--bg-surface);
     padding: 1.5rem 1.25rem;
   }
   @media (min-width: 1024px) {
@@ -363,47 +336,17 @@
       padding: 2rem;
     }
   }
-  /* target rings and a crosshair behind the numbers */
-  .cz-bhero::before,
-  .cz-bhero::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    right: -7rem;
-    top: 50%;
-    width: 30rem;
-    height: 30rem;
-    translate: 0 -50%;
-    border-radius: 50%;
-    pointer-events: none;
-  }
-  .cz-bhero::before {
-    background: repeating-radial-gradient(
-      circle,
-      transparent 0 2.6rem,
-      color-mix(in srgb, #f43f5e 30%, transparent) 2.6rem calc(2.6rem + 1px)
-    );
-    -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 70%);
-    mask-image: radial-gradient(circle, #000 25%, transparent 70%);
-  }
-  .cz-bhero::after {
-    background:
-      linear-gradient(color-mix(in srgb, #f43f5e 35%, transparent) 0 0) center / 1px 100% no-repeat,
-      linear-gradient(color-mix(in srgb, #f43f5e 35%, transparent) 0 0) center / 100% 1px no-repeat;
-    -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 60%);
-    mask-image: radial-gradient(circle, #000 10%, transparent 60%);
-  }
   .cz-bhero-live {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
     border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, #22c55e 45%, transparent);
-    background: color-mix(in srgb, #22c55e 12%, transparent);
+    border: 1px solid var(--border-hairline);
+    background: transparent;
     padding: 0.2rem 0.65rem;
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.6875rem;
-    color: color-mix(in srgb, #16a34a 62%, var(--ink-primary));
+    color: var(--ink-secondary);
   }
   .cz-bhero-live::before {
     content: "";
@@ -411,13 +354,6 @@
     height: 0.45rem;
     border-radius: 50%;
     background: #22c55e;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 25%, transparent);
-    animation: cz-live 2s ease-in-out infinite;
-  }
-  @keyframes cz-live {
-    50% {
-      box-shadow: 0 0 0 6px transparent;
-    }
   }
 
   /* headline numbers as raised blocks */
@@ -429,19 +365,8 @@
   .cz-bstat {
     border-radius: 1rem 0.3rem 1rem 0.3rem;
     border: 1px solid var(--border-hairline);
-    background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+    background: var(--bg-surface-muted);
     padding: 0.8rem 0.9rem;
-    box-shadow: 0 5px 0 -1px var(--border-hairline);
-    backdrop-filter: blur(6px);
-    transition:
-      translate 0.25s,
-      box-shadow 0.25s,
-      border-color 0.25s;
-  }
-  .cz-bstat:hover {
-    translate: 0 -3px;
-    border-color: #f43f5e;
-    box-shadow: 0 8px 0 -1px color-mix(in srgb, #f43f5e 45%, transparent);
   }
   .cz-bstat dd {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -469,8 +394,8 @@
     align-items: center;
     gap: 0.35rem;
     border-radius: 0.35rem;
-    border: 1px solid color-mix(in srgb, var(--sev) 55%, transparent);
-    background: color-mix(in srgb, var(--sev) 14%, transparent);
+    border: 1px solid var(--border-hairline);
+    background: transparent;
     padding: 0.12rem 0.5rem;
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.625rem;
@@ -478,7 +403,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     white-space: nowrap;
-    color: color-mix(in srgb, var(--sev) 55%, var(--ink-primary));
+    color: var(--ink-primary);
   }
   .cz-sev::before {
     content: "";
@@ -489,16 +414,8 @@
   }
 
   /* severity legend: pressable, doubles as a filter */
-  .cz-sevpick {
-    border-left: 4px solid var(--sev);
-  }
-  .cz-sevpick:hover {
-    border-color: var(--sev);
-    box-shadow: 0 8px 0 -1px color-mix(in srgb, var(--sev) 45%, transparent);
-  }
   .cz-sevpick[aria-pressed="true"] {
     border-color: var(--sev);
-    background: linear-gradient(140deg, color-mix(in srgb, var(--sev) 18%, transparent), transparent), var(--bg-surface);
     box-shadow: 0 0 0 1px var(--sev);
   }
 
@@ -513,7 +430,7 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: color-mix(in srgb, #16a34a 62%, var(--ink-primary));
+    color: var(--ink-secondary);
   }
   .cz-bounty-status::before {
     content: "";
@@ -547,8 +464,8 @@
     justify-content: space-between;
     gap: 0.75rem;
     border-radius: 0.7rem 0.25rem 0.7rem 0.25rem;
-    border: 1px dashed color-mix(in srgb, var(--tier, #8b5cf6) 55%, var(--border-hairline));
-    background: color-mix(in srgb, var(--tier, #8b5cf6) 8%, transparent);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-muted);
     padding: 0.5rem 0.75rem;
   }
   .cz-reward-label {
@@ -600,26 +517,17 @@
     content: counter(flow, decimal-leading-zero);
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-weight: 700;
-    color: #f43f5e;
+    color: var(--ink-secondary);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cz-bhero-live::before {
-    animation: none;
-  }
-  .cz-bstat {
-    transition: none;
-  }
-
-  .cz-guide-num,
   .cz-pick,
   .cz-ctile::after,
   .cz-ctile > .cz-pop,
   .cz-ctile > .cz-pop-lg {
     transition: none;
   }
-  .cz-guide-step:hover .cz-guide-num,
   .cz-ctile.cz-fx:hover > .cz-pop,
   .cz-ctile.cz-fx:hover > .cz-pop-lg {
     transform: none;

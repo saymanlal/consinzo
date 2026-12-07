@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Award,
+  Bug,
+  Code2,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -17,13 +20,27 @@ import {
 } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import type { AcademyCourse } from "@/lib/academy";
+import type { PracticeChallenge } from "@/lib/academy-practice";
 import type { CourseLessonContent, LessonContent } from "@/lib/courses/catalog/content/types";
 import { lessonKey, readCourseProgress, saveCourseProgress } from "@/lib/course-progress";
 import { Markdown } from "./markdown";
 
 type Step =
   | { kind: "lesson"; key: string; moduleIndex: number; lessonIndex: number; title: string }
-  | { kind: "quiz"; key: string; moduleIndex: number; title: string };
+  | { kind: "quiz"; key: string; moduleIndex: number; title: string }
+  | { kind: "practice"; key: string; moduleIndex: number; title: string };
+
+const LEVEL_LABEL: Record<string, string> = {
+  beginner: "Beginner",
+  easy: "Easy",
+  normal: "Normal",
+  intermediate: "Intermediate",
+  hard: "Hard",
+  legend: "Legend",
+};
+
+/** The id the server stores for a lesson of a lessons-only course. */
+const serverLessonId = (moduleId: string, lessonIndex: number) => `${moduleId}-l${lessonIndex}`;
 
 function normalise(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -36,9 +53,11 @@ function normalise(title: string): string {
 export function AcademyCoursePlayer({
   course,
   lessonContent,
+  practiceMeta = {},
 }: {
   course: AcademyCourse;
   lessonContent: CourseLessonContent | null;
+  practiceMeta?: Record<string, PracticeChallenge>;
 }) {
   const steps = useMemo<Step[]>(
     () =>
@@ -53,8 +72,20 @@ export function AcademyCoursePlayer({
           })
         ),
         { kind: "quiz", key: lessonKey(mod.id, "quiz"), moduleIndex, title: "Module quiz" } as Step,
+        ...(mod.challengeSlugs.length > 0
+          ? [
+              {
+                kind: "practice",
+                key: `${mod.id}:practice`,
+                moduleIndex,
+                title: mod.challengeSlugs.some((slug) => practiceMeta[slug]?.isSecurityMission)
+                  ? "Code it: challenges and a bug hunt"
+                  : "Code it: practice challenges",
+              } as Step,
+            ]
+          : []),
       ]),
-    [course.modules]
+    [course.modules, practiceMeta]
   );
 
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -72,6 +103,7 @@ export function AcademyCoursePlayer({
   }, [steps.length]);
 
   const { data: meData } = useQuery<{
+    user?: { username: string } | null;
     unlocks?: Array<{ challengeSlug: string; passed: boolean }>;
   }>({
     queryKey: ["auth-me"],
@@ -81,10 +113,74 @@ export function AcademyCoursePlayer({
     () => new Set((meData?.unlocks ?? []).filter((u) => u.passed).map((u) => u.challengeSlug)),
     [meData?.unlocks]
   );
+  const username = meData?.user?.username ?? null;
 
-  const doneCount = steps.filter((s) => done.has(s.key)).length;
+  // Signed-in readers keep their progress on the server too: that record is what a
+  // certificate is issued from, and it follows them to any device.
+  const { data: serverProgress, refetch: refetchProgress } = useQuery<{
+    progress?: { completedLessonIds: string[]; courseCompletedVerified: boolean };
+  }>({
+    queryKey: ["academy-progress", course.slug, username],
+    queryFn: async () => (await fetch(`/api/v1/academy/${course.slug}/progress`)).json(),
+    enabled: Boolean(username),
+  });
+  const certified = Boolean(serverProgress?.progress?.courseCompletedVerified);
+
+  useEffect(() => {
+    const serverIds = serverProgress?.progress?.completedLessonIds;
+    if (!serverIds || !username) return;
+    const onServer = new Set(serverIds);
+    // Bring lessons read on the server into this device's view...
+    setDone((prev) => {
+      const next = new Set(prev);
+      for (const step of steps) {
+        if (step.kind === "lesson") {
+          const id = serverLessonId(course.modules[step.moduleIndex]!.id, step.lessonIndex);
+          if (onServer.has(id)) next.add(step.key);
+        }
+      }
+      return next.size === prev.size ? prev : next;
+    });
+    // ...and record lessons read here before signing in.
+    const local = readCourseProgress(course.slug);
+    const missing = steps.filter(
+      (step) =>
+        step.kind === "lesson" &&
+        local.has(step.key) &&
+        !onServer.has(serverLessonId(course.modules[step.moduleIndex]!.id, step.lessonIndex))
+    );
+    if (missing.length === 0) return;
+    void Promise.all(
+      missing.map((step) =>
+        step.kind === "lesson" ? recordLesson(step.moduleIndex, step.lessonIndex) : null
+      )
+    ).then(() => refetchProgress());
+  }, [serverProgress, username]);
+
+  // Finishing a course can earn a badge; the summary call grants it.
+  useEffect(() => {
+    if (certified) void fetch("/api/v1/academy/summary").catch(() => undefined);
+  }, [certified]);
+
+  function recordLesson(moduleIndex: number, lessonIndex: number) {
+    return fetch(`/api/v1/academy/${course.slug}/progress`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "toggle_lesson",
+        lessonId: serverLessonId(course.modules[moduleIndex]!.id, lessonIndex),
+        completed: true,
+      }),
+    }).catch(() => undefined);
+  }
+
+  const isDone = (step: Step) =>
+    step.kind === "practice"
+      ? course.modules[step.moduleIndex]!.challengeSlugs.every((slug) => passedSlugs.has(slug))
+      : done.has(step.key);
+  const doneCount = steps.filter(isDone).length;
   const pct = steps.length > 0 ? Math.round((doneCount / steps.length) * 100) : 0;
-  const firstOpen = steps.findIndex((s) => !done.has(s.key));
+  const firstOpen = steps.findIndex((s) => !isDone(s));
   const resumeIndex = firstOpen === -1 ? 0 : firstOpen;
   const finished = doneCount === steps.length && steps.length > 0;
 
@@ -96,13 +192,16 @@ export function AcademyCoursePlayer({
     );
   }
 
-  function markDone(key: string) {
+  function markDone(step: Step) {
     setDone((prev) => {
-      if (prev.has(key)) return prev;
-      const next = new Set(prev).add(key);
+      if (prev.has(step.key)) return prev;
+      const next = new Set(prev).add(step.key);
       saveCourseProgress(course.slug, next);
       return next;
     });
+    if (step.kind === "lesson" && username) {
+      void recordLesson(step.moduleIndex, step.lessonIndex).then(() => refetchProgress());
+    }
   }
 
   function lessonBody(step: Extract<Step, { kind: "lesson" }>): LessonContent | null {
@@ -158,6 +257,23 @@ export function AcademyCoursePlayer({
             {doneCount}/{steps.length} · {pct}%
           </span>
         </div>
+        {certified && username ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4">
+            <div className="flex items-center gap-2 text-sm text-zinc-800">
+              <Award className="h-4 w-4 text-emerald-600" />
+              You finished this course. Your verified certificate is ready.
+            </div>
+            <Link href={`/certificates/${username}/${course.slug}`} className="cz-mini cz-mini-solid">
+              View certificate
+            </Link>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-zinc-500">
+            {username
+              ? "Read every lesson and pass every practice challenge to earn a verified certificate."
+              : "Sign in to save your progress and earn a verified certificate when you finish."}
+          </p>
+        )}
       </Card>
 
       <div ref={readerRef} className="grid scroll-mt-20 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -180,7 +296,7 @@ export function AcademyCoursePlayer({
                   {steps.map((step, index) => {
                     if (step.moduleIndex !== moduleIndex) return null;
                     const isActive = index === activeIndex;
-                    const isDone = done.has(step.key);
+                    const stepDone = isDone(step);
                     return (
                       <li key={step.key}>
                         <button
@@ -193,10 +309,12 @@ export function AcademyCoursePlayer({
                               : "text-zinc-700 hover:bg-zinc-50"
                           }`}
                         >
-                          {isDone ? (
+                          {stepDone ? (
                             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
                           ) : step.kind === "quiz" ? (
                             <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                          ) : step.kind === "practice" ? (
+                            <Code2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
                           ) : (
                             <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-300" />
                           )}
@@ -254,15 +372,21 @@ export function AcademyCoursePlayer({
 
               {active.kind === "lesson" ? (
                 <LessonView title={active.title} body={lessonBody(active)} />
+              ) : active.kind === "practice" ? (
+                <PracticeView
+                  module={activeModule}
+                  meta={practiceMeta}
+                  passedSlugs={passedSlugs}
+                  signedIn={Boolean(username)}
+                />
               ) : (
                 <QuizView
                   module={activeModule}
                   picked={answers[activeModule.id]}
                   onPick={(idx) => {
                     setAnswers((prev) => ({ ...prev, [activeModule.id]: idx }));
-                    if (idx === activeModule.quiz.correctIndex) markDone(active.key);
+                    if (idx === activeModule.quiz.correctIndex) markDone(active);
                   }}
-                  passedSlugs={passedSlugs}
                 />
               )}
 
@@ -280,12 +404,16 @@ export function AcademyCoursePlayer({
                   <button
                     type="button"
                     onClick={() => {
-                      if (active.kind === "lesson") markDone(active.key);
+                      if (active.kind === "lesson") markDone(active);
                       open(activeIndex! + 1);
                     }}
                     className="cz-mini cz-mini-solid cursor-pointer"
                   >
-                    {active.kind === "lesson" ? "Done, next" : "Next module"}
+                    {active.kind === "lesson"
+                      ? "Done, next"
+                      : steps[activeIndex! + 1]?.kind === "practice"
+                        ? "Next: code it"
+                        : "Next module"}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 ) : (
@@ -342,12 +470,10 @@ function QuizView({
   module: mod,
   picked,
   onPick,
-  passedSlugs,
 }: {
   module: AcademyCourse["modules"][number];
   picked: number | undefined;
   onPick: (index: number) => void;
-  passedSlugs: ReadonlySet<string>;
 }) {
   const isCorrect = picked === mod.quiz.correctIndex;
   return (
@@ -401,30 +527,74 @@ function QuizView({
         </div>
       )}
 
-      {mod.challengeSlugs.length > 0 && (
-        <div className="mt-7">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Now practise
-          </div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {mod.challengeSlugs.map((slug) => (
+    </div>
+  );
+}
+
+function PracticeView({
+  module: mod,
+  meta,
+  passedSlugs,
+  signedIn,
+}: {
+  module: AcademyCourse["modules"][number];
+  meta: Record<string, PracticeChallenge>;
+  passedSlugs: ReadonlySet<string>;
+  signedIn: boolean;
+}) {
+  const passed = mod.challengeSlugs.filter((slug) => passedSlugs.has(slug)).length;
+  return (
+    <div>
+      <h2 className="mt-3 flex items-center gap-2 text-xl font-semibold text-zinc-950">
+        <Code2 className="h-5 w-5 text-zinc-500" />
+        Put it into code
+      </h2>
+      <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+        Each challenge opens in the editor with starter code and tests. Write the solution, run
+        the tests, and submit; it counts once every public and hidden test passes. A bug hunt
+        gives you code with a real vulnerability to find and fix.
+      </p>
+      <p className="mt-3 font-mono text-[11px] text-zinc-500">
+        {passed}/{mod.challengeSlugs.length} passed
+        {signedIn ? "" : " · sign in so passes count toward your certificate"}
+      </p>
+      <ul className="mt-4 divide-y divide-zinc-200 border-y border-zinc-200">
+        {mod.challengeSlugs.map((slug) => {
+          const info = meta[slug];
+          const done = passedSlugs.has(slug);
+          return (
+            <li key={slug}>
               <Link
-                key={slug}
                 href={`/workspace/${slug}`}
-                className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-xs hover:bg-zinc-50"
+                className="flex items-center justify-between gap-3 px-1 py-3 hover:bg-zinc-50"
               >
-                <span className="flex min-w-0 items-center gap-2 font-mono text-zinc-800">
-                  {passedSlugs.has(slug) && (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                <span className="flex min-w-0 items-center gap-3">
+                  {done ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : info?.isSecurityMission ? (
+                    <Bug className="h-4 w-4 shrink-0 text-zinc-400" />
+                  ) : (
+                    <Circle className="h-4 w-4 shrink-0 text-zinc-300" />
                   )}
-                  <span className="truncate">{slug}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-zinc-900">
+                      {info?.title ?? slug}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[11px] text-zinc-500">
+                      {info?.isSecurityMission ? "Bug hunt · " : "Challenge · "}
+                      {LEVEL_LABEL[info?.difficulty ?? ""] ?? info?.difficulty ?? ""}
+                    </span>
+                  </span>
                 </span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-zinc-700">
+                  {done ? "Solved" : "Open editor"}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </span>
               </Link>
-            ))}
-          </div>
-        </div>
-      )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

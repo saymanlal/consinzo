@@ -228,7 +228,7 @@ export default function SecurityArenaPage() {
                 not money.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <a href="#bounty-board" className="cz-cta">
+                <a href="#bounty-board" className="cz-mini cz-mini-solid px-5 py-2.5 text-sm">
                   <Crosshair className="h-4 w-4" />
                   Browse open bounties
                 </a>
@@ -320,7 +320,7 @@ export default function SecurityArenaPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="cz-section-title">
-              <Crosshair className="h-4 w-4 text-rose-500" />
+              <Crosshair className="h-4 w-4 text-zinc-500" />
               Open bounties
               <span className="font-mono text-xs font-normal text-zinc-500">
                 {filteredMissions.length} of {missions.length}
@@ -401,7 +401,7 @@ export default function SecurityArenaPage() {
                   onClick={() => setTrackFilter(active ? "all" : track.id)}
                   className="cz-pick"
                 >
-                  <span className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-violet-500">
+                  <span className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                     <span>{track.ecosystem}</span>
                     <span className="text-zinc-500">
                       {trackCounts.get(track.id) ?? 0} bount
@@ -478,7 +478,7 @@ export default function SecurityArenaPage() {
                     <span className="cz-sev" style={{ "--sev": sev.color } as React.CSSProperties}>
                       {sev.label}
                     </span>
-                    <Badge tone={isAttack ? "red" : "blue"}>
+                    <Badge tone="neutral">
                       {isAttack ? "Attack the bug" : "Fix the bug"}
                     </Badge>
                     {!passed && <span className="cz-bounty-status">Open</span>}
@@ -536,7 +536,7 @@ export default function SecurityArenaPage() {
       <section className="space-y-4">
         <div>
           <h2 className="cz-section-title">
-            <Bug className="h-4 w-4 text-rose-500" />
+            <Bug className="h-4 w-4 text-zinc-500" />
             Practice programs: read a full bounty brief
           </h2>
           <p className="cz-section-lead">
@@ -651,7 +651,7 @@ export default function SecurityArenaPage() {
       <section id="audit-finding-form" className="grid scroll-mt-24 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3 p-6">
           <h2 className="cz-section-title">
-            <FileWarning className="h-4 w-4 text-violet-500" />
+            <FileWarning className="h-4 w-4 text-zinc-500" />
             Submit your report
           </h2>
           <p className="cz-section-lead">

@@ -302,7 +302,7 @@ export default async function EcosystemDetailPage({
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="cz-section-title">
-                <Terminal className="h-4 w-4 text-violet-500" />
+                <Terminal className="h-4 w-4 text-zinc-500" />
                 Challenges you can solve today
               </h2>
               <p className="cz-section-lead">
@@ -339,7 +339,7 @@ export default async function EcosystemDetailPage({
       <details id="technical" className="cz-xtech" open>
         <summary>
           <span className="cz-xtech-title">
-            <Wrench className="h-4 w-4 text-violet-500" />
+            <Wrench className="h-4 w-4 text-zinc-500" />
             Technical details
             <span>for people who already build</span>
           </span>
@@ -383,7 +383,7 @@ export default async function EcosystemDetailPage({
               {technicalFacts.map((fact) => (
                 <Card key={fact.label} className="space-y-1.5 p-4">
                   <div className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-zinc-500">
-                    {fact.shield && <Shield className="h-3.5 w-3.5 text-violet-500" />}
+                    {fact.shield && <Shield className="h-3.5 w-3.5 text-zinc-500" />}
                     {fact.label}
                   </div>
                   <div className="text-[11px] text-zinc-500">{fact.hint}</div>
@@ -441,7 +441,7 @@ export default async function EcosystemDetailPage({
 
           <Card className="space-y-3 p-5">
             <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-violet-500" />
+              <Terminal className="h-4 w-4 text-zinc-500" />
               <h3 className="text-sm font-semibold text-zinc-950">
                 Language &amp; framework capability matrix ({capabilities.length})
               </h3>

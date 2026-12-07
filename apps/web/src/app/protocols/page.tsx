@@ -110,7 +110,7 @@ export default function ProtocolsPage() {
 
               <details className="cz-pop group mb-4 mt-4">
                 <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-zinc-900 [&::-webkit-details-marker]:hidden">
-                  <ChevronDown className="h-3.5 w-3.5 text-violet-500 transition-transform group-open:rotate-180" />
+                  <ChevronDown className="h-3.5 w-3.5 text-zinc-500 transition-transform group-open:rotate-180" />
                   Rules it must never break ({lab.invariants.length})
                 </summary>
                 <ul className="mt-2 space-y-1 text-xs leading-relaxed text-zinc-700">

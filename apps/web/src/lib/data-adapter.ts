@@ -135,6 +135,7 @@ function collectMilestoneBadgeIds(params: {
     ids.push("cross-chain-polyglot");
   }
 
+  if (params.securityMissionsCompleted >= 3) ids.push("bounty-hunter");
   if (params.securityMissionsCompleted >= 5) ids.push("security-arena-specialist");
   if (params.securityMissionsCompleted >= 10) ids.push("legend-grand-auditor");
   if (params.totalPoints >= 10_000) ids.push("legend-10k-titan");
@@ -2781,3 +2782,64 @@ export async function getAdminStatsSnapshot(): Promise<{
 }
 
 export type { StoredContest, StoredUser };
+
+/** Grants badges that are earned outside a challenge submission, such as finishing a course. */
+export async function awardAchievements(userId: string, achievementIds: string[]): Promise<void> {
+  if (achievementIds.length === 0) return;
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    await supabase.from("achievements").upsert(
+      achievementIds.map((id) => {
+        const meta = getAchievementMeta(id);
+        return {
+          id: meta.id,
+          title: meta.title,
+          description: meta.description,
+          criteria_type: `server_verified_${meta.rarity.toLowerCase()}`,
+        };
+      }),
+      { onConflict: "id" }
+    );
+    await supabase.from("user_achievements").upsert(
+      achievementIds.map((achievementId) => ({ user_id: userId, achievement_id: achievementId })),
+      { onConflict: "user_id,achievement_id" }
+    );
+    return;
+  }
+  const db = readDb();
+  const now = new Date().toISOString();
+  let changed = false;
+  for (const achievementId of achievementIds) {
+    if (!db.achievements.some((a) => a.userId === userId && a.achievementId === achievementId)) {
+      db.achievements.push({ userId, achievementId, awardedAt: now });
+      changed = true;
+    }
+  }
+  if (changed) writeDb(db);
+}
+
+/** The account behind a username, for pages that are public whatever the profile setting. */
+export async function findUserByUsername(
+  username: string
+): Promise<{ id: string; username: string; displayName: string } | null> {
+  const norm = username.trim().toLowerCase();
+  if (!/^[a-z0-9_-]{3,32}$/.test(norm)) return null;
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, username, display_name")
+      .eq("username", norm)
+      .maybeSingle();
+    if (!data) return null;
+    return {
+      id: String(data.id),
+      username: String(data.username),
+      displayName: String(data.display_name ?? data.username),
+    };
+  }
+  const user = readDb().users.find((u) => u.username === norm);
+  return user ? { id: user.id, username: user.username, displayName: user.displayName } : null;
+}

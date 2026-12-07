@@ -354,7 +354,7 @@ export function ChallengeCatalogueClient({
     <div className="space-y-6">
       <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
         <h2 className="cz-section-title">
-          <Search className="h-4 w-4 text-violet-500" />
+          <Search className="h-4 w-4 text-zinc-500" />
           Find a challenge
         </h2>
         <div className="relative">

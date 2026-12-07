@@ -38,9 +38,7 @@
     overflow: hidden;
     border-radius: 0.9rem 0.3rem 0.9rem 0.3rem;
     background: #fff;
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--tier, #8b5cf6) 45%, transparent),
-      0 10px 20px -10px var(--tier, #8b5cf6);
+    box-shadow: 0 0 0 1px var(--border-hairline);
   }
   .cz-xlogo img {
     width: 68%;
@@ -66,13 +64,13 @@
     align-items: center;
     gap: 0.4rem;
     border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, #d97706 40%, transparent);
-    background: color-mix(in srgb, #f59e0b 12%, transparent);
+    border: 1px solid var(--border-hairline);
+    background: transparent;
     padding: 0.2rem 0.65rem;
     font-size: 0.6875rem;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.4;
-    color: #92400e;
+    color: var(--ink-secondary);
     white-space: nowrap;
   }
   .cz-xstatus-dot {
@@ -82,24 +80,10 @@
     background: #d97706;
   }
   .cz-xstatus-live {
-    border-color: color-mix(in srgb, #059669 45%, transparent);
-    background: color-mix(in srgb, #10b981 13%, transparent);
-    color: #047857;
+    color: var(--ink-primary);
   }
   .cz-xstatus-live .cz-xstatus-dot {
     background: #10b981;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #10b981 25%, transparent);
-  }
-  html[data-theme="dark"] .cz-xstatus {
-    color: #fcd34d;
-  }
-  html[data-theme="dark"] .cz-xstatus-live {
-    color: #6ee7b7;
-  }
-
-  /* ── chain tile ── */
-  .cz-etile .cz-ctile-rail {
-    background: var(--tier);
   }
 
   /* label / value pairs */
@@ -135,7 +119,7 @@
     display: flex;
     gap: 0.5rem;
     border-radius: 0.2rem 0.8rem 0.8rem 0.8rem;
-    background: color-mix(in srgb, #f59e0b 11%, transparent);
+    background: var(--bg-surface-muted);
     padding: 0.5rem 0.7rem;
     font-size: 0.75rem;
     line-height: 1.5;
@@ -146,13 +130,10 @@
     width: 0.9rem;
     height: 0.9rem;
     flex-shrink: 0;
-    color: #d97706;
+    color: var(--ink-secondary);
   }
   .cz-xsay b {
     font-weight: 600;
-  }
-  html[data-theme="dark"] .cz-xsay svg {
-    color: #fbbf24;
   }
 
   /* quiet inline link */
@@ -171,7 +152,7 @@
   }
   html[data-theme="dark"] .cz-xlink:hover,
   html[data-theme="dark"] .cz-xlink:focus-visible {
-    color: #67e8f9;
+    color: #c4b5fd;
   }
 
   /* ── comparison: rows that stack on a phone ── */
@@ -189,9 +170,7 @@
     padding: 0.8rem 1rem;
   }
   .cz-xcompare-head {
-    background:
-      linear-gradient(100deg, rgba(139, 92, 246, 0.1), rgba(34, 211, 238, 0.08)),
-      var(--bg-surface-muted);
+    background: var(--bg-surface-muted);
   }
   .cz-xcompare-row {
     border-top: 1px solid var(--border-hairline);
@@ -233,10 +212,7 @@
     position: relative;
     border-radius: 1.75rem 0.5rem 1.75rem 0.5rem;
     border: 1px solid var(--border-hairline);
-    background:
-      radial-gradient(55% 130% at 0% 0%, color-mix(in srgb, var(--tier) 20%, transparent), transparent 62%),
-      radial-gradient(45% 120% at 100% 100%, rgba(34, 211, 238, 0.1), transparent 60%),
-      var(--bg-surface);
+    background: var(--bg-surface);
     padding: 1.25rem;
   }
   @media (min-width: 768px) {
@@ -258,15 +234,13 @@
     height: 2rem;
     place-items: center;
     border-radius: 0.7rem 0.25rem 0.7rem 0.25rem;
-    background: color-mix(in srgb, var(--tier) 16%, transparent);
-    color: var(--tier);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-muted);
+    color: var(--ink-primary);
   }
   .cz-xqa-icon svg {
     width: 1rem;
     height: 1rem;
-  }
-  html[data-theme="dark"] .cz-xqa-icon {
-    color: color-mix(in srgb, var(--tier) 55%, #fff);
   }
   .cz-xqa h3 {
     font-size: 0.875rem;
@@ -293,11 +267,12 @@
     height: 1.75rem;
     place-items: center;
     border-radius: 0.6rem 0.2rem 0.6rem 0.2rem;
-    background: linear-gradient(135deg, #8b5cf6, #22d3ee);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-muted);
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.75rem;
-    font-weight: 700;
-    color: #fff;
+    font-weight: 600;
+    color: var(--ink-primary);
   }
   .cz-xstep h3 {
     font-size: 0.875rem;
@@ -331,9 +306,8 @@
   .cz-xrow:hover,
   .cz-xrow:focus-visible {
     translate: 0 -2px;
-    border-color: #8b5cf6;
-    box-shadow: 0 6px 0 -2px rgba(139, 92, 246, 0.4);
-    color: #8b5cf6;
+    border-color: var(--ink-secondary);
+    color: var(--ink-primary);
   }
 
   /* technical details: a section that can be folded away */
@@ -394,7 +368,7 @@
     font-size: 0.625rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #8b5cf6;
+    color: var(--ink-secondary);
   }
   .cz-xpick-title {
     display: block;
@@ -425,7 +399,7 @@
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #8b5cf6, #22d3ee);
+    background: #8b5cf6;
     transition: width 0.4s;
   }
 
@@ -462,11 +436,8 @@
   /* ── knowledge entry: the plain-words panel ── */
   .cz-xsimple {
     border-radius: 1.5rem 0.5rem 1.5rem 0.5rem;
-    border: 1px solid color-mix(in srgb, #8b5cf6 35%, var(--border-hairline));
-    background:
-      radial-gradient(60% 140% at 0% 0%, rgba(139, 92, 246, 0.14), transparent 60%),
-      radial-gradient(50% 120% at 100% 100%, rgba(34, 211, 238, 0.1), transparent 60%),
-      var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
     padding: 1.15rem 1.25rem 1.25rem;
   }
   .cz-xsimple-label {
@@ -477,10 +448,7 @@
     font-size: 0.6875rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: #7c3aed;
-  }
-  html[data-theme="dark"] .cz-xsimple-label {
-    color: #a78bfa;
+    color: var(--ink-secondary);
   }
   .cz-xsimple-text {
     margin-top: 0.6rem;
@@ -501,11 +469,11 @@
     margin-bottom: 0.35rem;
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.6875rem;
-    color: #8b5cf6;
+    color: var(--ink-secondary);
   }
   .cz-xcode {
     border-radius: 0.3rem;
-    background: color-mix(in srgb, #8b5cf6 12%, transparent);
+    background: var(--bg-surface-muted);
     padding: 0.05rem 0.3rem;
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.85em;

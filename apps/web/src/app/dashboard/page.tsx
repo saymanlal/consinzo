@@ -4,29 +4,54 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Award,
   Bookmark,
   Code2,
-  ExternalLink,
   Flame,
+  GraduationCap,
   History,
-  Image as ImageIcon,
   Lock,
   MapPin,
   Pencil,
-  Share2,
   Unlock,
 } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
-import { ShareDialog } from "@/components/share-dialog";
-import { getAvatarPreset } from "@/lib/avatars";
+import { DonutChart, LevelBars, RankedBars } from "@/components/dashboard-charts";
 import { getHandleExtensionMeta } from "@/lib/handle-extensions";
 
+interface CourseSummary {
+  slug: string;
+  title: string;
+  language: string;
+  progressPercent: number;
+  lessonsCompleted: number;
+  totalLessons: number;
+  challengesPassed: number;
+  totalChallenges: number;
+  started: boolean;
+  completed: boolean;
+  completedAt: string | null;
+  certificateId: string | null;
+}
+
+interface Insights {
+  signedIn: boolean;
+  username?: string;
+  kinds?: { challenges: number; bounties: number };
+  byLevel?: Array<{ level: string; count: number }>;
+  byEcosystem?: Array<{ id: string; name: string; count: number }>;
+  courses?: CourseSummary[];
+}
+
+/**
+ * The owner's private workspace: figures, charts, courses and certificates, history.
+ * Sharing lives on the public profile, so it is not repeated here.
+ */
 export default function DashboardPage() {
   const [subFilter, setSubFilter] = useState<"all" | "passed" | "failed">("all");
   const [feedTab, setFeedTab] = useState<"submissions" | "unlocks" | "bookmarks">("submissions");
-  const [shareMode, setShareMode] = useState<"post" | "card" | null>(null);
 
   const { data: meData, isLoading } = useQuery({
     queryKey: ["auth-me"],
@@ -40,10 +65,17 @@ export default function DashboardPage() {
       if (!res.ok) return { submissions: [] };
       return res.json();
     },
+    enabled: Boolean(meData?.user),
+  });
+
+  const { data: insights } = useQuery<Insights>({
+    queryKey: ["my-insights"],
+    queryFn: async () => (await fetch("/api/v1/me/insights")).json(),
+    enabled: Boolean(meData?.user),
   });
 
   if (isLoading) {
-    return <div className="mx-auto max-w-5xl p-8 text-xs text-zinc-500">Loading workspace...</div>;
+    return <div className="mx-auto max-w-6xl p-8 text-xs text-zinc-500">Loading your dashboard…</div>;
   }
 
   if (!meData?.user) {
@@ -53,13 +85,10 @@ export default function DashboardPage() {
           <Lock className="mx-auto h-8 w-8 text-zinc-400" />
           <h1 className="mt-3 text-lg font-semibold text-zinc-950">Sign in to continue</h1>
           <p className="mt-1 text-xs text-zinc-600">
-            See your progress, saved challenges and unlocked solutions.
+            See your progress, courses, certificates and unlocked solutions.
           </p>
-          <Link
-            href="/auth"
-            className="mt-5 inline-flex rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white"
-          >
-            Sign In / Create Account
+          <Link href="/auth" className="cz-mini cz-mini-solid mt-5">
+            Sign in or create an account
           </Link>
         </Card>
       </div>
@@ -80,297 +109,297 @@ export default function DashboardPage() {
   const bookmarks: string[] = meData.bookmarks ?? [];
   const streak = meData.streak ?? { currentDays: 0, longestDays: 0 };
   const extMeta = getHandleExtensionMeta(user.handleExtension);
-  const preset = getAvatarPreset(user.avatarUrl);
-  const bannerA = preset ? preset.accent : "#2563eb";
-  const bannerB = preset ? preset.secondary : "#7c3aed";
+  const reactionTotal = Object.values(
+    (meData.social?.reactions?.counts ?? {}) as Record<string, number>
+  ).reduce((a, b) => a + b, 0);
+
+  const courses = insights?.courses ?? [];
+  const completedCourses = courses.filter((c) => c.completed);
+  const inProgress = courses.filter((c) => c.started && !c.completed);
+  const kinds = insights?.kinds ?? { challenges: 0, bounties: 0 };
+
+  const figures = [
+    { label: "Verified score", value: user.totalPoints.toLocaleString("en-US") },
+    { label: "Challenges passed", value: user.challengesCompleted },
+    { label: "Bug bounties solved", value: user.securityMissionsCompleted },
+    { label: "Courses completed", value: completedCourses.length },
+    { label: "Badges", value: achievements.length },
+  ];
 
   return (
-    <div className="mx-auto min-h-screen max-w-6xl border-x border-zinc-200 bg-white">
-      {/* Slim Atmospheric X-Style Top Banner */}
-      <div
-        className="relative h-24 border-b border-zinc-200 sm:h-28"
-        style={{
-          backgroundImage: `radial-gradient(circle at 18% 35%, ${bannerA}33, transparent 55%), radial-gradient(circle at 82% 70%, ${bannerB}33, transparent 55%), linear-gradient(135deg, #0f172a 0%, #09090b 100%)`,
-        }}
-      >
-        <Link
-          href="/profile?edit=1"
-          aria-label="Edit profile"
-          title="Edit profile, handle extension & avatar"
-          className="absolute right-4 top-3 grid h-8 w-8 place-items-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur transition hover:border-cyan-400 hover:text-cyan-200"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </Link>
-      </div>
-
-      {/* Overlapping Avatar + Clean Identity + Action Pills */}
-      <div className="px-4 pb-6 sm:px-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="relative z-10 -mt-10 w-fit rounded-2xl bg-white p-1 ring-4 ring-white">
-            <Avatar
-              username={user.username}
-              displayName={user.displayName}
-              avatarUrl={user.avatarUrl}
-              className="h-20 w-20 text-xl"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2 sm:pt-3">
-            <button
-              type="button"
-              onClick={() => setShareMode("post")}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
-            >
-              <Share2 className="h-3.5 w-3.5 text-blue-600" />
-              Share Profile
-            </button>
-            <button
-              type="button"
-              onClick={() => setShareMode("card")}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-blue-600/30 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100"
-            >
-              <ImageIcon className="h-3.5 w-3.5 text-blue-600" />
-              Profile Card
-            </button>
-            <Link
-              href={`/u/${user.username}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
-            >
-              Public Portfolio
-              <ExternalLink className="h-3 w-3" />
-            </Link>
-            <Link
-              href="/challenges"
-              className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-            >
-              <Code2 className="h-3.5 w-3.5" />
-              Browse Challenges
-            </Link>
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <h1 className="text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
-            {user.displayName}
-          </h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-500">
-            <span>
-              @{user.username}
-              {extMeta ? (
-                <span className="font-semibold text-blue-700">{extMeta.ext}</span>
-              ) : null}
-            </span>
-            {user.email ? <span>· {user.email}</span> : null}
-            {(user.city || user.country) && (
-              <span className="inline-flex items-center gap-1 font-sans text-zinc-600">
-                · <MapPin className="h-3 w-3" />
-                {[user.city, user.country].filter(Boolean).join(", ")}
+    <div className="mx-auto max-w-6xl px-4 py-8 lg:px-6">
+      {/* Identity */}
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <Avatar
+            username={user.username}
+            displayName={user.displayName}
+            avatarUrl={user.avatarUrl}
+            className="h-16 w-16 text-lg"
+          />
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl">
+              {user.displayName}
+            </h1>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+              <Link href={`/u/${user.username}`} className="font-mono hover:text-zinc-900">
+                @{user.username}
+                {extMeta ? <span className="text-zinc-700">{extMeta.ext}</span> : null}
+              </Link>
+              {(user.city || user.country) && (
+                <span className="inline-flex items-center gap-1">
+                  · <MapPin className="h-3 w-3" />
+                  {[user.city, user.country].filter(Boolean).join(", ")}
+                </span>
+              )}
+              <span>
+                · {meData.social?.followersCount ?? 0} followers · {meData.social?.followingCount ?? 0}{" "}
+                following · {reactionTotal} reactions
               </span>
-            )}
-          </p>
-          {user.bio && <p className="mt-2 max-w-2xl text-xs leading-relaxed text-zinc-700">{user.bio}</p>}
-
-          {/* Social Reach + Visitor Reaction Summary on Dashboard */}
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-600">
-            <span>
-              <strong className="font-mono text-zinc-950">
-                {meData.social?.followingCount ?? 0}
-              </strong>{" "}
-              Following
-            </span>
-            <span>
-              <strong className="font-mono text-zinc-950">
-                {meData.social?.followersCount ?? 0}
-              </strong>{" "}
-              Followers
-            </span>
-            <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-zinc-700">
-              <span>❤️ {meData.social?.reactions?.counts?.heart ?? 0}</span>
-              <span>·</span>
-              <span>🔥 {meData.social?.reactions?.counts?.fire ?? 0}</span>
-              <span>·</span>
-              <span>🚀 {meData.social?.reactions?.counts?.rocket ?? 0}</span>
-              <span>·</span>
-              <span>🛡️ {meData.social?.reactions?.counts?.shield ?? 0}</span>
-              <span>·</span>
-              <span>⚡ {meData.social?.reactions?.counts?.bolt ?? 0}</span>
-            </span>
+              {streak.currentDays > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  · <Flame className="h-3 w-3" /> {streak.currentDays}-day streak
+                </span>
+              )}
+            </p>
           </div>
         </div>
-      </div>
-
-      {shareMode && (
-        <ShareDialog
-          subject={{
-            displayName: user.displayName,
-            username: user.username,
-            totalPoints: user.totalPoints,
-            challengesCompleted: user.challengesCompleted,
-            securityMissionsCompleted: user.securityMissionsCompleted,
-            badgeCount: achievements.length,
-            streakDays: streak.currentDays,
-          }}
-          initialMode={shareMode}
-          onClose={() => setShareMode(null)}
-        />
-      )}
-
-      {/* Sharp Architectural 4-Column Telemetry Strip (no rounded card bloat) */}
-      <div className="grid grid-cols-2 border-y border-zinc-200 divide-x divide-y divide-zinc-200 sm:grid-cols-4 sm:divide-y-0">
-        <div className="p-4 sm:p-5">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            Verified Score
-          </div>
-          <div className="mt-1 font-mono text-2xl font-bold text-zinc-950">
-            {user.totalPoints.toLocaleString("en-US")}
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/profile?edit=1" className="cz-mini cz-mini-ghost">
+            <Pencil className="h-3.5 w-3.5" />
+            Edit profile
+          </Link>
+          <Link href="/challenges" className="cz-mini cz-mini-solid">
+            <Code2 className="h-3.5 w-3.5" />
+            Browse challenges
+          </Link>
         </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            Challenges Passed
-          </div>
-          <div className="mt-1 font-mono text-2xl font-bold text-zinc-950">
-            {user.challengesCompleted}
-          </div>
-        </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            Security Missions
-          </div>
-          <div className="mt-1 font-mono text-2xl font-bold text-zinc-950">
-            {user.securityMissionsCompleted}
-          </div>
-        </div>
-        <div className="p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            <span>Verified Badges</span>
-            {streak.currentDays > 0 && (
-              <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold text-orange-600">
-                <Flame className="h-3 w-3" />
-                {streak.currentDays}d
-              </span>
-            )}
-          </div>
-          <div className="mt-1 font-mono text-2xl font-bold text-zinc-950">
-            {achievements.length}
-          </div>
-        </div>
-      </div>
+      </header>
 
-      {/* X-style Underline Feed Tabs */}
-      <div className="flex border-b border-zinc-200">
-        <button
-          type="button"
-          onClick={() => setFeedTab("submissions")}
-          className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-3 text-xs font-semibold transition ${
-            feedTab === "submissions"
-              ? "text-zinc-950 after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-blue-700"
-              : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
-          }`}
-        >
-          <History className="h-3.5 w-3.5" />
-          Submissions ({submissions.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFeedTab("unlocks")}
-          className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-3 text-xs font-semibold transition ${
-            feedTab === "unlocks"
-              ? "text-zinc-950 after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-blue-700"
-              : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
-          }`}
-        >
-          <Unlock className="h-3.5 w-3.5" />
-          Unlocked Solutions ({unlocks.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFeedTab("bookmarks")}
-          className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-3 text-xs font-semibold transition ${
-            feedTab === "bookmarks"
-              ? "text-zinc-950 after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-blue-700"
-              : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
-          }`}
-        >
-          <Bookmark className="h-3.5 w-3.5" />
-          Bookmarks ({bookmarks.length})
-        </button>
-      </div>
+      {/* Headline figures */}
+      <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 sm:grid-cols-5">
+        {figures.map((f) => (
+          <div key={f.label} className="bg-white px-4 py-4 last:col-span-2 sm:last:col-span-1">
+            <dt className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">{f.label}</dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold text-zinc-950">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      {/* Feed Content Rows */}
-      <div className="min-h-[220px]">
-        {feedTab === "submissions" && (
-          <div>
-            <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-2.5 text-[11px]">
-              <span className="font-medium text-zinc-500">
-                Showing {filteredSubmissions.slice(0, 12).length} of {filteredSubmissions.length}
-              </span>
-              <div className="inline-flex gap-1">
-                {(["all", "passed", "failed"] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setSubFilter(f)}
-                    className={`cursor-pointer rounded-full px-2.5 py-0.5 capitalize ${
-                      subFilter === f
-                        ? "bg-slate-900 font-semibold text-white"
-                        : "text-zinc-600 hover:bg-zinc-100"
-                    }`}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-            </div>
+      {/* Charts */}
+      <section className="mt-8 grid gap-4 lg:grid-cols-3" aria-label="Progress charts">
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-zinc-950">What you have solved</h2>
+          <p className="mt-0.5 text-xs text-zinc-500">Coding challenges and bug bounties</p>
+          <DonutChart
+            className="mt-4"
+            slices={[
+              { label: "Challenges", value: kinds.challenges, color: "var(--cz-series-1)" },
+              { label: "Bug bounties", value: kinds.bounties, color: "var(--cz-series-2)" },
+            ]}
+            emptyText="Pass a challenge to see the split."
+          />
+        </Card>
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-zinc-950">By level</h2>
+          <p className="mt-0.5 text-xs text-zinc-500">Passed challenges, beginner to legend</p>
+          <LevelBars className="mt-4" data={insights?.byLevel ?? []} />
+        </Card>
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-zinc-950">By blockchain</h2>
+          <p className="mt-0.5 text-xs text-zinc-500">Where your passed challenges ran</p>
+          <RankedBars
+            className="mt-4"
+            data={(insights?.byEcosystem ?? []).map((e) => ({ label: e.name, value: e.count }))}
+            emptyText="No passed challenges yet."
+          />
+        </Card>
+      </section>
 
-            {filteredSubmissions.length === 0 ? (
-              <p className="p-8 text-center text-xs text-zinc-500">
-                No matching submissions yet. Open a challenge in the Codex and click &quot;Submit
-                &amp; Evaluate&quot;.
-              </p>
-            ) : (
-              <div className="divide-y divide-zinc-200">
-                {filteredSubmissions.slice(0, 12).map((s: {
-                  id: string;
-                  challengeSlug: string;
-                  status: string;
-                  score: number;
-                  maxPoints: number;
-                  passed: boolean;
-                  createdAt: string;
-                }) => (
-                  <div
-                    key={s.id}
-                    className="flex items-center justify-between px-5 py-3.5 text-xs hover:bg-zinc-50"
-                  >
-                    <div>
-                      <Link
-                        href={`/workspace/${s.challengeSlug}`}
-                        className="font-mono font-semibold text-zinc-950 hover:text-blue-700"
-                      >
-                        {s.challengeSlug}
-                      </Link>
-                      <div className="mt-0.5 text-[11px] text-zinc-500">
-                        {new Date(s.createdAt).toLocaleString()}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Badge tone={s.passed ? "green" : "red"}>{s.status}</Badge>
-                      <span className="font-mono font-semibold text-zinc-900">
-                        {s.score}/{s.maxPoints}
-                      </span>
+      {/* Courses and certificates */}
+      <section className="mt-8 grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
+              <Award className="h-4 w-4 text-zinc-500" />
+              Certificates
+            </h2>
+            <span className="font-mono text-[11px] text-zinc-500">{completedCourses.length}</span>
+          </div>
+          {completedCourses.length === 0 ? (
+            <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+              Finish every lesson and practice challenge of a course to earn a verified
+              certificate you can download, print or share.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-zinc-200">
+              {completedCourses.map((c) => (
+                <li key={c.slug} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-zinc-900">{c.title}</div>
+                    <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                      {c.certificateId}
+                      {c.completedAt ? ` · ${new Date(c.completedAt).toLocaleDateString()}` : ""}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                  <Link
+                    href={`/certificates/${user.username}/${c.slug}`}
+                    className="cz-mini cz-mini-ghost shrink-0"
+                  >
+                    View
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
-        {feedTab === "unlocks" && (
-          <div>
-            {unlocks.length === 0 ? (
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
+              <GraduationCap className="h-4 w-4 text-zinc-500" />
+              Courses in progress
+            </h2>
+            <Link href="/academy" className="text-xs text-zinc-500 hover:text-zinc-900">
+              All courses
+            </Link>
+          </div>
+          {inProgress.length === 0 ? (
+            <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+              No course started yet. Open one in the Academy and press Start course.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-zinc-200">
+              {inProgress.map((c) => (
+                <li key={c.slug} className="py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Link
+                      href={`/academy/${c.slug}`}
+                      className="truncate text-sm font-medium text-zinc-900 hover:underline"
+                    >
+                      {c.title}
+                    </Link>
+                    <span className="shrink-0 font-mono text-[11px] text-zinc-500">
+                      {c.progressPercent}%
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                    <div
+                      className="h-full rounded-full bg-zinc-900"
+                      style={{ width: `${c.progressPercent}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-zinc-500">
+                    {c.lessonsCompleted}/{c.totalLessons} lessons · {c.challengesPassed}/
+                    {c.totalChallenges} challenges
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
+
+      {/* History */}
+      <Card className="mt-8 overflow-hidden p-0">
+        <div className="flex border-b border-zinc-200">
+          {(
+            [
+              { id: "submissions", label: `Submissions (${submissions.length})`, Icon: History },
+              { id: "unlocks", label: `Unlocked solutions (${unlocks.length})`, Icon: Unlock },
+              { id: "bookmarks", label: `Bookmarks (${bookmarks.length})`, Icon: Bookmark },
+            ] as const
+          ).map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFeedTab(id)}
+              className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-3 text-xs font-medium transition ${
+                feedTab === id
+                  ? "text-zinc-950 after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-zinc-900"
+                  : "text-zinc-500 hover:text-zinc-900"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{label}</span>
+              <span className="sm:hidden">{label.replace(/ \(.*/, "")}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="min-h-[200px]">
+          {feedTab === "submissions" && (
+            <div>
+              <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-2.5 text-[11px]">
+                <span className="text-zinc-500">
+                  Showing {Math.min(12, filteredSubmissions.length)} of {filteredSubmissions.length}
+                </span>
+                <div className="inline-flex gap-1">
+                  {(["all", "passed", "failed"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setSubFilter(f)}
+                      className={`cursor-pointer rounded-full px-2.5 py-0.5 capitalize ${
+                        subFilter === f
+                          ? "bg-zinc-900 font-medium text-white"
+                          : "text-zinc-600 hover:bg-zinc-100"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {filteredSubmissions.length === 0 ? (
+                <p className="p-8 text-center text-xs text-zinc-500">
+                  No submissions yet. Open a challenge and press Submit.
+                </p>
+              ) : (
+                <div className="divide-y divide-zinc-200">
+                  {filteredSubmissions.slice(0, 12).map(
+                    (s: {
+                      id: string;
+                      challengeSlug: string;
+                      status: string;
+                      score: number;
+                      maxPoints: number;
+                      passed: boolean;
+                      createdAt: string;
+                    }) => (
+                      <div
+                        key={s.id}
+                        className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <Link
+                            href={`/workspace/${s.challengeSlug}`}
+                            className="block truncate font-mono font-medium text-zinc-950 hover:underline"
+                          >
+                            {s.challengeSlug}
+                          </Link>
+                          <div className="mt-0.5 text-[11px] text-zinc-500">
+                            {new Date(s.createdAt).toLocaleString()}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <Badge tone={s.passed ? "green" : "red"}>{s.status}</Badge>
+                          <span className="font-mono font-medium text-zinc-900">
+                            {s.score}/{s.maxPoints}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {feedTab === "unlocks" &&
+            (unlocks.length === 0 ? (
               <p className="p-8 text-center text-xs text-zinc-500">
-                Reference solutions unlock strictly after verified test completion.
+                Solutions unlock after you pass a challenge, or with a solve credit.
               </p>
             ) : (
               <div className="divide-y divide-zinc-200">
@@ -378,22 +407,17 @@ export default function DashboardPage() {
                   <Link
                     key={u.challengeSlug}
                     href={`/workspace/${u.challengeSlug}`}
-                    className="flex items-center justify-between px-5 py-3.5 text-xs hover:bg-zinc-50"
+                    className="flex items-center justify-between px-5 py-3 text-xs hover:bg-zinc-50"
                   >
-                    <span className="font-mono font-medium text-zinc-900">{u.challengeSlug}</span>
-                    <span className="font-mono font-semibold text-emerald-700">
-                      {u.bestScore} pts
-                    </span>
+                    <span className="font-mono text-zinc-900">{u.challengeSlug}</span>
+                    <span className="font-mono text-zinc-600">{u.bestScore} pts</span>
                   </Link>
                 ))}
               </div>
-            )}
-          </div>
-        )}
+            ))}
 
-        {feedTab === "bookmarks" && (
-          <div>
-            {bookmarks.length === 0 ? (
+          {feedTab === "bookmarks" &&
+            (bookmarks.length === 0 ? (
               <p className="p-8 text-center text-xs text-zinc-500">No bookmarks saved yet.</p>
             ) : (
               <div className="divide-y divide-zinc-200">
@@ -401,19 +425,18 @@ export default function DashboardPage() {
                   <Link
                     key={slug}
                     href={`/workspace/${slug}`}
-                    className="block px-5 py-3.5 font-mono text-xs font-medium text-zinc-900 hover:bg-zinc-50"
+                    className="block px-5 py-3 font-mono text-xs text-zinc-900 hover:bg-zinc-50"
                   >
                     {slug}
                   </Link>
                 ))}
               </div>
-            )}
-          </div>
-        )}
-      </div>
+            ))}
+        </div>
+      </Card>
 
-      {/* Achievement Vault Showcase Band */}
-      <section className="cz-dark border-t border-zinc-200 p-6 sm:p-8">
+      {/* Badges */}
+      <section className="cz-dark mt-8 rounded-xl border border-zinc-200 p-6 sm:p-8">
         <BadgeShowcase
           profile={{
             username: user.username,

@@ -1,0 +1,90 @@
+/* The certificate is a paper document: it stays light in both themes and prints on one page. */
+.cz-cert {
+  background: #f8f7f4;
+  color: #18181b;
+  padding: clamp(10px, 2vw, 22px);
+  border: 1px solid #d4d4d8;
+}
+.cz-cert-inner {
+  background: #ffffff;
+  border: 2px solid #18181b;
+  padding: clamp(22px, 5vw, 64px);
+}
+.cz-cert .text-zinc-600 {
+  color: #52525b !important;
+}
+.cz-cert-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid #15803d;
+  color: #15803d;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.cz-cert-eyebrow {
+  margin-top: clamp(28px, 6vw, 56px);
+  font-size: 12px;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: #71717a;
+}
+.cz-cert-name {
+  margin-top: 8px;
+  font-size: clamp(30px, 6vw, 56px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #09090b;
+}
+.cz-cert-course {
+  margin-top: 8px;
+  font-size: clamp(20px, 3.4vw, 34px);
+  font-weight: 600;
+  color: #18181b;
+}
+.cz-cert-meta {
+  margin-top: clamp(28px, 6vw, 64px);
+  display: grid;
+  gap: 18px 28px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  border-top: 1px solid #d4d4d8;
+  padding-top: 20px;
+}
+.cz-cert-meta dt {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #a1a1aa;
+}
+.cz-cert-meta dd {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #18181b;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .cz-cert,
+  .cz-cert * {
+    visibility: visible;
+  }
+  .cz-cert {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cz-cert-chrome {
+    display: none !important;
+  }
+}
