@@ -25,6 +25,9 @@ export function getEcosystemRunner(ecosystem: string): EcosystemRunner {
     case "sui":
     case "cosmos":
     case "starknet":
+    case "cardano":
+    case "algorand":
+    case "tezos":
       return new ContractSimRunner(ecosystem);
     default:
       throw new ConsinzoError(

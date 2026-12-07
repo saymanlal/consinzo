@@ -9,7 +9,8 @@ import type {
 import { sanitizeLogs } from "@consinzo/runner-common";
 import type { ExecutionMode, ProjectFile } from "@consinzo/shared";
 
-const SUPPORTED_CONTRACT_EXTS = [".rs", ".move", ".cairo"] as const;
+/** Rust (Solana, Soroban, CosmWasm), Move, Cairo, Aiken, Algorand Python and JsLIGO. */
+const SUPPORTED_CONTRACT_EXTS = [".rs", ".move", ".cairo", ".ak", ".py", ".jsligo"] as const;
 
 const CONTRACT_TEST_SHIM_TS = `
 export function assert(cond: boolean, msg?: string): void {
@@ -48,6 +49,10 @@ function checkDelimiterBalance(filePath: string, content: string): CompilerDiagn
   const pairs: Record<string, string> = { "(": ")", "{": "}", "[": "]" };
   const closingToOpen: Record<string, string> = { ")": "(", "}": "{", "]": "[" };
 
+  // Python writes comments with # and also quotes strings with '.
+  const isPython = filePath.endsWith(".py");
+  let quote = '"';
+
   let line = 1;
   let col = 0;
   let inLineComment = false;
@@ -82,19 +87,29 @@ function checkDelimiterBalance(filePath: string, content: string): CompilerDiagn
         escaped = false;
       } else if (ch === "\\") {
         escaped = true;
-      } else if (ch === '"') {
+      } else if (ch === quote) {
         inString = false;
       }
       continue;
     }
 
-    if (ch === "/" && next === "/") {
+    if (isPython && ch === "#") {
+      inLineComment = true;
+      continue;
+    }
+    if (isPython && ch === "'") {
+      inString = true;
+      quote = "'";
+      continue;
+    }
+
+    if (!isPython && ch === "/" && next === "/") {
       inLineComment = true;
       i++;
       col++;
       continue;
     }
-    if (ch === "/" && next === "*") {
+    if (!isPython && ch === "/" && next === "*") {
       inBlockComment = true;
       i++;
       col++;
@@ -102,6 +117,7 @@ function checkDelimiterBalance(filePath: string, content: string): CompilerDiagn
     }
     if (ch === '"') {
       inString = true;
+      quote = '"';
       continue;
     }
 
