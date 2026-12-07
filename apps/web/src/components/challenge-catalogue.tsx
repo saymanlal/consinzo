@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, CheckCircle2, Code2, Search, Shield } from "lucide-react";
+import { Bookmark, BookOpen, CheckCircle2, Code2, Search, Shield } from "lucide-react";
 import { CHALLENGE_CATEGORIES } from "@consinzo/shared";
 import { ECOSYSTEM_REGISTRY } from "@consinzo/ecosystem-registry";
 import { Badge, Card, Input } from "@consinzo/ui";
@@ -38,6 +38,9 @@ type KindFilter = "all" | "engineering" | "security" | "multi-language";
 
 const SELECT =
   "h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-800 focus:border-slate-900 focus:outline-none";
+
+/** Rail colour on a tile, by difficulty rank (1 = Beginner … 6 = Legend). */
+const TIER_COLORS = ["#34d399", "#2dd4bf", "#38bdf8", "#fbbf24", "#fb7185", "#a78bfa"];
 
 export function ChallengeCatalogueClient({
   initialChallenges,
@@ -93,6 +96,10 @@ export function ChallengeCatalogueClient({
   const usedEcosystems = useMemo(
     () => new Set(initialChallenges.map((c) => c.ecosystem)),
     [initialChallenges]
+  );
+  const ecosystemNames = useMemo(
+    () => new Map<string, string>(ECOSYSTEM_REGISTRY.map((eco) => [eco.id, eco.name])),
+    []
   );
   const usedCategories = useMemo(
     () => new Set(initialChallenges.map((c) => c.category)),
@@ -202,19 +209,27 @@ export function ChallengeCatalogueClient({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4">
+      <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+        <h2 className="cz-section-title">
+          <Search className="h-4 w-4 text-violet-500" />
+          Find a challenge
+        </h2>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-400" />
           <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search title, tag, standard…"
+            placeholder="Search by name or topic, for example token, vault, NFT…"
             aria-label="Search challenges"
             className="h-10 pl-9"
           />
         </div>
 
+        <p className="text-xs text-zinc-500">
+          New here? Choose <span className="font-semibold text-zinc-900">Beginner</span>. The
+          levels go from easiest on the left to hardest on the right.
+        </p>
         <div role="group" aria-label="Difficulty" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           <button
             type="button"
@@ -257,10 +272,10 @@ export function ChallengeCatalogueClient({
           <select
             value={ecosystem}
             onChange={(e) => setEcosystem(e.target.value)}
-            aria-label="Ecosystem"
+            aria-label="Blockchain"
             className={SELECT}
           >
-            <option value="all">All ecosystems</option>
+            <option value="all">All blockchains</option>
             {ECOSYSTEM_REGISTRY.filter((eco) => usedEcosystems.has(eco.id)).map((eco) => (
               <option key={eco.id} value={eco.id}>
                 {eco.name}
@@ -285,10 +300,10 @@ export function ChallengeCatalogueClient({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            aria-label="Category"
+            aria-label="Topic"
             className={SELECT}
           >
-            <option value="all">All categories</option>
+            <option value="all">All topics</option>
             {CHALLENGE_CATEGORIES.filter((cat) => usedCategories.has(cat.id)).map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.label}
@@ -303,9 +318,9 @@ export function ChallengeCatalogueClient({
             className={SELECT}
           >
             <option value="all">All types</option>
-            <option value="engineering">Engineering challenges</option>
-            <option value="security">Security missions</option>
-            <option value="multi-language">Multi-language variants</option>
+            <option value="engineering">Build challenges</option>
+            <option value="security">Security missions (find and fix bugs)</option>
+            <option value="multi-language">Available in several languages</option>
           </select>
 
           <select
@@ -347,8 +362,7 @@ export function ChallengeCatalogueClient({
         <Card className="p-10 text-center">
           <p className="text-sm font-medium text-zinc-900">No matching challenges</p>
           <p className="mt-1 text-xs text-zinc-500">
-            No published challenge fits this combination yet. Try another level or clear the
-            filters.
+            Nothing fits these filters yet. Try another level or clear the filters.
           </p>
           <button
             type="button"
@@ -359,82 +373,76 @@ export function ChallengeCatalogueClient({
           </button>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {visible.map((c) => (
-            <Card key={c.slug} className="flex flex-col justify-between p-5">
-              <div>
-                <div className="flex items-center justify-between gap-2">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {visible.map((c) => {
+            const tier = DIFFICULTY_META[normalizeDifficulty(c.difficulty)];
+            const passed = passedSlugs.has(c.slug);
+            return (
+              <Card
+                key={c.slug}
+                className="cz-ctile"
+                style={{ "--tier": TIER_COLORS[tier.rank - 1] ?? TIER_COLORS[0] } as React.CSSProperties}
+              >
+                <span className="cz-ctile-rail" aria-hidden />
+                {passed && (
+                  <span className="cz-ctile-done">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Solved
+                  </span>
+                )}
+
+                <div className="cz-pop flex items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone="blue">{c.ecosystem}</Badge>
+                    <DifficultyBadge difficulty={c.difficulty} />
                     {c.is_security_mission && (
                       <Badge tone="red">
                         <Shield className="mr-1 h-3 w-3" />
                         Security
                       </Badge>
                     )}
-                    {passedSlugs.has(c.slug) && (
-                      <Badge tone="green">
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
-                        Passed
-                      </Badge>
-                    )}
                   </div>
                   <button
                     type="button"
                     onClick={() => toggleBookmark(c.slug)}
-                    title="Bookmark (needs an account)"
+                    title="Save for later (needs an account)"
                     aria-label={`Bookmark ${c.title}`}
                     aria-pressed={bookmarked.has(c.slug)}
-                    className="shrink-0 text-zinc-400 hover:text-zinc-900 cursor-pointer"
+                    className={`shrink-0 cursor-pointer text-zinc-400 hover:text-violet-500 ${passed ? "mr-14" : ""}`}
                   >
                     <Bookmark
-                      className={`h-4 w-4 ${bookmarked.has(c.slug) ? "fill-zinc-900 text-zinc-900" : ""}`}
+                      className={`h-4 w-4 ${bookmarked.has(c.slug) ? "fill-violet-500 text-violet-500" : ""}`}
                     />
                   </button>
                 </div>
 
-                <Link href={`/challenges/${c.slug}`} className="mt-3 block group">
-                  <h2 className="text-base font-semibold text-zinc-950 group-hover:text-blue-700">
-                    {c.title}
-                  </h2>
+                <Link href={`/challenges/${c.slug}`} className="cz-pop-lg mt-3 block">
+                  <h2 className="cz-ctile-title">{c.title}</h2>
                 </Link>
-                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">{c.description}</p>
+                <p className="cz-pop mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">
+                  {c.description}
+                </p>
 
-                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
-                  {c.tags.slice(0, 3).map((t) => (
-                    <span
-                      key={t}
-                      className="cz-chip cz-chip-topic text-zinc-500"
-                    >
-                      {t}
-                    </span>
-                  ))}
+                <div className="cz-pop mb-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] text-zinc-500">
+                  <span>{ecosystemNames.get(c.ecosystem) ?? c.ecosystem}</span>
+                  <span aria-hidden>·</span>
+                  <span>{c.language}</span>
+                  <span aria-hidden>·</span>
+                  <span>{c.max_points} pts</span>
                 </div>
-              </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-                <div className="flex items-center gap-2 text-xs text-zinc-500">
-                  <DifficultyBadge difficulty={c.difficulty} />
-                  <span className="font-mono">{c.max_points} pts</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/challenges/${c.slug}`}
-                    className="cz-mini cz-mini-ghost"
-                  >
-                    Details
+                <div className="cz-ctile-foot cz-pop">
+                  <Link href={`/challenges/${c.slug}`} className="cz-mini cz-mini-ghost">
+                    <BookOpen className="h-3 w-3" />
+                    Read task
                   </Link>
-                  <Link
-                    href={`/workspace/${c.slug}`}
-                    className="cz-mini cz-mini-solid"
-                  >
+                  <Link href={`/workspace/${c.slug}`} className="cz-mini cz-mini-solid">
                     <Code2 className="h-3 w-3" />
-                    Solve
+                    {passed ? "Solve again" : "Solve"}
                   </Link>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 

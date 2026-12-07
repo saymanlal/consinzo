@@ -85,17 +85,19 @@ export function ProtocolInternalsLab() {
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-blue-700" />
             <h3 className="text-sm font-semibold text-zinc-950">
-              PoS Consensus &amp; Finality Simulator
+              When is a block final?
             </h3>
           </div>
           <Badge tone={finalized ? "green" : "amber"}>
-            {finalized ? "Checkpoint Finalized" : "Unfinalized (Reorg Risk)"}
+            {finalized ? "Final: cannot be undone" : "Not final: could still be undone"}
           </Badge>
         </div>
 
         <p className="text-xs text-zinc-600">
-          Explore Casper FFG supermajority finality: an epoch checkpoint finalizes only when at least
-          2/3 (67%) of active validator stake attests without conflicting votes.
+          This models how Ethereum agrees on its history. Validators (the computers that secure
+          the chain) vote with their staked ETH, and a checkpoint becomes permanent only when at
+          least two thirds of the stake votes for it. Try lowering the voting stake below 67% and
+          watch it stop finalizing.
         </p>
 
         <div className="space-y-3 text-xs">
@@ -174,7 +176,7 @@ export function ProtocolInternalsLab() {
           <div className="flex items-center gap-2">
             <GitBranch className="h-4 w-4 text-blue-700" />
             <h3 className="text-sm font-semibold text-zinc-950">
-              Merkle Tree &amp; Inclusion Proof Lab
+              Prove an item is in a list
             </h3>
           </div>
           {merkleState && (
@@ -193,8 +195,9 @@ export function ProtocolInternalsLab() {
         </div>
 
         <p className="text-xs text-zinc-600">
-          Edit any leaf below to recompute the SHA-256 Merkle root, or enter a tampered claim to
-          verify that O(log N) inclusion proofs reject altered payloads.
+          This models a Merkle tree: a way to squeeze a whole list into one short fingerprint
+          (the root) and still prove one item belongs to it. Try editing an item and see the root
+          change, or enter a false claim and see the proof fail.
         </p>
 
         <div className="grid grid-cols-2 gap-2 text-xs">

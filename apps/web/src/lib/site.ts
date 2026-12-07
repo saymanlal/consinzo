@@ -159,6 +159,7 @@ export const PUBLIC_ROUTES = [
   { path: "/docs", label: "Documentation", summary: "Technical documentation for the platform." },
   { path: "/about", label: "About", summary: "What CONSINZO is and who it is for." },
   { path: "/contact", label: "Contact", summary: "Send the team a message." },
+  { path: "/feedback", label: "Report a bug", summary: "Report a bug, suggest an improvement, and rate the platform." },
 ] as const;
 
 /** schema.org graph describing the organisation, the site and the application. */

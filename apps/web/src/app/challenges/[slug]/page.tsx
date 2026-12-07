@@ -198,13 +198,17 @@ export default async function ChallengeDetailPage({
         </Link>
       </header>
 
-      <ol className="grid gap-3 sm:grid-cols-3">
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { title: "Read the task", text: "The brief below says exactly what to build." },
           { title: "Write your code", text: "Open the editor. A starter file is ready for you." },
           {
             title: "Run, then submit",
             text: "Run the tests as often as you like. Submit when they pass to earn points.",
+          },
+          {
+            title: "Stuck? Hints and solution",
+            text: "Hints are in the side panel. The solution opens when you pass, or with a credit you earn by solving any other challenge.",
           },
         ].map((step, i) => (
           <li

@@ -1,7 +1,18 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
 import Link from "next/link";
-import { ArrowRight, Layers } from "lucide-react";
+import React from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  Code2,
+  KeyRound,
+  Layers,
+  Lightbulb,
+  SlidersHorizontal,
+} from "lucide-react";
+import { HINTS_STEP_TEXT, LearnGuide, SOLUTION_STEP_TEXT } from "@/components/learn-guide";
 import { Badge, Card } from "@consinzo/ui";
 import { ProtocolSimulators } from "@/components/protocol-simulators";
 import { ProtocolInternalsLab } from "@/components/protocol-internals-lab";
@@ -16,73 +27,125 @@ export const metadata: Metadata = pageMetadata({
 
 export default function ProtocolsPage() {
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6">
-      <div className="border-b border-zinc-200 pb-6">
-        <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-zinc-500">
-          <Layers className="h-4 w-4 text-blue-700" />
-          Protocol Architecture &amp; DeFi Lab
+    <div className="mx-auto max-w-[1440px] space-y-10 px-4 py-8 lg:px-6">
+      <header className="space-y-6">
+        <div className="max-w-2xl">
+          <div className="cz-page-eyebrow">
+            <Layers className="h-3.5 w-3.5" />
+            Protocol Lab
+          </div>
+          <h1 className="cz-page-title mt-2">
+            See how DeFi works. <b>Then build it.</b>
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+            DeFi means financial apps that run as code on a blockchain: swaps, savings vaults,
+            auctions, loans. Here you change the numbers and watch what happens. No code needed
+            until you want to build one.
+          </p>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Protocol Lab
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          See how DeFi protocols work by changing the numbers yourself, then build one.
-        </p>
-      </div>
 
-      <div className="mt-8 space-y-6">
+        <LearnGuide
+          steps={[
+            {
+              icon: SlidersHorizontal,
+              title: "Play with a model",
+              text: "Pick a simulator below and drag the sliders. The results update as you move.",
+            },
+            {
+              icon: BookOpen,
+              title: "Read how it works",
+              text: "Each protocol further down lists its steps and the rules it must never break.",
+            },
+            {
+              icon: Code2,
+              title: "Build it yourself",
+              text: "Press Build it to open the matching challenge in the editor, then run the tests.",
+            },
+            { icon: Lightbulb, title: "Stuck? Use hints", text: HINTS_STEP_TEXT },
+            { icon: KeyRound, title: "See the solution", text: SOLUTION_STEP_TEXT },
+          ]}
+        />
+      </header>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="cz-section-title">1. Try the simulators</h2>
+          <p className="cz-section-lead">
+            These are small working models. Nothing here costs money or touches a real blockchain.
+          </p>
+        </div>
         <ProtocolSimulators />
         <ProtocolInternalsLab />
-      </div>
+      </section>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        {PROTOCOL_LABS.map((lab) => (
-          <Card key={lab.slug} className="p-6 flex flex-col justify-between">
-            <div>
-              <Badge tone="blue">{lab.category}</Badge>
-              <h2 className="mt-3 text-lg font-semibold text-zinc-950">{lab.title}</h2>
-              <p className="mt-2 text-xs leading-relaxed text-zinc-600">{lab.summary}</p>
+      <section className="space-y-4">
+        <div>
+          <h2 className="cz-section-title">2. Learn a protocol, then build it</h2>
+          <p className="cz-section-lead">
+            Each tile explains one protocol in order, then links to a challenge where you write it.
+          </p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {PROTOCOL_LABS.map((lab) => (
+            <Card
+              key={lab.slug}
+              className="cz-ctile"
+              style={{ "--tier": "#22d3ee" } as React.CSSProperties}
+            >
+              <span className="cz-ctile-rail" aria-hidden />
+              <div className="cz-pop">
+                <Badge tone="blue">{lab.category}</Badge>
+              </div>
+              <h3 className="cz-ctile-title cz-pop-lg mt-3">{lab.title}</h3>
+              <p className="cz-pop mt-1.5 text-xs leading-relaxed text-zinc-600">{lab.summary}</p>
 
-              <div className="mt-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Execution Flow
-                </div>
-                <ol className="mt-2 space-y-1.5 text-xs text-zinc-700 list-decimal list-inside">
+              <div className="cz-pop mt-4">
+                <div className="text-xs font-semibold text-zinc-900">How it works, step by step</div>
+                <ol className="mt-2 list-inside list-decimal space-y-1.5 text-xs leading-relaxed text-zinc-700">
                   {lab.architectureSteps.map((step, i) => (
                     <li key={i}>{step}</li>
                   ))}
                 </ol>
               </div>
 
-              <div className="mt-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Critical Security Invariants
-                </div>
-                <ul className="mt-2 space-y-1 text-xs text-zinc-700">
+              <details className="cz-pop group mb-4 mt-4">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-zinc-900 [&::-webkit-details-marker]:hidden">
+                  <ChevronDown className="h-3.5 w-3.5 text-violet-500 transition-transform group-open:rotate-180" />
+                  Rules it must never break ({lab.invariants.length})
+                </summary>
+                <ul className="mt-2 space-y-1 text-xs leading-relaxed text-zinc-700">
                   {lab.invariants.map((inv, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-emerald-600 shrink-0" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                       <span>{inv}</span>
                     </li>
                   ))}
                 </ul>
-              </div>
-            </div>
+              </details>
 
-            {lab.linkedChallengeSlug && (
-              <div className="mt-6 border-t border-zinc-100 pt-4">
-                <Link
-                  href={`/workspace/${lab.linkedChallengeSlug}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"
-                >
-                  Open Live Protocol Challenge in IDE
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            )}
-          </Card>
-        ))}
-      </div>
+              {lab.linkedChallengeSlug && (
+                <div className="cz-ctile-foot cz-pop">
+                  <Link
+                    href={`/challenges/${lab.linkedChallengeSlug}`}
+                    className="cz-mini cz-mini-ghost"
+                  >
+                    <BookOpen className="h-3 w-3" />
+                    Read task
+                  </Link>
+                  <Link
+                    href={`/workspace/${lab.linkedChallengeSlug}`}
+                    className="cz-mini cz-mini-solid"
+                  >
+                    <Code2 className="h-3 w-3" />
+                    Build it
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

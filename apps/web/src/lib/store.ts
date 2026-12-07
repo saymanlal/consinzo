@@ -82,6 +82,8 @@ export interface StoredUnlock {
   bestScore: number;
   solutionUnlocked: boolean;
   unlockedAt?: string;
+  /** Set to "credit" when the solution was opened with a solve credit instead of a pass. */
+  unlockedWith?: "credit";
 }
 
 export interface StoredAuditReport {

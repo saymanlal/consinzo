@@ -23,12 +23,12 @@ interface HintItem {
 export function ChallengeDetailActions({
   slug,
   maxPoints,
-  unlockPolicy,
   hints,
 }: {
   slug: string;
   maxPoints: number;
-  unlockPolicy: string;
+  /** Kept for callers; the unlock rule is now explained by the server response. */
+  unlockPolicy?: string;
   hints: HintItem[];
 }) {
   const queryClient = useQueryClient();
@@ -38,6 +38,7 @@ export function ChallengeDetailActions({
     open: boolean;
     loading: boolean;
     error?: string;
+    credits?: { earned: number; spent: number; available: number };
     data?: { files: Array<{ path: string; content: string }>; explanationMarkdown: string };
   }>({ open: false, loading: false });
 
@@ -88,7 +89,11 @@ export function ChallengeDetailActions({
         setSolutionState({
           open: true,
           loading: false,
-          error: json?.error?.message ?? "Reference solution is locked.",
+          error:
+            res.status === 401
+              ? "Sign in to open solutions."
+              : (json?.error?.message ?? "This solution is locked."),
+          credits: json?.credits,
         });
         return;
       }
@@ -99,6 +104,32 @@ export function ChallengeDetailActions({
         loading: false,
         error: "Network error checking solution unlock status.",
       });
+    }
+  }
+
+  async function handleSpendCredit() {
+    setSolutionState((s) => ({ ...s, loading: true }));
+    try {
+      const res = await fetch(`/api/v1/challenges/${slug}/solution`, { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) {
+        setSolutionState({
+          open: true,
+          loading: false,
+          error: json?.error?.message ?? "Could not use a credit.",
+        });
+        return;
+      }
+      const solution = await fetch(`/api/v1/challenges/${slug}/solution`);
+      const data = await solution.json();
+      setSolutionState(
+        solution.ok
+          ? { open: true, loading: false, data }
+          : { open: true, loading: false, error: data?.error?.message ?? "Solution unavailable." }
+      );
+      await queryClient.invalidateQueries({ queryKey: ["auth-me"] });
+    } catch {
+      setSolutionState({ open: true, loading: false, error: "Network error. Try again." });
     }
   }
 
@@ -154,19 +185,41 @@ export function ChallengeDetailActions({
 
         {solutionState.open && (
           <div className="rounded border border-zinc-200 bg-zinc-50 p-3 text-xs space-y-2">
-            {solutionState.loading && <p className="text-zinc-500">Checking unlock policy...</p>}
+            {solutionState.loading && <p className="text-zinc-500">Checking…</p>}
             {solutionState.error && (
-              <div className="flex items-start gap-2 text-zinc-700">
-                <Lock className="h-3.5 w-3.5 shrink-0 mt-0.5 text-zinc-500" />
-                <div>
-                  <p className="font-medium text-zinc-900">Protected ({unlockPolicy})</p>
-                  <p className="mt-0.5 text-zinc-600">{solutionState.error}</p>
+              <div className="space-y-2.5 text-zinc-700">
+                <div className="flex items-start gap-2">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                  <p className="font-medium text-zinc-900">{solutionState.error}</p>
                 </div>
+                {solutionState.credits && (
+                  <>
+                    <p className="leading-relaxed text-zinc-600">
+                      Solve one, unlock one: every challenge you pass yourself gives you one
+                      credit to open the solution of another. You have{" "}
+                      <strong className="text-zinc-900">
+                        {solutionState.credits.available} credit
+                        {solutionState.credits.available === 1 ? "" : "s"}
+                      </strong>
+                      .
+                    </p>
+                    {solutionState.credits.available > 0 ? (
+                      <Button size="sm" onClick={handleSpendCredit} disabled={solutionState.loading}>
+                        <KeyRound className="h-3.5 w-3.5" />
+                        Use 1 credit to open this solution
+                      </Button>
+                    ) : (
+                      <Link href="/challenges?difficulty=beginner" className="cz-mini cz-mini-ghost">
+                        Earn a credit: solve a beginner challenge
+                      </Link>
+                    )}
+                  </>
+                )}
               </div>
             )}
             {solutionState.data && (
               <div className="space-y-2">
-                <p className="font-medium text-emerald-800">Reference Solution Unlocked</p>
+                <p className="font-medium text-emerald-800">Solution unlocked</p>
                 <p className="text-zinc-700">{solutionState.data.explanationMarkdown}</p>
                 {solutionState.data.files.map((f) => (
                   <pre
@@ -186,7 +239,7 @@ export function ChallengeDetailActions({
         <Card className="p-5 space-y-3 text-xs">
           <h3 className="font-semibold text-zinc-950 flex items-center gap-1.5">
             <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
-            Progressive Hints ({hints.length})
+            Stuck? Hints ({hints.length})
           </h3>
           <div className="space-y-2">
             {hints.map((h) => {

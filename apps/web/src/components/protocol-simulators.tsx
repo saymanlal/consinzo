@@ -1,10 +1,21 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Sliders } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Lightbulb, Sliders } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 
 type SimulatorTab = "amm" | "vault" | "auction" | "oracle";
+
+/** One plain sentence per simulator: what it models, and what to try first. */
+const SIMULATOR_INTRO: Record<SimulatorTab, string> = {
+  amm: "This models a swap pool like Uniswap: two piles of tokens, and the price comes from how big each pile is. Try a larger swap and watch the price you get become worse (this is called slippage).",
+  vault:
+    "This models a savings vault that gives you shares for your deposit. Try a large attacker donation after a tiny first deposit and see how the next person can receive almost no shares for real money.",
+  auction:
+    "This models a Dutch auction: the price starts high and falls every second until someone buys. Move the time slider to see what a buyer would pay at each moment.",
+  oracle:
+    "This models a lender that reads its price from a swap pool. Try a big flash loan (a huge loan repaid in the same transaction) to push the price, then switch on the average price (TWAP) to see the attack fail.",
+};
 
 export function ProtocolSimulators() {
   const [tab, setTab] = useState<SimulatorTab>("amm");
@@ -125,33 +136,31 @@ export function ProtocolSimulators() {
         <div>
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-blue-700" />
-            <h2 className="text-base font-semibold text-zinc-950">
-              Interactive DeFi &amp; Protocol Invariant Simulators
-            </h2>
+            <h2 className="text-base font-semibold text-zinc-950">DeFi simulators</h2>
           </div>
           <p className="mt-1 text-xs text-zinc-600">
-            Explore live state transitions, slippage math, and economic attack vectors directly in
-            your browser before writing Solidity or TypeScript contract implementations.
+            Pick one on the right, drag the sliders, and watch the numbers change.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
           {(
             [
-              { id: "amm", label: "AMM (x·y = k)" },
-              { id: "vault", label: "ERC-4626 Inflation" },
-              { id: "auction", label: "Dutch Auction Decay" },
-              { id: "oracle", label: "Flash-Loan Oracle" },
+              { id: "amm", label: "Token swap pool" },
+              { id: "vault", label: "Savings vault attack" },
+              { id: "auction", label: "Falling-price auction" },
+              { id: "oracle", label: "Price trick with a flash loan" },
             ] as const
           ).map((item) => (
             <button
               key={item.id}
               type="button"
+              aria-pressed={tab === item.id}
               onClick={() => setTab(item.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              className={`cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition ${
                 tab === item.id
-                  ? "bg-zinc-950 text-white"
-                  : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
               }`}
             >
               {item.label}
@@ -159,6 +168,11 @@ export function ProtocolSimulators() {
           ))}
         </div>
       </div>
+
+      <p className="cz-plain mt-5">
+        <Lightbulb aria-hidden />
+        <span>{SIMULATOR_INTRO[tab]}</span>
+      </p>
 
       {tab === "amm" && (
         <div className="mt-5 grid gap-6 lg:grid-cols-2">

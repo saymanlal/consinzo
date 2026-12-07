@@ -1,0 +1,334 @@
+/* SolveDeck, Security Arena and Protocol Lab: the "how this works" strip and the deep tiles.
+   Theme-aware: every colour comes from the surface / ink variables. */
+@layer components {
+  .cz-page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.6875rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #7c3aed;
+  }
+  html[data-theme="dark"] .cz-page-eyebrow {
+    color: #a78bfa;
+  }
+  .cz-page-title {
+    font-size: 1.875rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink-primary);
+  }
+  .cz-page-title b {
+    font-weight: inherit;
+    background: linear-gradient(100deg, #7c3aed, #0891b2);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  html[data-theme="dark"] .cz-page-title b {
+    background-image: var(--cz-grad);
+  }
+
+  /* headline numbers: plain figures on a rule, not boxes */
+  .cz-figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+  }
+  .cz-figures > div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+  .cz-figures dd {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+  .cz-figures dt {
+    order: 2;
+    font-size: 0.75rem;
+    color: var(--ink-secondary);
+  }
+
+  /* ── how this works: numbered steps joined by a line ── */
+  .cz-guide {
+    position: relative;
+    border-radius: 1.5rem 0.5rem 1.5rem 0.5rem;
+    border: 1px solid var(--border-hairline);
+    background:
+      radial-gradient(60% 120% at 0% 0%, rgba(139, 92, 246, 0.1), transparent 60%),
+      radial-gradient(50% 120% at 100% 100%, rgba(34, 211, 238, 0.1), transparent 60%),
+      var(--bg-surface);
+    padding: 1.1rem 1.25rem 1.25rem;
+  }
+  .cz-guide-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+  .cz-guide-steps {
+    display: grid;
+    gap: 0.9rem 1rem;
+    margin-top: 0.9rem;
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  }
+  .cz-guide-step {
+    position: relative;
+    display: flex;
+    gap: 0.7rem;
+    min-width: 0;
+  }
+  .cz-guide-num {
+    display: grid;
+    width: 1.9rem;
+    height: 1.9rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 0.7rem 0.25rem 0.7rem 0.25rem;
+    background: linear-gradient(135deg, #8b5cf6, #22d3ee);
+    color: #fff;
+    box-shadow: 0 8px 18px -8px rgba(124, 58, 237, 0.9);
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .cz-guide-num svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  .cz-guide-step:hover .cz-guide-num {
+    transform: perspective(300px) rotateY(180deg);
+  }
+  .cz-guide-step h3 {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary);
+  }
+  .cz-guide-step p {
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--ink-secondary);
+  }
+  .cz-guide-step .cz-guide-count {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.625rem;
+    color: #8b5cf6;
+  }
+
+  /* ── deep tile: a <Card/> with a plate behind it and content on raised layers ── */
+  .cz-ctile {
+    --tier: #8b5cf6;
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem 1.25rem 1.1rem 1.4rem;
+  }
+  /* a coloured rail on the leading edge that says how hard the challenge is */
+  .cz-ctile > .cz-ctile-rail {
+    position: absolute;
+    left: 0;
+    top: 1.5rem;
+    bottom: 1.5rem;
+    width: 3px;
+    border-radius: 0 9999px 9999px 0;
+    background: var(--tier);
+    box-shadow: 0 0 14px var(--tier);
+    opacity: 0.85;
+  }
+  /* the plate that appears behind a tilted tile, so it reads as a stack with thickness */
+  .cz-ctile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    border: 1px solid color-mix(in srgb, var(--tier) 45%, transparent);
+    background: linear-gradient(140deg, color-mix(in srgb, var(--tier) 22%, transparent), transparent 70%);
+    opacity: 0;
+    transform: translateZ(-1px);
+    transition:
+      transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.35s;
+    pointer-events: none;
+  }
+  .cz-ctile.cz-fx:hover::after {
+    opacity: 1;
+    transform: translate3d(12px, 12px, -40px);
+  }
+  .cz-ctile > .cz-pop,
+  .cz-ctile > .cz-pop-lg {
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .cz-ctile.cz-fx:hover > .cz-pop {
+    transform: translateZ(22px);
+  }
+  .cz-ctile.cz-fx:hover > .cz-pop-lg {
+    transform: translateZ(40px);
+  }
+  .cz-ctile-title {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink-primary);
+    transition: color 0.2s;
+  }
+  a:hover > .cz-ctile-title,
+  a:focus-visible > .cz-ctile-title {
+    color: #7c3aed;
+  }
+  html[data-theme="dark"] a:hover > .cz-ctile-title,
+  html[data-theme="dark"] a:focus-visible > .cz-ctile-title {
+    color: #67e8f9;
+  }
+  .cz-ctile-foot {
+    margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-top: 1px dashed var(--border-hairline);
+    padding-top: 0.8rem;
+  }
+  .cz-ctile-done {
+    position: absolute;
+    right: -1px;
+    top: -1px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 0 0.4rem 0 0.7rem;
+    background: #059669;
+    padding: 0.15rem 0.55rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  /* ── choice tile: a pressable topic / tab that sinks when chosen ── */
+  .cz-pick {
+    position: relative;
+    display: block;
+    width: 100%;
+    cursor: pointer;
+    border-radius: 1.1rem 0.35rem 1.1rem 0.35rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    padding: 0.9rem 1rem;
+    text-align: left;
+    box-shadow: 0 5px 0 -1px var(--border-hairline);
+    transition:
+      translate 0.2s,
+      box-shadow 0.2s,
+      border-color 0.2s;
+  }
+  .cz-pick:hover {
+    translate: 0 -3px;
+    border-color: #8b5cf6;
+    box-shadow: 0 8px 0 -1px rgba(139, 92, 246, 0.45);
+  }
+  .cz-pick[aria-pressed="true"] {
+    translate: 0 3px;
+    border-color: #7c3aed;
+    background:
+      linear-gradient(140deg, rgba(139, 92, 246, 0.16), rgba(34, 211, 238, 0.1)), var(--bg-surface);
+    box-shadow: 0 0 0 1px #7c3aed;
+  }
+  .cz-pick:focus-visible {
+    outline: 2px solid var(--cz-cyan);
+    outline-offset: 2px;
+  }
+
+  /* segmented switch */
+  .cz-seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.2rem;
+    border-radius: 0.8rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    padding: 0.2rem;
+  }
+  .cz-seg button {
+    cursor: pointer;
+    border-radius: 0.6rem;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .cz-seg button:hover {
+    color: var(--ink-primary);
+  }
+  .cz-seg button[aria-pressed="true"] {
+    background: linear-gradient(100deg, #7c3aed, #0891b2);
+    color: #fff;
+  }
+
+  /* one plain sentence that says what the thing below is for */
+  .cz-plain {
+    display: flex;
+    gap: 0.6rem;
+    border-left: 3px solid #8b5cf6;
+    border-radius: 0 0.6rem 0.6rem 0;
+    background: color-mix(in srgb, #8b5cf6 9%, transparent);
+    padding: 0.6rem 0.8rem;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--ink-primary);
+  }
+  .cz-plain svg {
+    margin-top: 0.15rem;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: #8b5cf6;
+  }
+
+  .cz-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+  .cz-section-lead {
+    margin-top: 0.25rem;
+    max-width: 44rem;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--ink-secondary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cz-guide-num,
+  .cz-pick,
+  .cz-ctile::after,
+  .cz-ctile > .cz-pop,
+  .cz-ctile > .cz-pop-lg {
+    transition: none;
+  }
+  .cz-guide-step:hover .cz-guide-num,
+  .cz-ctile.cz-fx:hover > .cz-pop,
+  .cz-ctile.cz-fx:hover > .cz-pop-lg {
+    transform: none;
+  }
+  .cz-ctile.cz-fx:hover::after {
+    transform: translateZ(-1px);
+    opacity: 0;
+  }
+}
