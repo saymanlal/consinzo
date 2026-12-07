@@ -111,7 +111,7 @@ async function main() {
     const runner =
       m.ecosystem === "near"
         ? nearRunner
-        : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet"].includes(m.ecosystem)
+        : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet", "cardano", "algorand", "tezos"].includes(m.ecosystem)
           ? new ContractSimRunner(m.ecosystem)
           : evmRunner;
     const exts =
@@ -123,7 +123,13 @@ async function main() {
             ? [".move", ".ts"]
             : m.ecosystem === "starknet"
               ? [".cairo", ".ts"]
-              : [".sol"];
+              : m.ecosystem === "cardano"
+                ? [".ak", ".ts"]
+                : m.ecosystem === "algorand"
+                  ? [".py", ".ts"]
+                  : m.ecosystem === "tezos"
+                    ? [".jsligo", ".ts"]
+                    : [".sol"];
 
     // 1. Verify starter compiles cleanly
     const starterSrc = readChallengeSourceFiles(path.join(dir, "starter/src"), "src/", exts);

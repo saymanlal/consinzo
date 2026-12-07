@@ -319,7 +319,9 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
             Runner:{" "}
             {manifest.ecosystem === "near"
               ? "NEAR TypeScript VM (near-sdk-js)"
-              : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet"].includes(manifest.ecosystem)
+              : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet", "cardano", "algorand", "tezos"].includes(
+                  manifest.ecosystem
+                )
                 ? `${manifest.ecosystem} Contract Sim`
                 : "solc + EthereumJS EVM"}
           </span>
