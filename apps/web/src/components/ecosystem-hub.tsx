@@ -418,7 +418,7 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
       <section className="space-y-4">
         <div>
           <h2 className="cz-section-title">
-            <GitCompare className="h-4 w-4 text-violet-500" />
+            <GitCompare className="h-4 w-4 text-zinc-500" />
             Compare two chains side by side
           </h2>
           <p className="cz-section-lead">

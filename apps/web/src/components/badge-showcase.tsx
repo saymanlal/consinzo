@@ -44,7 +44,8 @@ export function BadgeShowcase({
   /** Share actions are for the profile's owner; visitors can only look. */
   canShare?: boolean;
 }) {
-  const [filter, setFilter] = useState<FilterTab>("all");
+  // Open on what the developer has earned; the full catalogue is one tab away.
+  const [filter, setFilter] = useState<FilterTab>(earned.length > 0 ? "earned" : "all");
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [sharing, setSharing] = useState<{ badgeId?: string } | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -102,7 +103,7 @@ export function BadgeShowcase({
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 id="badges-heading" className="text-base font-semibold text-white sm:text-lg">
-              Achievement Vault
+              Badges
             </h2>
             {typeof profile.streakDays === "number" && profile.streakDays > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/40 bg-orange-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-orange-200">
@@ -112,21 +113,9 @@ export function BadgeShowcase({
             )}
           </div>
           <p className="mt-0.5 text-xs text-zinc-400">
-            {earnedMap.size} of {sortedIds.length} unlocked across Core, Rare, Epic, Streak, and
-            Legend tiers. Select any crest to preview{canShare ? " or share" : ""}.
+            {earnedMap.size} of {sortedIds.length} earned. Select a badge to preview{canShare ? " or share" : ""}.
           </p>
         </div>
-
-{canShare && (
-        <button
-          type="button"
-          onClick={() => setSharing({})}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-cyan-400/50 hover:text-white"
-        >
-          <Share2 className="h-3.5 w-3.5" />
-          Share profile card
-        </button>
-        )}
       </div>
 
       {/* X-style hairline underline filter strip */}
@@ -138,7 +127,7 @@ export function BadgeShowcase({
             onClick={() => setFilter(f.id)}
             className={`relative shrink-0 cursor-pointer whitespace-nowrap px-3.5 py-2.5 text-xs font-medium transition ${
               filter === f.id
-                ? "text-white after:absolute after:bottom-0 after:left-2 after:right-2 after:h-0.5 after:rounded-full after:bg-cyan-400"
+                ? "text-white after:absolute after:bottom-0 after:left-2 after:right-2 after:h-0.5 after:rounded-full after:bg-violet-400"
                 : "text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200"
             }`}
           >
@@ -153,7 +142,7 @@ export function BadgeShowcase({
           unlock higher tiers.
         </div>
       ) : (
-        <ul className="grid grid-cols-1 border-l border-white/10 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="mt-2 grid grid-cols-1 gap-x-4 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
           {visibleIds.map((id) => {
             const meta = getAchievementMeta(id);
             const awardedAt = earnedMap.get(id);
@@ -162,14 +151,7 @@ export function BadgeShowcase({
             return (
               <li
                 key={id}
-                style={
-                  isEarned
-                    ? ({
-                        backgroundImage: `radial-gradient(circle at 50% 25%, ${meta.colors[0]}1c, transparent 62%)`,
-                      } as React.CSSProperties)
-                    : undefined
-                }
-                className={`group relative flex flex-col items-center border-b border-r border-white/10 p-4 text-center transition hover:bg-white/[0.03] sm:p-5 ${
+                className={`group relative flex flex-col items-center rounded-xl border-b border-white/[0.07] px-3 py-6 text-center transition hover:bg-white/[0.03] ${
                   highlighted ? "ring-1 ring-inset ring-cyan-400/70" : ""
                 }`}
               >

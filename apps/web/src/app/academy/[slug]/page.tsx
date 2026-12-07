@@ -3,7 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, GraduationCap } from "lucide-react";
 import { Badge } from "@consinzo/ui";
-import { ACADEMY_COURSES, ACADEMY_TRACK_LABELS, getAcademyCourseBySlug } from "@/lib/academy";
+import { ACADEMY_COURSES, ACADEMY_TRACK_LABELS } from "@/lib/academy";
+import {
+  getAcademyCourseWithPractice as getAcademyCourseBySlug,
+  getPracticeMeta,
+} from "@/lib/academy-practice";
 import { getPublicTheoryQuestions } from "@/lib/courses/complete-solidity-1/theory-bank";
 import { AcademyCourseDetail } from "@/components/academy-course-detail";
 import { loadCourseLessonContent } from "@/lib/courses/catalog/content";
@@ -80,6 +84,7 @@ export default async function AcademyCoursePage({
       <AcademyCourseDetail
         course={course}
         lessonContent={lessonContent}
+        practiceMeta={getPracticeMeta(course)}
         publicTheoryQuestions={course.hasTheoryAssessment ? getPublicTheoryQuestions() : []}
       />
     </div>

@@ -161,7 +161,7 @@ export default async function KnowledgeDetailPage({
       <section className="space-y-5" aria-labelledby="technical-heading">
         <div>
           <h2 id="technical-heading" className="cz-section-title">
-            <Layers className="h-4 w-4 text-violet-500" />
+            <Layers className="h-4 w-4 text-zinc-500" />
             The technical detail
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-zinc-700">
@@ -209,7 +209,7 @@ export default async function KnowledgeDetailPage({
         <section className="space-y-3">
           <div>
             <h2 className="cz-section-title">
-              <Terminal className="h-4 w-4 text-violet-500" />
+              <Terminal className="h-4 w-4 text-zinc-500" />
               Try it yourself
             </h2>
             <p className="cz-section-lead">

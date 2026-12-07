@@ -1,11 +1,16 @@
 import { ConsinzoError } from "@consinzo/shared";
-import { getAcademyCourseBySlug, type AcademyCourse } from "./academy";
+import crypto from "node:crypto";
+import type { AcademyCourse } from "./academy";
+import {
+  getAcademyCoursesWithPractice,
+  getAcademyCourseWithPractice as getAcademyCourseBySlug,
+} from "./academy-practice";
 import {
   getTheoryQuestionsCount,
   gradeTheoryAnswer,
   type GradedTheoryResult,
 } from "./courses/complete-solidity-1/theory-bank";
-import { getUserDashboardState } from "./data-adapter";
+import { awardAchievements, getUserDashboardState } from "./data-adapter";
 import { getServerEnv } from "./env";
 import {
   readDb,
@@ -444,4 +449,156 @@ export async function submitAcademyTheoryAnswer(params: {
   });
 
   return { snapshot, graded };
+}
+
+async function readAllUserCourseProgress(userId: string): Promise<StoredAcademyCourseProgress[]> {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const { data } = await supabase
+      .from("academy_course_progress")
+      .select("user_id, course_slug, completed_lesson_ids, theory_answers, updated_at")
+      .eq("user_id", userId);
+    return (data ?? []).map((row) => ({
+      userId: String(row.user_id),
+      courseSlug: String(row.course_slug),
+      completedLessonIds: Array.isArray(row.completed_lesson_ids)
+        ? (row.completed_lesson_ids as string[])
+        : [],
+      theoryAnswers:
+        row.theory_answers && typeof row.theory_answers === "object"
+          ? (row.theory_answers as Record<string, StoredTheorySubmissionRecord>)
+          : {},
+      updatedAt: String(row.updated_at ?? new Date().toISOString()),
+    }));
+  }
+  return readDb().academyProgress.filter((entry) => entry.userId === userId);
+}
+
+export interface CourseSummary {
+  slug: string;
+  title: string;
+  language: string;
+  estimatedHours: number;
+  progressPercent: number;
+  lessonsCompleted: number;
+  totalLessons: number;
+  challengesPassed: number;
+  totalChallenges: number;
+  started: boolean;
+  completed: boolean;
+  /** When the last piece of the course was recorded; shown as the completion date. */
+  completedAt: string | null;
+  certificateId: string | null;
+}
+
+/**
+ * A certificate number anyone can check: it is derived from the account and the course with
+ * the server's secret, so it cannot be guessed or made up for a course that was not finished.
+ */
+export function certificateIdFor(userId: string, courseSlug: string): string {
+  const hex = crypto
+    .createHmac("sha256", getServerEnv().authSecret)
+    .update(`certificate:${userId}:${courseSlug}`)
+    .digest("hex")
+    .slice(0, 12)
+    .toUpperCase();
+  return `CZ-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
+}
+
+const COURSE_BADGES: Array<[number, string]> = [
+  [1, "course-graduate"],
+  [3, "course-scholar"],
+  [5, "course-master"],
+];
+
+/** Where the developer stands in every course, from server-verified records only. */
+export async function getUserCourseSummaries(userId: string): Promise<CourseSummary[]> {
+  const [dashboard, records] = await Promise.all([
+    getUserDashboardState(userId),
+    readAllUserCourseProgress(userId),
+  ]);
+  const passed = new Set(dashboard.unlocks.filter((u) => u.passed).map((u) => u.challengeSlug));
+  const bySlug = new Map(records.map((r) => [r.courseSlug, r]));
+
+  const summaries = getAcademyCoursesWithPractice().map((course): CourseSummary => {
+    const record = bySlug.get(course.slug);
+    const snap = computeAcademyProgressSnapshot({
+      course,
+      signedIn: true,
+      passedChallengeSlugs: passed,
+      record,
+    });
+    return {
+      slug: course.slug,
+      title: course.title,
+      language: course.language,
+      estimatedHours: course.estimatedHours,
+      progressPercent: snap.overallProgressPercent,
+      lessonsCompleted: snap.lessonsCompletedCount,
+      totalLessons: snap.totalLessonsCount,
+      challengesPassed: snap.challengesPassedCount,
+      totalChallenges: snap.totalChallengesCount,
+      started: snap.lessonsCompletedCount > 0 || snap.challengesPassedCount > 0,
+      completed: snap.courseCompletedVerified,
+      completedAt: snap.courseCompletedVerified ? (record?.updatedAt ?? null) : null,
+      certificateId: snap.courseCompletedVerified ? certificateIdFor(userId, course.slug) : null,
+    };
+  });
+
+  const completedCount = summaries.filter((s) => s.completed).length;
+  const earned = new Set(dashboard.achievements.map((a) => a.achievementId));
+  const due = COURSE_BADGES.filter(([n, id]) => completedCount >= n && !earned.has(id)).map(
+    ([, id]) => id
+  );
+  if (due.length > 0) await awardAchievements(userId, due).catch(() => undefined);
+
+  return summaries;
+}
+
+export interface CourseCertificate {
+  certificateId: string;
+  username: string;
+  displayName: string;
+  courseSlug: string;
+  courseTitle: string;
+  language: string;
+  estimatedHours: number;
+  lessons: number;
+  challenges: number;
+  completedAt: string;
+}
+
+/** The certificate for one developer and course, or null when the course is not finished. */
+export async function getCourseCertificate(
+  user: { id: string; username: string; displayName: string },
+  courseSlug: string
+): Promise<CourseCertificate | null> {
+  const course = getAcademyCourseBySlug(courseSlug);
+  if (!course) return null;
+  const [dashboard, record] = await Promise.all([
+    getUserDashboardState(user.id),
+    readUserCourseProgressRecord(user.id, courseSlug),
+  ]);
+  const snap = computeAcademyProgressSnapshot({
+    course,
+    signedIn: true,
+    passedChallengeSlugs: new Set(
+      dashboard.unlocks.filter((u) => u.passed).map((u) => u.challengeSlug)
+    ),
+    record,
+  });
+  if (!snap.courseCompletedVerified) return null;
+  return {
+    certificateId: certificateIdFor(user.id, courseSlug),
+    username: user.username,
+    displayName: user.displayName,
+    courseSlug,
+    courseTitle: course.title,
+    language: course.language,
+    estimatedHours: course.estimatedHours,
+    lessons: snap.totalLessonsCount,
+    challenges: snap.totalChallengesCount,
+    completedAt: record?.updatedAt ?? new Date().toISOString(),
+  };
 }

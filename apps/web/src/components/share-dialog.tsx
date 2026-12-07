@@ -23,15 +23,18 @@ export function ShareDialog({
   subject,
   badgeId,
   initialMode,
+  cardOnly = false,
   onClose,
 }: {
   subject: ShareSubject;
   badgeId?: string;
   initialMode?: "post" | "card" | "badge";
+  /** Only the profile card image: preview, format, copy, download. No post text is drafted. */
+  cardOnly?: boolean;
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<"post" | "card" | "badge">(
-    badgeId ? "badge" : (initialMode ?? "post")
+    badgeId ? "badge" : cardOnly ? "card" : (initialMode ?? "post")
   );
   const [platformId, setPlatformId] = useState<SharePlatformId>("linkedin");
   const [tone, setTone] = useState<CaptionTone>("proud");
@@ -146,6 +149,16 @@ export function ShareDialog({
     if (!canNativeShare) return;
     setSharingNative(true);
     try {
+      if (cardOnly) {
+        const blob = await (await fetch(badgeImagePath)).blob();
+        const file = new File([blob], `consinzo-profile-card-${subject.username}.png`, {
+          type: "image/png",
+        });
+        if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] });
+        }
+        return;
+      }
       const text = platformId === "reddit" ? redditBody : caption;
       if (mode === "post" && !badgeId) {
         await navigator.share({ title, text, url });
@@ -195,14 +208,18 @@ export function ShareDialog({
             {badgeId ? <AchievementMedal id={badgeId} size="sm" /> : null}
             <div className="min-w-0">
               <h2 id="share-title" className="truncate text-base font-semibold text-white">
-                {subject.badge
+                {cardOnly
+                  ? "Your profile card"
+                  : subject.badge
                   ? `Draft & Attach “${subject.badge.title}”`
                   : mode === "card"
                     ? "Share Collectible Profile Card"
                     : "Share Profile Post"}
               </h2>
               <p className="text-xs text-zinc-400">
-                {mode === "post" && !badgeId
+                {cardOnly
+                  ? "An image of your verified stats. Download it or copy it into any post."
+                  : mode === "post" && !badgeId
                   ? "Draft a free-tier safe post linking your verified CONSINZO portfolio."
                   : "Attach the generated PNG card + copy free-tier safe caption with Unicode bold heading."}
               </p>
@@ -220,7 +237,7 @@ export function ShareDialog({
         </div>
 
         {/* Mode Switcher when sharing a Profile (Post Draft vs Collectible Profile Card) */}
-        {!badgeId && (
+        {!badgeId && !cardOnly && (
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-1">
             <button
               type="button"
@@ -250,6 +267,7 @@ export function ShareDialog({
         )}
 
         {/* Network Selector */}
+        {!cardOnly && (
         <div role="group" aria-label="Network" className="-mx-1 mt-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {SHARE_PLATFORMS.map((p) => (
             <button
@@ -263,6 +281,7 @@ export function ShareDialog({
             </button>
           ))}
         </div>
+        )}
 
         {/* Attachable Card Image Preview (shown for Badges & Collectible Profile Card mode) */}
         {(badgeId || mode === "card") && (
@@ -270,8 +289,10 @@ export function ShareDialog({
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-200">
                 <ImageIcon className="h-3.5 w-3.5 text-cyan-300" />
-                <span>{badgeId ? "Attached Badge Image" : "Attached Profile Card"}</span>
-                <span className="font-mono text-[10px] text-zinc-400">· {platform.mediaHint}</span>
+                <span>{badgeId ? "Attached Badge Image" : cardOnly ? "Preview" : "Attached Profile Card"}</span>
+                {!cardOnly && (
+                  <span className="font-mono text-[10px] text-zinc-400">· {platform.mediaHint}</span>
+                )}
               </div>
               <div className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px]">
                 <button
@@ -327,6 +348,20 @@ export function ShareDialog({
           </div>
         )}
 
+        {cardOnly && canNativeShare && (
+          <button
+            type="button"
+            disabled={sharingNative}
+            onClick={shareWithAttachedImage}
+            className="cz-btn cz-btn-ghost mt-3 w-full text-xs"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            {sharingNative ? "Preparing image…" : "Send the image to an app on this device"}
+          </button>
+        )}
+
+        {!cardOnly && (
+          <>
         {/* Network Draft Editor */}
         {platformId === "reddit" ? (
           <div className="mt-4 space-y-3">
@@ -464,6 +499,8 @@ export function ShareDialog({
             </button>
           )}
         </div>
+          </>
+        )}
       </div>
     </div>,
     document.body

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   CalendarDays,
-  CheckCircle2,
   ExternalLink,
   Flame,
   Github,
@@ -12,7 +11,6 @@ import {
   Linkedin,
   Lock,
   MapPin,
-  Trophy,
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { BadgeShowcase } from "@/components/badge-showcase";
@@ -21,7 +19,6 @@ import { DarkBand } from "@/components/marketing/blocks";
 import { PortfolioOwnerActions } from "@/components/portfolio-owner-bar";
 import { ProfileSocialActions } from "@/components/profile-social-actions";
 import { getAchievementMeta } from "@/lib/achievements";
-import { getAvatarPreset } from "@/lib/avatars";
 import { getProfileSocialGraph, getPublicDeveloperPortfolio } from "@/lib/data-adapter";
 import { getHandleExtensionMeta } from "@/lib/handle-extensions";
 import { safeWebUrl } from "@/lib/safe-url";
@@ -147,204 +144,138 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
   };
   const locationLabel = [portfolio.city, portfolio.country].filter(Boolean).join(", ");
   const extMeta = getHandleExtensionMeta(portfolio.handleExtension);
-  const preset = getAvatarPreset(portfolio.avatarUrl);
-  const bannerA = preset ? preset.accent : "#22d3ee";
-  const bannerB = preset ? preset.secondary : "#8b5cf6";
+
+  const isOwner = viewer.session?.id === portfolio.id;
+  const profileLinks = [
+    { href: links.github, label: "GitHub", icon: Github },
+    { href: links.linkedin, label: "LinkedIn", icon: Linkedin },
+    { href: links.x, label: "X", icon: ExternalLink },
+    { href: links.website, label: "Website", icon: Globe },
+  ].filter((l) => l.href);
+  const figures = [
+    { label: "Verified points", value: portfolio.totalPoints.toLocaleString("en-US") },
+    { label: "Challenges passed", value: String(portfolio.challengesCompleted) },
+    { label: "Security missions", value: String(portfolio.securityMissionsCompleted) },
+    { label: "Badges", value: String(portfolio.achievements.length) },
+  ];
 
   return (
     <DarkBand aurora={false}>
-      <div className="mx-auto min-h-screen max-w-4xl border-x border-white/10 bg-[#09090B]">
-        {/* X-style top sticky identity bar */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold text-white sm:text-lg">
-              {portfolio.displayName}
-            </h1>
-            <p className="font-mono text-[11px] text-zinc-400">
-              {portfolio.challengesCompleted} verified builds ·{" "}
-              {portfolio.totalPoints.toLocaleString("en-US")} pts
-            </p>
-          </div>
-          <PortfolioOwnerActions username={portfolio.username} />
-        </div>
-
-        {/* Atmospheric cyber-grid profile banner */}
-        <div
-          className="relative h-36 border-b border-white/10 sm:h-44"
-          style={{
-            backgroundImage: `radial-gradient(circle at 20% 25%, ${bannerA}38, transparent 52%), radial-gradient(circle at 82% 75%, ${bannerB}38, transparent 52%), linear-gradient(135deg, #111118 0%, #09090c 100%)`,
-          }}
-        >
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-20"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.12) 1px, transparent 1px)",
-              backgroundSize: "36px 36px",
-            }}
+      <div className="mx-auto min-h-screen max-w-5xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
+        <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-7">
+          <Avatar
+            username={portfolio.username}
+            displayName={portfolio.displayName}
+            avatarUrl={portfolio.avatarUrl}
+            className="h-20 w-20 shrink-0 text-2xl sm:h-28 sm:w-28"
           />
-        </div>
 
-        {/* Overlapping Avatar & Top Social Action Bar */}
-        <div className="px-4 pb-6 sm:px-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="relative z-10 -mt-12 w-fit rounded-2xl bg-[#09090B] p-1 ring-4 ring-[#09090B] sm:-mt-14">
-              <Avatar
-                username={portfolio.username}
-                displayName={portfolio.displayName}
-                avatarUrl={portfolio.avatarUrl}
-                className="h-24 w-24 sm:h-28 sm:w-28 text-2xl"
-              />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-[28px]">
+                  {portfolio.displayName}
+                </h1>
+                <p className="mt-0.5 font-mono text-sm text-zinc-400">
+                  @{portfolio.username}
+                  {extMeta ? <span className="text-zinc-200">{extMeta.ext}</span> : null}
+                </p>
+              </div>
+              <PortfolioOwnerActions username={portfolio.username} />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:pt-3">
-              {links.github && (
-                <a
-                  href={links.github}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
-                >
-                  <Github className="h-3.5 w-3.5" /> GitHub
-                </a>
-              )}
-              {links.linkedin && (
-                <a
-                  href={links.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
-                >
-                  <Linkedin className="h-3.5 w-3.5" /> LinkedIn
-                </a>
-              )}
-              {links.x && (
-                <a
-                  href={links.x}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" /> X
-                </a>
-              )}
-              {links.website && (
-                <a
-                  href={links.website}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
-                >
-                  <Globe className="h-3.5 w-3.5" /> Website
-                </a>
-              )}
-            </div>
-          </div>
-
-          {/* Clean Display Name & Handle with extension ONLY on username */}
-          <div className="mt-3">
-            <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-              {portfolio.displayName}
-            </h2>
-            <p className="font-mono text-sm text-zinc-400">
-              @{portfolio.username}
-              {extMeta ? <span className="text-cyan-300 font-semibold">{extMeta.ext}</span> : null}
-            </p>
             {portfolio.isPrivate && (
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[11px] font-medium text-amber-100">
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-amber-300/25 px-2.5 py-1 text-[11px] font-medium text-amber-200">
                 <Lock className="h-3 w-3" />
                 Private profile: only you can see this page
               </p>
             )}
-          </div>
 
-          {portfolio.bio && (
-            <p className="mt-3 max-w-2xl whitespace-pre-line break-words text-sm leading-relaxed text-zinc-200">
-              {portfolio.bio}
-            </p>
-          )}
+            {portfolio.bio && (
+              <p className="mt-3 max-w-2xl whitespace-pre-line break-words text-sm leading-relaxed text-zinc-300">
+                {portfolio.bio}
+              </p>
+            )}
 
-          {/* X-style inline metadata row */}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-400">
-            {locationLabel && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-400">
+              {locationLabel && (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-zinc-500" />
+                  {locationLabel}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-zinc-500" />
-                {locationLabel}
+                <CalendarDays className="h-3.5 w-3.5 text-zinc-500" />
+                Joined{" "}
+                <time dateTime={portfolio.joinedAt}>
+                  {new Date(portfolio.joinedAt).toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "short",
+                    timeZone: "UTC",
+                  })}
+                </time>
               </span>
-            )}
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="h-3.5 w-3.5 text-zinc-500" />
-              Joined{" "}
-              <time dateTime={portfolio.joinedAt}>
-                {new Date(portfolio.joinedAt).toLocaleDateString("en-US", {
-                  year: "numeric",
-                  month: "short",
-                  timeZone: "UTC",
-                })}
-              </time>
-            </span>
+              {portfolio.streak.currentDays > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 text-zinc-500" />
+                  {portfolio.streak.currentDays}-day streak
+                </span>
+              )}
+              {profileLinks.map((l) => (
+                <a
+                  key={l.label}
+                  href={l.href!}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="cz-pf-link cz-focus"
+                >
+                  <l.icon className="h-3.5 w-3.5" />
+                  {l.label}
+                </a>
+              ))}
+            </div>
+
+            <ProfileSocialActions
+              username={portfolio.username}
+              subject={{
+                displayName: portfolio.displayName,
+                username: portfolio.username,
+                totalPoints: portfolio.totalPoints,
+                challengesCompleted: portfolio.challengesCompleted,
+                securityMissionsCompleted: portfolio.securityMissionsCompleted,
+                badgeCount: portfolio.achievements.length,
+                streakDays: portfolio.streak.currentDays,
+              }}
+              initialState={{
+                ...social,
+                viewer: {
+                  isAuthenticated: Boolean(viewer.session),
+                  isSelf: isOwner,
+                },
+              }}
+            />
           </div>
+        </header>
 
-          {/* X-style inline metrics strip */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-            <span>
-              <strong className="font-mono text-sm text-white">
-                {portfolio.totalPoints.toLocaleString("en-US")}
-              </strong>{" "}
-              <span className="text-zinc-400">Verified Points</span>
-            </span>
-            <span>
-              <strong className="font-mono text-sm text-white">
-                {portfolio.challengesCompleted}
-              </strong>{" "}
-              <span className="text-zinc-400">Challenges</span>
-            </span>
-            <span>
-              <strong className="font-mono text-sm text-white">
-                {portfolio.securityMissionsCompleted}
-              </strong>{" "}
-              <span className="text-zinc-400">Audits</span>
-            </span>
-            <span>
-              <strong className="font-mono text-sm text-white">
-                {portfolio.achievements.length}
-              </strong>{" "}
-              <span className="text-zinc-400">Badges</span>
-            </span>
-            {portfolio.streak.currentDays > 0 && (
-              <span className="inline-flex items-center gap-1 text-orange-300">
-                <Flame className="h-3.5 w-3.5" />
-                <strong className="font-mono text-sm">{portfolio.streak.currentDays}d</strong>{" "}
-                <span className="text-zinc-400">Streak</span>
-              </span>
-            )}
-          </div>
+        <section aria-label="Verified record" className="cz-pf-section cz-pf-rule mt-8">
+          <dl className="cz-pf-stats">
+            {figures.map((f) => (
+              <div key={f.label}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-          {/* Interactive Follow/Followers + Public Emoji Reactions + Separate Share Profile & Profile Card Buttons */}
-          <ProfileSocialActions
-            username={portfolio.username}
-            subject={{
-              displayName: portfolio.displayName,
-              username: portfolio.username,
-              totalPoints: portfolio.totalPoints,
-              challengesCompleted: portfolio.challengesCompleted,
-              securityMissionsCompleted: portfolio.securityMissionsCompleted,
-              badgeCount: portfolio.achievements.length,
-              streakDays: portfolio.streak.currentDays,
-            }}
-            initialState={{
-              ...social,
-              viewer: {
-                isAuthenticated: Boolean(viewer.session),
-                isSelf: viewer.session?.id === portfolio.id,
-              },
-            }}
-          />
-        </div>
+        <ActivityHeatmap
+          activity={portfolio.activity}
+          streak={portfolio.streak}
+          owner={isOwner}
+          inset={false}
+        />
 
-        {/* Hairline Section: Achievement Vault */}
-        <div className="border-t border-white/10 px-5 py-7">
+        <div className="cz-pf-section">
           <BadgeShowcase
             profile={{
               username: portfolio.username,
@@ -356,37 +287,31 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
             }}
             earned={portfolio.achievements}
             highlightId={badge}
-            canShare={viewer.session?.id === portfolio.id}
+            canShare={isOwner}
           />
         </div>
 
-        <ActivityHeatmap
-          activity={portfolio.activity}
-          streak={portfolio.streak}
-          owner={viewer.session?.id === portfolio.id}
-          className="border-t border-white/10"
-        />
-
-        {/* Sharp Architectural Columns for Verified Completions & Competitions */}
-        <div className="grid border-t border-white/10 lg:grid-cols-[1.45fr_0.85fr] lg:divide-x lg:divide-white/10">
-          <section className="p-5 sm:p-6">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              Verified completions ({portfolio.completedChallenges.length})
+        <div className="cz-pf-section grid gap-x-12 gap-y-8 lg:grid-cols-[1.5fr_1fr]">
+          <section>
+            <h2 className="cz-pf-h2">
+              Verified completions
+              <span className="cz-pf-h2-note">{portfolio.completedChallenges.length}</span>
             </h2>
             {portfolio.completedChallenges.length === 0 ? (
-              <p className="mt-4 text-xs text-zinc-500">No verified completions yet.</p>
+              <p className="mt-3 text-sm text-zinc-500">No verified completions yet.</p>
             ) : (
-              <div className="mt-4 divide-y divide-white/10 border-t border-white/10">
+              <div className="mt-3 divide-y divide-white/[0.08]">
                 {portfolio.completedChallenges.map((c) => (
                   <Link
                     key={c.slug}
                     href={`/challenges/${c.slug}`}
-                    className="cz-focus flex items-center justify-between gap-3 py-3.5 text-sm transition hover:bg-white/[0.03]"
+                    className="cz-focus group flex items-center justify-between gap-3 py-3 text-sm"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-medium text-white">{c.title}</span>
-                      <span className="font-mono text-[11px] text-zinc-500">{c.category}</span>
+                      <span className="block truncate font-medium text-zinc-100 group-hover:text-white group-hover:underline group-hover:underline-offset-4">
+                        {c.title}
+                      </span>
+                      <span className="text-xs text-zinc-500">{c.category}</span>
                     </span>
                     <DifficultyBadge difficulty={c.difficulty} surface="dark" className="shrink-0" />
                   </Link>
@@ -395,17 +320,17 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
             )}
           </section>
 
-          <section className="border-t border-white/10 p-5 sm:p-6 lg:border-t-0">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Trophy className="h-4 w-4 text-violet-300" />
-              Competitions ({portfolio.contests.length})
+          <section>
+            <h2 className="cz-pf-h2">
+              Competitions
+              <span className="cz-pf-h2-note">{portfolio.contests.length}</span>
             </h2>
             {portfolio.contests.length === 0 ? (
-              <p className="mt-4 text-xs text-zinc-500">No competition entries yet.</p>
+              <p className="mt-3 text-sm text-zinc-500">No competition entries yet.</p>
             ) : (
-              <div className="mt-4 divide-y divide-white/10 border-t border-white/10 text-sm">
+              <div className="mt-3 divide-y divide-white/[0.08] text-sm">
                 {portfolio.contests.map((ct) => (
-                  <div key={ct.slug} className="py-3 font-medium text-zinc-200">
+                  <div key={ct.slug} className="py-3 text-zinc-200">
                     {ct.title}
                   </div>
                 ))}

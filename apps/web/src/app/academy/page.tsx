@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
 import { GraduationCap } from "lucide-react";
 import { AcademyTracks } from "@/components/academy-tracks";
-import { ACADEMY_COURSES } from "@/lib/academy";
+import { getAcademyCoursesWithPractice } from "@/lib/academy-practice";
 
 export const metadata: Metadata = pageMetadata({
   title: "Academy Learning Tracks",
@@ -27,7 +27,7 @@ export default function AcademyPage() {
         </p>
       </div>
 
-      <AcademyTracks courses={ACADEMY_COURSES} />
+      <AcademyTracks courses={getAcademyCoursesWithPractice()} />
     </div>
   );
 }

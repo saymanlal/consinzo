@@ -22,7 +22,7 @@ export function LearnGuide({
   return (
     <section className="cz-guide" aria-label={title}>
       <h2 className="cz-guide-title">
-        <Compass className="h-4 w-4 text-violet-500" />
+        <Compass className="h-4 w-4 text-zinc-500" />
         {title}
       </h2>
       <ol className="cz-guide-steps">
