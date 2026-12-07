@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
+  Bug,
   ChevronDown,
   Code2,
   Cpu,
@@ -96,6 +97,7 @@ const FOOTER_GROUPS = [
     links: [
       { href: "/about", label: "About" },
       { href: "/contact", label: "Contact" },
+      { href: "/feedback", label: "Report a bug" },
       { href: "/legal/security", label: "Security Policy" },
       { href: "/legal/privacy", label: "Privacy Policy" },
       { href: "/legal/terms", label: "Terms of Service" },
@@ -498,8 +500,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
           </div>
           <div className="border-t border-white/10">
-            <div className="mx-auto max-w-[1200px] px-5 py-5 text-xs text-zinc-500 sm:px-6">
-              © {new Date().getFullYear()} CONSINZO. Proprietary software. All rights reserved.
+            <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-5 text-xs text-zinc-500 sm:px-6">
+              <span>
+                © {new Date().getFullYear()} CONSINZO. Proprietary software. All rights reserved.
+              </span>
+              <Link
+                href="/feedback"
+                className="cz-focus inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 font-medium text-zinc-200 transition hover:border-cyan-400/60 hover:bg-cyan-400/10 hover:text-white"
+              >
+                <Bug className="h-3.5 w-3.5 text-cyan-300" />
+                Report a bug or rate us
+              </Link>
             </div>
           </div>
         </footer>

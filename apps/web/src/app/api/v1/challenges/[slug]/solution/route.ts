@@ -3,7 +3,11 @@ import { ConsinzoError } from "@consinzo/shared";
 import { requireSessionUser } from "@/lib/auth";
 import { getPublicChallengeBySlug } from "@/lib/challenges";
 import { loadPrivateReferenceSolution } from "@/lib/challenges/private-assets";
-import { isSolutionUnlockedForUser } from "@/lib/data-adapter";
+import {
+  getSolutionCredits,
+  isSolutionUnlockedForUser,
+  unlockSolutionWithCredit,
+} from "@/lib/data-adapter";
 import { handleApiError } from "@/lib/http";
 
 export async function GET(
@@ -22,10 +26,17 @@ export async function GET(
     const unlocked = isAdmin || (await isSolutionUnlockedForUser(user.id, slug));
 
     if (!unlocked) {
-      throw new ConsinzoError(
-        "SOLUTION_LOCKED",
-        `Reference solution is locked under policy "${challenge.manifest.solution_unlock_policy}". Pass the challenge evaluation first.`,
-        403
+      const credits = await getSolutionCredits(user.id);
+      return NextResponse.json(
+        {
+          error: {
+            code: "SOLUTION_LOCKED",
+            message:
+              "This solution is locked. Pass this challenge to open it, or use a solution credit.",
+          },
+          credits,
+        },
+        { status: 403 }
       );
     }
 
@@ -34,6 +45,24 @@ export async function GET(
       throw new ConsinzoError("NOT_FOUND", "Reference solution unavailable.", 404);
     }
     return NextResponse.json(solution);
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+/** Spend one solution credit (earned by passing any challenge) to open this solution. */
+export async function POST(
+  _req: Request,
+  context: { params: Promise<{ slug: string }> }
+) {
+  try {
+    const user = await requireSessionUser();
+    const { slug } = await context.params;
+    if (!getPublicChallengeBySlug(slug)) {
+      throw new ConsinzoError("NOT_FOUND", "Challenge not found.", 404);
+    }
+    const credits = await unlockSolutionWithCredit(user.id, slug);
+    return NextResponse.json({ ok: true, credits });
   } catch (err) {
     return handleApiError(err);
   }

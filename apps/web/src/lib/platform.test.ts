@@ -31,6 +31,10 @@ import {
   getContestDetailsAndStandings,
   createContestRecord,
   getLeaderboardEntries,
+  getLeaderboardStanding,
+  getSolutionCredits,
+  isSolutionUnlockedForUser,
+  unlockSolutionWithCredit,
   getPublicDeveloperPortfolio,
   joinContestTeam,
   registerUserForContest,
@@ -677,5 +681,37 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     const socialJson = await socialAgain.json();
     expect(socialJson.followersCount).toBe(1);
     expect(socialJson.viewer).toEqual({ isAuthenticated: true, isSelf: false });
+  });
+
+  it("13. Solve one, unlock one: a pass earns a credit that opens another solution", async () => {
+    const before = await getSolutionCredits(aliceId);
+    expect(before.earned).toBeGreaterThanOrEqual(2);
+    expect(await isSolutionUnlockedForUser(aliceId, "dutch-auction-engine")).toBe(false);
+
+    const after = await unlockSolutionWithCredit(aliceId, "dutch-auction-engine");
+    expect(after.available).toBe(before.available - 1);
+    expect(await isSolutionUnlockedForUser(aliceId, "dutch-auction-engine")).toBe(true);
+    // Opening it again costs nothing more.
+    expect((await unlockSolutionWithCredit(aliceId, "dutch-auction-engine")).available).toBe(
+      after.available
+    );
+
+    // Bob has passed nothing, so he has nothing to spend.
+    expect((await getSolutionCredits(bobId)).available).toBe(0);
+    await expect(unlockSolutionWithCredit(bobId, "dutch-auction-engine")).rejects.toThrow(
+      /no solution credits/i
+    );
+  });
+
+  it("14. Places a developer with no points behind everyone who has scored", async () => {
+    const alice = await getLeaderboardStanding("overall", "alice_dev");
+    expect(alice.rank).toBe(1);
+    expect(alice.totalPoints).toBeGreaterThan(0);
+
+    const scored = (await getLeaderboardEntries("overall")).length;
+    const bob = readDb().users.find((u) => u.id === bobId)!;
+    const standing = await getLeaderboardStanding("overall", bob.username);
+    if (bob.totalPoints === 0) expect(standing.rank).toBe(scored + 1);
+    expect(standing.totalDevelopers).toBeGreaterThanOrEqual(2);
   });
 });

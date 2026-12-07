@@ -10,46 +10,46 @@ export interface SecurityTrack {
 export const SECURITY_TRACKS: readonly SecurityTrack[] = [
   {
     id: "evm-reentrancy-state",
-    title: "Reentrancy & State Invariants",
+    title: "Reentrancy",
     ecosystem: "EVM / Solidity",
     summary:
-      "Single-function, cross-function, cross-contract, and read-only reentrancy across vaults and AMM pools.",
+      "A contract is called again before it finishes its first job, so money can be taken twice.",
     keyClasses: ["CEI violations", "Read-only reentrancy", "ERC-777/callback hooks"],
     matchTags: ["reentrancy"],
   },
   {
     id: "access-control-signatures",
-    title: "Access Control & Signature Verification",
+    title: "Access Control & Signatures",
     ecosystem: "EVM / Multi-Chain",
     summary:
-      "tx.origin bypasses, unprotected initializers, ECDSA malleability, EIP-712 domain separation, and EIP-1271 spoofing.",
+      "Who is allowed to do what. Bugs here let the wrong person act as the owner or reuse a signature.",
     keyClasses: ["tx.origin", "ecrecover(0)", "Signature replay", "Initializer takeover"],
     matchTags: ["access-control", "signature", "ecdsa", "eip712", "initializer"],
   },
   {
     id: "defi-oracles-flashloans",
-    title: "DeFi Economic & Oracle Exploits",
+    title: "Prices & Money Math",
     ecosystem: "EVM / DeFi",
     summary:
-      "Spot-price oracle manipulation, flash-loan governance takeovers, first-depositor inflation, and precision rounding.",
+      "Attacks that trick a contract about a price, or profit from rounding errors and huge instant loans.",
     keyClasses: ["Spot oracle manipulation", "Flash loans", "Donation/inflation attack", "Precision loss"],
     matchTags: ["oracle", "flash-loan", "precision", "donation", "slippage"],
   },
   {
     id: "proxy-upgradeability",
-    title: "Upgradeability & Delegatecall Storage",
+    title: "Upgradeable Contracts",
     ecosystem: "EVM / Proxies",
     summary:
-      "Storage slot collisions, uninitialized UUPS implementations, selector clashes, and caller-supplied delegatecall.",
+      "Contracts whose code can be swapped later. Bugs here let an attacker take over the swap itself.",
     keyClasses: ["Storage collision", "UUPS auth", "Selector clash", "Metamorphic codehash"],
     matchTags: ["delegatecall", "proxy", "uups", "upgrade"],
   },
   {
     id: "cross-chain-non-evm",
-    title: "Cross-Chain, NEAR & Non-EVM Security",
+    title: "Bridges & Other Chains",
     ecosystem: "NEAR / Solana / Cross-Chain",
     summary:
-      "Signer vs predecessor confusion on NEAR, Solana account ownership/signer checks, and bridge message replay.",
+      "Bugs in messages sent between blockchains, and mistakes about who really made a call on NEAR.",
     keyClasses: ["Predecessor vs signer", "Callback rollback", "Bridge message validation"],
     matchTags: ["cross-chain", "bridge", "near", "solana"],
   },
@@ -69,36 +69,36 @@ export interface SimulatedBountyProgram {
 export const SIMULATED_BOUNTY_PROGRAMS: readonly SimulatedBountyProgram[] = [
   {
     id: "bounty-vault-reentrancy",
-    name: "Aegis Vault Protocol (Simulation)",
+    name: "Aegis Vault Protocol",
     missionSlug: "reentrancy-vault-defense",
     ecosystem: "ethereum-evm",
-    maxSimulatedBounty: "Critical: $50,000 (Simulated)",
+    maxSimulatedBounty: "Critical: $50,000 (pretend)",
     inScope: ["src/Vault.sol — deposit(), withdraw(), emergencyWithdraw()"],
     outOfScope: ["Gas optimizations without fund loss", "Third-party mock tokens"],
     rulesOfEngagement:
-      "Local sandbox only. Submit a reproducible PoC and a minimal patch that passes all public & hidden invariants.",
+      "Show the attack working in the sandbox, then write the smallest fix that passes every test.",
   },
   {
     id: "bounty-oracle-twap",
-    name: "Horizon Lending Oracle Guard (Simulation)",
+    name: "Horizon Lending Oracle Guard",
     missionSlug: "spot-oracle-manipulation",
     ecosystem: "ethereum-evm",
-    maxSimulatedBounty: "High: $25,000 (Simulated)",
+    maxSimulatedBounty: "High: $25,000 (pretend)",
     inScope: ["src/PriceConsumer.sol — collateral valuation & spot reserve reads"],
     outOfScope: ["Centralized admin key compromise"],
     rulesOfEngagement:
-      "Demonstrate single-block price manipulation in the sandbox and remediate with TWAP / staleness bounds.",
+      "Show how the price can be pushed within one block, then fix it by using an average price over time.",
   },
   {
     id: "bounty-near-predecessor",
-    name: "Aurora Relay Vault (Simulation)",
+    name: "Aurora Relay Vault",
     missionSlug: "near-signer-predecessor-bypass",
     ecosystem: "near",
-    maxSimulatedBounty: "High: $15,000 (Simulated)",
+    maxSimulatedBounty: "High: $15,000 (pretend)",
     inScope: ["src/Vault.ts — authorization checks using signer vs predecessor"],
     outOfScope: ["NEAR runtime protocol-level bugs"],
     rulesOfEngagement:
-      "Exploit cross-contract relay signer spoofing in the local NEAR runner and patch using predecessorAccountId.",
+      "Show how a middle contract can pose as the user, then fix the check so it looks at the direct caller.",
   },
 ];
 
@@ -126,10 +126,10 @@ export const AUTHORIZED_BOUNTY_DIRECTORIES = [
 ] as const;
 
 export const VULNERABILITY_WORKFLOW_STEPS = [
-  "1. Read scope & build threat model",
-  "2. Identify trust boundaries & assets",
-  "3. Reproduce bug in local sandbox",
-  "4. Write minimal PoC & assess impact",
-  "5. Implement patch & regression tests",
-  "6. Disclose responsibly to authorized owners",
+  "1. Read what is in scope and think about what could go wrong",
+  "2. Find what is valuable and who is trusted with it",
+  "3. Make the bug happen in a safe sandbox",
+  "4. Write the smallest proof and work out the damage",
+  "5. Fix it and add a test so it cannot come back",
+  "6. Report it privately to the project owners",
 ] as const;

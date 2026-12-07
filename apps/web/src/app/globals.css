@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./learn-pages.css";
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @source "../../packages/ui/src";
 @source "../../packages/editor/src";
@@ -107,6 +108,15 @@ html[data-theme="dark"] main .bg-amber-50\/50:not(.cz-dark *) {
 }
 html[data-theme="dark"] main .bg-blue-50:not(.cz-dark *) {
   background-color: rgba(59, 130, 246, 0.16);
+}
+html[data-theme="dark"] main .bg-cyan-50:not(.cz-dark *) {
+  background-color: rgba(34, 211, 238, 0.12);
+}
+html[data-theme="dark"] main .border-cyan-200:not(.cz-dark *) {
+  border-color: rgba(34, 211, 238, 0.35);
+}
+html[data-theme="dark"] main .text-cyan-950:not(.cz-dark *) {
+  color: #cffafe;
 }
 html[data-theme="dark"] main .text-emerald-800:not(.cz-dark *),
 html[data-theme="dark"] main .text-emerald-900:not(.cz-dark *) {
@@ -754,12 +764,30 @@ pre,
 
   /* ── hero scene: a turning cube inside three tilted orbits of ecosystem logos ── */
   .cz-scene {
-    --scene: clamp(17rem, 78vw, 29rem);
+    --scene: clamp(18rem, 86vw, 34rem);
     position: relative;
     width: var(--scene);
     height: var(--scene);
     margin-inline: auto;
     perspective: 1100px;
+  }
+  /* the logo in its turning rings sits behind the scene, as the backdrop it always was */
+  .cz-hero-orb {
+    top: 50%;
+    left: 50%;
+    width: min(118%, 40rem);
+    translate: -50% -50%;
+    opacity: 0.55;
+  }
+  .cz-hero-orb .cz-orb-core {
+    width: 30%;
+    opacity: 0.5;
+  }
+  .cz-star {
+    transition: scale 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .cz-star:hover {
+    scale: 1.2;
   }
   .cz-scene-world {
     position: absolute;

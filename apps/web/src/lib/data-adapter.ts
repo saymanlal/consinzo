@@ -958,7 +958,7 @@ export async function saveEvaluatedSubmission(
 
     const { data: existingUnlock } = await supabase
       .from("challenge_unlocks")
-      .select("solution_unlocked")
+      .select("solution_unlocked, unlocked_reason")
       .eq("user_id", submission.userId)
       .eq("challenge_id", challengeId)
       .maybeSingle();
@@ -968,7 +968,11 @@ export async function saveEvaluatedSubmission(
         user_id: submission.userId,
         challenge_id: challengeId,
         solution_unlocked: Boolean(existingUnlock?.solution_unlocked) || shouldUnlock,
-        unlocked_reason: submission.passed ? "passed" : shouldUnlock ? "after_3_attempts" : null,
+        // A pass always wins. Otherwise keep how the solution was opened before (a later
+        // failed attempt must not erase "passed" or a spent "credit").
+        unlocked_reason: submission.passed
+          ? "passed"
+          : (existingUnlock?.unlocked_reason ?? (shouldUnlock ? "after_3_attempts" : null)),
       },
       { onConflict: "user_id,challenge_id" }
     );
@@ -1158,6 +1162,8 @@ export async function saveEvaluatedSubmission(
     if (submission.passed && !unlock.passed) {
       unlock.passed = true;
       unlock.solutionUnlocked = true;
+      // Solved it after all: the credit spent on this solution comes back.
+      delete unlock.unlockedWith;
       unlock.unlockedAt = submission.createdAt;
     }
     if (
@@ -1267,6 +1273,99 @@ export async function saveEvaluatedSubmission(
   }
 
   writeDb(db);
+}
+
+export interface SolutionCredits {
+  /** One per challenge the developer passed themselves. */
+  earned: number;
+  /** Solutions of still-unsolved challenges opened with a credit. */
+  spent: number;
+  available: number;
+}
+
+/**
+ * Solve one, unlock one: every challenge a developer passes earns a credit that opens the
+ * reference solution of one other challenge. Passing that challenge later returns the credit.
+ */
+export async function getSolutionCredits(userId: string): Promise<SolutionCredits> {
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  let earned: number;
+  let spent: number;
+  if (env.isSupabaseConfigured && supabase) {
+    const [{ data: profile }, { count }] = await Promise.all([
+      supabase.from("profiles").select("challenges_completed").eq("id", userId).maybeSingle(),
+      supabase
+        .from("challenge_unlocks")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("unlocked_reason", "credit"),
+    ]);
+    earned = Number(profile?.challenges_completed) || 0;
+    spent = count ?? 0;
+  } else {
+    const mine = readDb().unlocks.filter((u) => u.userId === userId);
+    earned = mine.filter((u) => u.passed).length;
+    spent = mine.filter((u) => u.unlockedWith === "credit" && !u.passed).length;
+  }
+  return { earned, spent, available: Math.max(0, earned - spent) };
+}
+
+/** Opens one challenge's solution with a credit. Throws when there is none to spend. */
+export async function unlockSolutionWithCredit(
+  userId: string,
+  challengeSlug: string
+): Promise<SolutionCredits> {
+  if (await isSolutionUnlockedForUser(userId, challengeSlug)) return getSolutionCredits(userId);
+  const credits = await getSolutionCredits(userId);
+  if (credits.available < 1) {
+    throw new ConsinzoError(
+      "NO_SOLUTION_CREDITS",
+      "You have no solution credits. Pass any challenge yourself to earn one.",
+      403
+    );
+  }
+
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const challengeId = await resolveSupabaseChallengeId(challengeSlug);
+    if (!challengeId) throw new ConsinzoError("NOT_FOUND", "Challenge not found.", 404);
+    const { error } = await supabase.from("challenge_unlocks").upsert(
+      {
+        user_id: userId,
+        challenge_id: challengeId,
+        solution_unlocked: true,
+        unlocked_reason: "credit",
+      },
+      { onConflict: "user_id,challenge_id" }
+    );
+    if (error) throw new Error(`challenge_unlocks upsert failed: ${error.message}`);
+  } else {
+    const db = readDb();
+    const now = new Date().toISOString();
+    const existing = db.unlocks.find(
+      (u) => u.userId === userId && u.challengeSlug === challengeSlug
+    );
+    if (existing) {
+      existing.solutionUnlocked = true;
+      existing.unlockedAt = now;
+      existing.unlockedWith = "credit";
+    } else {
+      db.unlocks.push({
+        userId,
+        challengeSlug,
+        passed: false,
+        attempts: 0,
+        bestScore: 0,
+        solutionUnlocked: true,
+        unlockedAt: now,
+        unlockedWith: "credit",
+      });
+    }
+    writeDb(db);
+  }
+  return { ...credits, spent: credits.spent + 1, available: credits.available - 1 };
 }
 
 export async function isSolutionUnlockedForUser(
@@ -1444,10 +1543,51 @@ const LEADERBOARD_WINDOW_MS: Partial<Record<LeaderboardCategory, number>> = {
 };
 const LEADERBOARD_LIMIT = 50;
 
-/** Uploaded photos are stored inline and can be large; a list of 50 only carries links and presets. */
 function leaderboardAvatar(raw: unknown): string {
-  const value = typeof raw === "string" ? raw : "";
-  return value.startsWith("data:") ? "" : value;
+  return typeof raw === "string" ? raw : "";
+}
+
+export interface LeaderboardStanding {
+  /** 1-based place; developers with the same points share it. */
+  rank: number;
+  totalPoints: number;
+  challengesCompleted: number;
+  /** Everyone with an account, so "rank 12 of 340" can be shown even at zero points. */
+  totalDevelopers: number;
+}
+
+/**
+ * Where one developer stands for a category, including when they have no points yet: they
+ * are then placed right behind everyone who has scored.
+ */
+export async function getLeaderboardStanding(
+  category: LeaderboardCategory,
+  username: string
+): Promise<LeaderboardStanding> {
+  const entries = await rankAllDevelopers(category);
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  let totalDevelopers: number;
+  if (env.isSupabaseConfigured && supabase) {
+    const { count } = await supabase.from("profiles").select("id", { count: "exact", head: true });
+    totalDevelopers = Math.max(count ?? 0, entries.length);
+  } else {
+    totalDevelopers = readDb().users.length;
+  }
+  const mine = entries.find((e) => e.username === username);
+  const points = mine?.totalPoints ?? 0;
+  return {
+    rank: entries.filter((e) => e.totalPoints > points).length + 1,
+    totalPoints: points,
+    challengesCompleted: mine?.challengesCompleted ?? 0,
+    totalDevelopers,
+  };
+}
+
+export async function getLeaderboardEntries(
+  category: LeaderboardCategory = "overall"
+): Promise<LeaderboardEntry[]> {
+  return (await rankAllDevelopers(category)).slice(0, LEADERBOARD_LIMIT);
 }
 
 /**
@@ -1455,9 +1595,7 @@ function leaderboardAvatar(raw: unknown): string {
  * windows (daily, weekly, monthly, yearly) count each challenge once, at its best score
  * inside the window, so re-submitting cannot inflate a total.
  */
-export async function getLeaderboardEntries(
-  category: LeaderboardCategory = "overall"
-): Promise<LeaderboardEntry[]> {
+async function rankAllDevelopers(category: LeaderboardCategory): Promise<LeaderboardEntry[]> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   const windowMs = LEADERBOARD_WINDOW_MS[category] ?? 0;
@@ -1499,8 +1637,7 @@ export async function getLeaderboardEntries(
             securityMissionsCompleted: Number(p.security_missions_completed) || 0,
           };
         })
-        .sort((a, b) => b.totalPoints - a.totalPoints || b.challengesCompleted - a.challengesCompleted)
-        .slice(0, LEADERBOARD_LIMIT);
+        .sort((a, b) => b.totalPoints - a.totalPoints || b.challengesCompleted - a.challengesCompleted);
     }
 
     const orderCol =
@@ -1518,7 +1655,7 @@ export async function getLeaderboardEntries(
       .gt("total_points", 0)
       .order(orderCol, { ascending: false })
       .order("total_points", { ascending: false })
-      .limit(LEADERBOARD_LIMIT);
+      .limit(5000);
 
     return (data ?? []).map((u) => ({
       username: u.username,
@@ -1574,8 +1711,7 @@ export async function getLeaderboardEntries(
         return b.challengesCompleted - a.challengesCompleted || b.totalPoints - a.totalPoints;
       }
       return b.totalPoints - a.totalPoints || b.challengesCompleted - a.challengesCompleted;
-    })
-    .slice(0, LEADERBOARD_LIMIT);
+    });
 }
 
 export interface PublicDeveloperPortfolio {

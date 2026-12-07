@@ -17,6 +17,25 @@ interface Entry {
   securityMissionsCompleted: number;
 }
 
+interface Standing {
+  username: string;
+  rank: number;
+  totalPoints: number;
+  challengesCompleted: number;
+  totalDevelopers: number;
+}
+
+interface BoardResponse {
+  leaderboard: Entry[];
+  me: Standing | null;
+}
+
+async function fetchBoard(range: Range): Promise<BoardResponse> {
+  const res = await fetch(`/api/v1/leaderboards?category=${range}`);
+  if (!res.ok) throw new Error("Leaderboard request failed");
+  return res.json();
+}
+
 const RANGES: Array<{ id: Range; label: string; empty: string }> = [
   { id: "daily", label: "Today", empty: "in the last 24 hours" },
   { id: "weekly", label: "This week", empty: "in the last 7 days" },
@@ -36,16 +55,21 @@ export function LeaderboardBoard() {
   const [range, setRange] = useState<Range>("weekly");
   const active = RANGES.find((r) => r.id === range)!;
 
-  const { data, isLoading, isError } = useQuery<{ leaderboard: Entry[] }>({
+  const { data, isLoading, isError } = useQuery<BoardResponse>({
     queryKey: ["leaderboard", range],
-    queryFn: async () => {
-      const res = await fetch(`/api/v1/leaderboards?category=${range}`);
-      if (!res.ok) throw new Error("Leaderboard request failed");
-      return res.json();
-    },
+    queryFn: () => fetchBoard(range),
+  });
+  // A quiet day should not look like an empty platform: fall back to the all-time board.
+  const windowEmpty = Boolean(data) && data!.leaderboard.length === 0 && range !== "overall";
+  const { data: allTime } = useQuery<BoardResponse>({
+    queryKey: ["leaderboard", "overall"],
+    queryFn: () => fetchBoard("overall"),
+    enabled: windowEmpty,
   });
 
-  const entries = data?.leaderboard ?? [];
+  const showingFallback = windowEmpty && (allTime?.leaderboard.length ?? 0) > 0;
+  const entries = showingFallback ? allTime!.leaderboard : (data?.leaderboard ?? []);
+  const me = data?.me ?? null;
   const podium = entries.slice(0, 3);
   const rest = entries.slice(3);
 
@@ -74,6 +98,13 @@ export function LeaderboardBoard() {
         ))}
       </div>
 
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="min-w-0 lg:order-1">
+      {showingFallback ? (
+        <p className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-zinc-300">
+          Nobody has scored {active.empty} yet. Showing the all-time standings instead.
+        </p>
+      ) : null}
       {isLoading ? (
         <p className="mt-10 text-sm text-zinc-400">Loading standings…</p>
       ) : isError ? (
@@ -81,7 +112,7 @@ export function LeaderboardBoard() {
           The standings could not be loaded. Refresh the page to try again.
         </p>
       ) : entries.length === 0 ? (
-        <div className="cz-card mt-10 px-6 py-14 text-center">
+        <div className="cz-card px-6 py-14 text-center">
           <Trophy className="mx-auto h-8 w-8 text-cyan-300" />
           <h2 className="mt-4 text-lg font-semibold text-white">No verified passes {active.empty}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
@@ -94,7 +125,7 @@ export function LeaderboardBoard() {
         </div>
       ) : (
         <>
-          <ol className="cz-podium mt-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
+          <ol className="cz-podium mt-14 grid grid-cols-3 items-end gap-3 sm:gap-6">
             {PODIUM_SLOTS.map((slot) => {
               const entry = podium[slot.place - 1];
               if (!entry) return <li key={slot.place} aria-hidden />;
@@ -170,6 +201,67 @@ export function LeaderboardBoard() {
           ) : null}
         </>
       )}
+        </div>
+
+        <aside className="lg:order-2">
+          <div className="cz-card p-6 lg:sticky lg:top-20">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300">
+              Your standing · {active.label}
+            </h2>
+            {me ? (
+              <>
+                <p className="mt-4 font-mono text-5xl font-semibold text-white">
+                  #{me.rank.toLocaleString("en-IN")}
+                </p>
+                <p className="mt-1 text-sm text-zinc-400">
+                  of {me.totalDevelopers.toLocaleString("en-IN")} developers
+                </p>
+                <dl className="mt-6 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-white/[0.05] p-3">
+                    <dd className="font-mono text-xl font-semibold text-white">
+                      {me.totalPoints.toLocaleString("en-IN")}
+                    </dd>
+                    <dt className="mt-0.5 text-xs text-zinc-400">Verified points</dt>
+                  </div>
+                  <div className="rounded-xl bg-white/[0.05] p-3">
+                    <dd className="font-mono text-xl font-semibold text-white">
+                      {me.challengesCompleted}
+                    </dd>
+                    <dt className="mt-0.5 text-xs text-zinc-400">Solved</dt>
+                  </div>
+                </dl>
+                {me.totalPoints === 0 ? (
+                  <p className="mt-4 text-sm leading-relaxed text-zinc-300">
+                    No points in this range yet. Pass one challenge to move up.
+                  </p>
+                ) : null}
+                <Link href="/challenges" className="cz-btn cz-btn-primary mt-5 w-full">
+                  Solve a challenge
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="mt-4 text-sm leading-relaxed text-zinc-300">
+                  Sign in to see your rank and your verified points here.
+                </p>
+                <Link href="/auth" className="cz-btn cz-btn-primary mt-5 w-full">
+                  Sign in
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </>
+            )}
+            <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-zinc-400">
+              This is the platform-wide ranking. Each contest keeps its own separate ranking
+              on the{" "}
+              <Link href="/competitions" className="text-cyan-300 hover:text-white">
+                Competitions
+              </Link>{" "}
+              page.
+            </p>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -3,7 +3,20 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Bug, CheckCircle2, Code2, ExternalLink, FileWarning, Shield } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  Bug,
+  CheckCircle2,
+  Code2,
+  ExternalLink,
+  FileWarning,
+  KeyRound,
+  Lightbulb,
+  Search,
+  Shield,
+} from "lucide-react";
+import { HINTS_STEP_TEXT, LearnGuide, SOLUTION_STEP_TEXT } from "@/components/learn-guide";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { Badge, Button, Card, Input, Textarea } from "@consinzo/ui";
 import {
@@ -102,10 +115,10 @@ export default function SecurityArenaPage() {
     });
     const json = await res.json();
     if (!res.ok) {
-      setSubmitErr(json?.error?.message ?? "Failed to submit audit finding (ensure you are signed in).");
+      setSubmitErr(json?.error?.message ?? "The report could not be sent. Make sure you are signed in.");
       return;
     }
-    setSubmitMsg("Audit finding submitted to the security review queue.");
+    setSubmitMsg("Report sent. A reviewer will look at it.");
     setTitle("");
     setAffectedComponent("");
     setRootCause("");
@@ -137,106 +150,149 @@ export default function SecurityArenaPage() {
   const completedLabs = missions.filter((m) => passedSlugs.has(m.slug));
   const earnedSecurityPoints = completedLabs.reduce((acc, m) => acc + m.scoring.max_points, 0);
 
+  const scrollToReport = (slug: string) => {
+    setMissionSlug(slug);
+    document.getElementById("audit-finding-form")?.scrollIntoView({ behavior: "smooth" });
+  };
+
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-8">
-      <div className="border-b border-zinc-200 pb-6">
-        <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-red-700">
-          <Shield className="h-4 w-4" />
-          Security Arena &amp; Bug Bounty Center
-        </div>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Security Arena
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Find the bug, exploit it, then fix it. Every mission is a real vulnerability in a safe
-          sandbox.
-        </p>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3 max-w-2xl">
-          <div className="rounded border border-zinc-200 bg-white px-3.5 py-2.5">
-            <div className="text-[11px] font-mono uppercase text-zinc-500">Labs Completed</div>
-            <div className="mt-0.5 text-lg font-semibold text-zinc-950">
-              {completedLabs.length} / {missions.length}
+    <div className="mx-auto max-w-[1440px] space-y-10 px-4 py-8 lg:px-6">
+      <header className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <div className="max-w-2xl">
+            <div className="cz-page-eyebrow">
+              <Shield className="h-3.5 w-3.5" />
+              Security Arena
             </div>
+            <h1 className="cz-page-title mt-2">
+              Find the bug. <b>Then fix it.</b>
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+              Each mission gives you a contract with a real security bug. You either attack it to
+              prove the bug, or repair it so the attack stops working.
+            </p>
           </div>
-          <div className="rounded border border-zinc-200 bg-white px-3.5 py-2.5">
-            <div className="text-[11px] font-mono uppercase text-zinc-500">Security Points</div>
-            <div className="mt-0.5 text-lg font-semibold text-zinc-950">{earnedSecurityPoints}</div>
-          </div>
-          <div className="rounded border border-zinc-200 bg-white px-3.5 py-2.5">
-            <div className="text-[11px] font-mono uppercase text-zinc-500">Audit Reports</div>
-            <div className="mt-0.5 text-lg font-semibold text-zinc-950">{reports.length}</div>
-          </div>
+
+          <dl className="cz-figures">
+            <div>
+              <dt>missions solved</dt>
+              <dd>
+                {completedLabs.length}/{missions.length}
+              </dd>
+            </div>
+            <div>
+              <dt>points earned</dt>
+              <dd>{earnedSecurityPoints}</dd>
+            </div>
+            <div>
+              <dt>reports written</dt>
+              <dd>{reports.length}</dd>
+            </div>
+          </dl>
         </div>
 
-        <div className="mt-4 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 max-w-3xl">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+        <LearnGuide
+          steps={[
+            {
+              icon: Search,
+              title: "Pick a mission",
+              text: "Choose a topic below, or just start with a Beginner mission.",
+            },
+            {
+              icon: BookOpen,
+              title: "Read the task",
+              text: "The mission page explains the bug and what counts as a pass.",
+            },
+            {
+              icon: Code2,
+              title: "Attack or fix",
+              text: "Press Start. Write your code in the editor and run the tests.",
+            },
+            { icon: Lightbulb, title: "Stuck? Use hints", text: HINTS_STEP_TEXT },
+            { icon: KeyRound, title: "See the solution", text: SOLUTION_STEP_TEXT },
+          ]}
+        />
+
+        <p className="flex max-w-3xl items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            All exploit exercises run strictly in local/isolated sandboxes. Never test exploits
-            against external systems outside an explicitly authorized bug bounty scope.
+            Everything here runs in a safe practice sandbox. Never try these attacks on a real
+            project unless its owners have invited you to.
           </span>
-        </div>
-      </div>
+        </p>
+      </header>
 
-      {/* Security Research Tracks */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-zinc-950">Vulnerability Research Tracks</h2>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="cz-section-title">1. Pick a topic</h2>
+            <p className="cz-section-lead">
+              Each topic is one family of bugs. Click one to show only its missions. Click it
+              again to show everything.
+            </p>
+          </div>
           {trackFilter !== "all" && (
             <button
               type="button"
               onClick={() => setTrackFilter("all")}
-              className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+              className="cz-mini cz-mini-ghost"
             >
-              Clear track filter
+              Show all topics
             </button>
           )}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {SECURITY_TRACKS.map((track) => {
             const active = trackFilter === track.id;
             return (
               <button
                 key={track.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setTrackFilter(active ? "all" : track.id)}
-                className={`text-left rounded-lg border p-4 transition-colors cursor-pointer ${
-                  active
-                    ? "border-blue-600 bg-blue-50/40"
-                    : "border-zinc-200 bg-white hover:border-zinc-300"
-                }`}
+                className="cz-pick"
               >
-                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-violet-500">
                   {track.ecosystem}
-                </div>
-                <div className="mt-1 text-xs font-semibold text-zinc-950">{track.title}</div>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">{track.summary}</p>
+                </span>
+                <span className="mt-1 block text-sm font-semibold text-zinc-950">{track.title}</span>
+                <span className="mt-1 block text-xs leading-relaxed text-zinc-600">
+                  {track.summary}
+                </span>
               </button>
             );
           })}
         </div>
       </section>
 
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-zinc-950">
-            Security Missions ({filteredMissions.length} / {missions.length})
-          </h2>
-          <div className="inline-flex rounded-md border border-zinc-200 bg-white p-1 text-xs">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="cz-section-title">
+              2. Choose a mission
+              <span className="font-mono text-xs font-normal text-zinc-500">
+                {filteredMissions.length} of {missions.length}
+              </span>
+            </h2>
+            <p className="cz-section-lead">
+              <strong className="font-semibold text-zinc-900">Fix</strong> missions ask you to
+              repair the contract. <strong className="font-semibold text-zinc-900">Attack</strong>{" "}
+              missions ask you to write the exploit that proves the bug.
+            </p>
+          </div>
+          <div className="cz-seg" role="group" aria-label="Mission type">
             {(
               [
-                ["all", "All Missions"],
-                ["patch", "Blue-Team (Patch)"],
-                ["exploit", "Red-Team (Exploit)"],
+                ["all", "All"],
+                ["patch", "Fix the bug"],
+                ["exploit", "Attack the bug"],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
+                aria-pressed={missionFilter === key}
                 onClick={() => setMissionFilter(key)}
-                className={`rounded px-3 py-1 font-medium cursor-pointer ${
-                  missionFilter === key ? "bg-slate-900 text-white" : "text-zinc-600 hover:text-zinc-950"
-                }`}
               >
                 {label}
               </button>
@@ -244,155 +300,164 @@ export default function SecurityArenaPage() {
           </div>
         </div>
         {missionsLoading ? (
-          <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <Card key={i} className="h-44 animate-pulse bg-zinc-100 p-5" />
             ))}
           </div>
         ) : filteredMissions.length === 0 ? (
-          <Card className="mt-3 p-6 text-center text-xs text-zinc-500">
-            No security missions match the selected track and mode filter.
+          <Card className="p-6 text-center text-sm text-zinc-600">
+            No missions match this topic and type. Try another topic, or choose All.
           </Card>
         ) : (
-          <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredMissions.map((m) => (
-              <Card key={m.slug} className="p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone="neutral">{m.ecosystem}</Badge>
-                      <Badge tone={m.tags.includes("exploit") ? "red" : "blue"}>
-                        {m.tags.includes("exploit") ? "Red-Team Exploit" : "Blue-Team Patch"}
-                      </Badge>
-                      {passedSlugs.has(m.slug) && (
-                        <Badge tone="green">
-                          <CheckCircle2 className="mr-1 h-3 w-3" />
-                          Passed
-                        </Badge>
-                      )}
-                    </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {filteredMissions.map((m) => {
+              const isAttack = m.tags.includes("exploit");
+              const passed = passedSlugs.has(m.slug);
+              return (
+                <Card
+                  key={m.slug}
+                  className="cz-ctile"
+                  style={{ "--tier": isAttack ? "#fb7185" : "#38bdf8" } as React.CSSProperties}
+                >
+                  <span className="cz-ctile-rail" aria-hidden />
+                  {passed && (
+                    <span className="cz-ctile-done">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Solved
+                    </span>
+                  )}
+                  <div className={`cz-pop flex flex-wrap items-center gap-1.5 ${passed ? "pr-16" : ""}`}>
+                    <Badge tone={isAttack ? "red" : "blue"}>
+                      {isAttack ? "Attack the bug" : "Fix the bug"}
+                    </Badge>
                     <DifficultyBadge difficulty={m.difficulty} />
                   </div>
-                  <h3 className="mt-3 text-base font-semibold text-zinc-950">{m.title}</h3>
-                  <p className="mt-1.5 text-xs text-zinc-600">{m.description}</p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {m.tags.slice(0, 4).map((t) => (
-                      <span
-                        key={t}
-                        className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-600"
-                      >
-                        {t}
-                      </span>
-                    ))}
+                  <Link href={`/challenges/${m.slug}`} className="cz-pop-lg mt-3 block">
+                    <h3 className="cz-ctile-title">{m.title}</h3>
+                  </Link>
+                  <p className="cz-pop mt-1.5 line-clamp-3 text-xs leading-relaxed text-zinc-600">
+                    {m.description}
+                  </p>
+                  <div className="cz-pop mb-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] text-zinc-500">
+                    <span>{m.ecosystem}</span>
+                    <span aria-hidden>·</span>
+                    <span>{m.scoring.max_points} pts</span>
                   </div>
-                </div>
-                <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
-                  <span className="font-mono text-xs text-zinc-500">{m.scoring.max_points} pts</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMissionSlug(m.slug);
-                        document
-                          .getElementById("audit-finding-form")
-                          ?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                      className="rounded border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
-                    >
-                      Write Finding
-                    </button>
-                    <Link
-                      href={`/workspace/${m.slug}`}
-                      className="inline-flex items-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-                    >
-                      <Code2 className="h-3.5 w-3.5" />
-                      Launch Mission
+                  <div className="cz-ctile-foot cz-pop">
+                    <div className="flex items-center gap-2">
+                      <Link href={`/challenges/${m.slug}`} className="cz-mini cz-mini-ghost">
+                        <BookOpen className="h-3 w-3" />
+                        Read task
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => scrollToReport(m.slug)}
+                        className="cz-mini cz-mini-ghost"
+                      >
+                        Write report
+                      </button>
+                    </div>
+                    <Link href={`/workspace/${m.slug}`} className="cz-mini cz-mini-solid">
+                      <Code2 className="h-3 w-3" />
+                      Start
                     </Link>
                   </div>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Simulated Bug Bounty Programs & Workflow */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Bug className="h-4 w-4 text-red-700" />
-          <h2 className="text-base font-semibold text-zinc-950">Simulated Bug Bounty Programs</h2>
+        <div>
+          <h2 className="cz-section-title">
+            <Bug className="h-4 w-4 text-rose-500" />
+            3. Practise a bug bounty
+          </h2>
+          <p className="cz-section-lead">
+            A bug bounty is a reward a project pays to someone who reports a real bug. These three
+            are pretend programs for practice, so the amounts are not real money.
+          </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-3">
           {SIMULATED_BOUNTY_PROGRAMS.map((prog) => (
-            <Card key={prog.id} className="p-5 flex flex-col justify-between space-y-3">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-zinc-950">{prog.name}</span>
-                  <Badge tone="amber">Simulation</Badge>
-                </div>
-                <div className="font-mono text-[11px] text-emerald-700">{prog.maxSimulatedBounty}</div>
-                <div className="text-xs text-zinc-700">
-                  <span className="font-semibold">In-Scope:</span> {prog.inScope.join("; ")}
-                </div>
-                <div className="text-xs text-zinc-500">
-                  <span className="font-semibold">Out-of-Scope:</span> {prog.outOfScope.join("; ")}
-                </div>
-                <p className="text-[11px] text-zinc-600">{prog.rulesOfEngagement}</p>
+            <Card
+              key={prog.id}
+              className="cz-ctile"
+              style={{ "--tier": "#fbbf24" } as React.CSSProperties}
+            >
+              <span className="cz-ctile-rail" aria-hidden />
+              <div className="cz-pop flex items-center justify-between gap-2">
+                <Badge tone="amber">Practice</Badge>
+                <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                  {prog.maxSimulatedBounty}
+                </span>
               </div>
-              <div className="flex items-center gap-2 border-t border-zinc-100 pt-3">
-                <Link
-                  href={`/workspace/${prog.missionSlug}`}
-                  className="inline-flex items-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-                >
-                  Open Sandbox
-                </Link>
+              <h3 className="cz-ctile-title cz-pop-lg mt-3">{prog.name}</h3>
+              <dl className="cz-pop mb-4 mt-2 space-y-1.5 text-xs leading-relaxed text-zinc-600">
+                <div>
+                  <dt className="inline font-semibold text-zinc-900">Look at: </dt>
+                  <dd className="inline">{prog.inScope.join("; ")}</dd>
+                </div>
+                <div>
+                  <dt className="inline font-semibold text-zinc-900">Does not count: </dt>
+                  <dd className="inline">{prog.outOfScope.join("; ")}</dd>
+                </div>
+                <div>
+                  <dt className="inline font-semibold text-zinc-900">Your job: </dt>
+                  <dd className="inline">{prog.rulesOfEngagement}</dd>
+                </div>
+              </dl>
+              <div className="cz-ctile-foot cz-pop">
                 <button
                   type="button"
-                  onClick={() => {
-                    setMissionSlug(prog.missionSlug);
-                    document
-                      .getElementById("audit-finding-form")
-                      ?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  className="rounded border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                  onClick={() => scrollToReport(prog.missionSlug)}
+                  className="cz-mini cz-mini-ghost"
                 >
-                  Draft Finding
+                  Write report
                 </button>
+                <Link href={`/workspace/${prog.missionSlug}`} className="cz-mini cz-mini-solid">
+                  <Code2 className="h-3 w-3" />
+                  Open sandbox
+                </Link>
               </div>
             </Card>
           ))}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="p-5 space-y-2.5">
-            <h3 className="text-sm font-semibold text-zinc-950">Professional Vulnerability Research Workflow</h3>
-            <div className="grid gap-2 sm:grid-cols-2 text-xs text-zinc-700">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card className="space-y-3 p-5">
+            <h3 className="text-sm font-semibold text-zinc-950">How a security researcher works</h3>
+            <ol className="grid gap-2 text-xs text-zinc-700 sm:grid-cols-2">
               {VULNERABILITY_WORKFLOW_STEPS.map((step) => (
-                <div key={step} className="rounded border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-[11px]">
+                <li key={step} className="rounded border border-zinc-200 bg-zinc-50 px-3 py-2">
                   {step}
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </Card>
-          <Card className="p-5 space-y-2.5">
-            <h3 className="text-sm font-semibold text-zinc-950">Authorized Public Bug Bounty Directories</h3>
+          <Card className="space-y-3 p-5">
+            <h3 className="text-sm font-semibold text-zinc-950">Real bug bounty sites</h3>
+            <p className="text-xs text-zinc-600">
+              When you are ready for real programs, these are the places that list them.
+            </p>
             <div className="space-y-2">
               {AUTHORIZED_BOUNTY_DIRECTORIES.map((dir) => (
-                <div key={dir.name} className="flex items-center justify-between gap-2 rounded border border-zinc-200 px-3 py-2 text-xs">
-                  <div>
-                    <div className="font-semibold text-zinc-900">{dir.name}</div>
-                    <div className="text-[11px] text-zinc-500">{dir.focus}</div>
-                  </div>
-                  <a
-                    href={dir.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline shrink-0"
-                  >
-                    Visit
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
+                <a
+                  key={dir.name}
+                  href={dir.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between gap-2 rounded border border-zinc-200 px-3 py-2 text-xs hover:bg-zinc-50"
+                >
+                  <span>
+                    <span className="block font-semibold text-zinc-900">{dir.name}</span>
+                    <span className="block text-[11px] text-zinc-500">{dir.focus}</span>
+                  </span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                </a>
               ))}
             </div>
           </Card>
@@ -401,10 +466,14 @@ export default function SecurityArenaPage() {
 
       <section id="audit-finding-form" className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3 p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
-            <FileWarning className="h-4 w-4 text-zinc-700" />
-            Submit Structured Audit Finding
-          </div>
+          <h2 className="cz-section-title">
+            <FileWarning className="h-4 w-4 text-violet-500" />
+            4. Write a bug report
+          </h2>
+          <p className="cz-section-lead">
+            Found a bug in a mission? Describe it the way a professional would: what is wrong, how
+            an attacker uses it, and how to fix it. You need to be signed in to send it.
+          </p>
           <form onSubmit={handleAuditSubmit} className="mt-4 space-y-3 text-xs">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -439,7 +508,7 @@ export default function SecurityArenaPage() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block font-medium text-zinc-700 mb-1">Finding Title</label>
+                <label className="block font-medium text-zinc-700 mb-1">Short title</label>
                 <Input
                   required
                   value={title}
@@ -448,7 +517,7 @@ export default function SecurityArenaPage() {
                 />
               </div>
               <div>
-                <label className="block font-medium text-zinc-700 mb-1">Affected Component</label>
+                <label className="block font-medium text-zinc-700 mb-1">Where is the bug?</label>
                 <Input
                   required
                   value={affectedComponent}
@@ -459,53 +528,53 @@ export default function SecurityArenaPage() {
             </div>
 
             <div>
-              <label className="block font-medium text-zinc-700 mb-1">Root Cause (min 20 chars)</label>
+              <label className="block font-medium text-zinc-700 mb-1">What is wrong? (at least 20 characters)</label>
               <Textarea
                 required
                 rows={2}
                 value={rootCause}
                 onChange={(e) => setRootCause(e.target.value)}
-                placeholder="Describe the flawed invariant or ordering..."
+                placeholder="Explain the mistake in the code..."
               />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block font-medium text-zinc-700 mb-1">Attack Scenario</label>
+                <label className="block font-medium text-zinc-700 mb-1">How would an attacker use it?</label>
                 <Textarea
                   required
                   rows={2}
                   value={attackScenario}
                   onChange={(e) => setAttackScenario(e.target.value)}
-                  placeholder="Step-by-step attacker sequence..."
+                  placeholder="Step by step, what the attacker does..."
                 />
               </div>
               <div>
-                <label className="block font-medium text-zinc-700 mb-1">Impact</label>
+                <label className="block font-medium text-zinc-700 mb-1">What is the damage?</label>
                 <Textarea
                   required
                   rows={2}
                   value={impact}
                   onChange={(e) => setImpact(e.target.value)}
-                  placeholder="Quantify fund loss or privilege escalation..."
+                  placeholder="For example: all deposited ETH can be stolen..."
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-medium text-zinc-700 mb-1">Proof of Concept</label>
+              <label className="block font-medium text-zinc-700 mb-1">Code that proves it</label>
               <Textarea
                 required
                 rows={3}
                 className="font-mono text-xs"
                 value={proofOfConcept}
                 onChange={(e) => setProofOfConcept(e.target.value)}
-                placeholder="Foundry / Solidity PoC snippet..."
+                placeholder="Paste the test or attack contract..."
               />
             </div>
 
             <div>
-              <label className="block font-medium text-zinc-700 mb-1">Recommended Remediation</label>
+              <label className="block font-medium text-zinc-700 mb-1">How to fix it</label>
               <Textarea
                 required
                 rows={2}
@@ -526,16 +595,16 @@ export default function SecurityArenaPage() {
               </div>
             )}
 
-            <Button type="submit">Submit Audit Report</Button>
+            <Button type="submit">Send report</Button>
           </form>
         </Card>
 
         <Card className="lg:col-span-2 p-6">
-          <h3 className="text-sm font-semibold text-zinc-950">Your Audit Submissions</h3>
+          <h3 className="text-sm font-semibold text-zinc-950">Your reports</h3>
           <div className="mt-4 space-y-3">
             {reports.length === 0 ? (
               <p className="text-xs text-zinc-500">
-                No audit findings submitted yet (sign in to view or submit).
+                No reports yet. Sign in to write one and see it here.
               </p>
             ) : (
               reports.map((r) => (
@@ -550,14 +619,14 @@ export default function SecurityArenaPage() {
                   <p className="text-zinc-700">{r.rootCause}</p>
                   <details className="pt-1">
                     <summary className="cursor-pointer font-medium text-blue-700 hover:underline">
-                      View PoC &amp; Remediation
+                      Show proof and fix
                     </summary>
                     <div className="mt-2 space-y-2 rounded bg-zinc-50 p-2.5">
                       <pre className="overflow-x-auto font-mono text-[11px] text-zinc-800 whitespace-pre-wrap">
                         {r.proofOfConcept}
                       </pre>
                       <p className="text-zinc-700">
-                        <span className="font-semibold">Remediation:</span>{" "}
+                        <span className="font-semibold">Fix:</span>{" "}
                         {r.recommendedRemediation}
                       </p>
                     </div>

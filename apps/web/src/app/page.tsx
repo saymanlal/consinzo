@@ -15,7 +15,13 @@ import {
   Zap,
 } from "lucide-react";
 import { ECOSYSTEM_REGISTRY } from "@consinzo/ecosystem-registry";
-import { Container, DarkBand, Eyebrow, SectionHeading } from "@/components/marketing/blocks";
+import {
+  Container,
+  DarkBand,
+  Eyebrow,
+  LogoOrb,
+  SectionHeading,
+} from "@/components/marketing/blocks";
 import { ChallengeDeck } from "@/components/marketing/challenge-deck";
 import { HeroScene } from "@/components/marketing/hero-scene";
 import { CountUp, Reveal } from "@/components/marketing/motion";
@@ -190,7 +196,8 @@ export default function OverviewPage() {
           </Reveal>
         </div>
 
-        <Reveal delay={200} className="min-w-0">
+        <Reveal delay={200} className="relative min-w-0">
+          <LogoOrb className="cz-hero-orb pointer-events-none absolute" />
           <HeroScene logos={ecosystems.slice(0, 9)} />
         </Reveal>
       </Container>
