@@ -595,7 +595,7 @@ async function searchProfilesRpc(
     username: String(p.username ?? ""),
     handleExtension: String(p.handle_extension ?? ""),
     displayName: String(p.display_name ?? p.username ?? ""),
-    avatarUrl: String(p.avatar_url ?? ""),
+    avatarUrl: leaderboardAvatar(p.avatar_url),
     city: String(p.city ?? ""),
     country: String(p.country ?? ""),
     walletAddress: p.wallet_address ? String(p.wallet_address) : undefined,
@@ -625,7 +625,7 @@ export async function searchDeveloperProfiles(
       username: String(p.username ?? ""),
       handleExtension: String(p.handle_extension ?? ""),
       displayName: String(p.display_name ?? p.username ?? ""),
-      avatarUrl: String(p.avatar_url ?? ""),
+      avatarUrl: leaderboardAvatar(p.avatar_url),
       city: String(p.city ?? ""),
       country: String(p.country ?? ""),
       walletAddress: p.wallet_address ? String(p.wallet_address) : undefined,
@@ -1417,12 +1417,92 @@ export async function toggleBookmarkForUser(
   return true;
 }
 
-export type LeaderboardCategory = "overall" | "security" | "coding" | "weekly" | "monthly";
+export type LeaderboardCategory =
+  | "overall"
+  | "security"
+  | "coding"
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "yearly";
 
-export async function getLeaderboardEntries(category: LeaderboardCategory = "overall") {
+export interface LeaderboardEntry {
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  totalPoints: number;
+  challengesCompleted: number;
+  securityMissionsCompleted: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LEADERBOARD_WINDOW_MS: Partial<Record<LeaderboardCategory, number>> = {
+  daily: DAY_MS,
+  weekly: 7 * DAY_MS,
+  monthly: 30 * DAY_MS,
+  yearly: 365 * DAY_MS,
+};
+const LEADERBOARD_LIMIT = 50;
+
+/** Uploaded photos are stored inline and can be large; a list of 50 only carries links and presets. */
+function leaderboardAvatar(raw: unknown): string {
+  const value = typeof raw === "string" ? raw : "";
+  return value.startsWith("data:") ? "" : value;
+}
+
+/**
+ * Standings built only from submissions that passed server-side evaluation. The time
+ * windows (daily, weekly, monthly, yearly) count each challenge once, at its best score
+ * inside the window, so re-submitting cannot inflate a total.
+ */
+export async function getLeaderboardEntries(
+  category: LeaderboardCategory = "overall"
+): Promise<LeaderboardEntry[]> {
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
+  const windowMs = LEADERBOARD_WINDOW_MS[category] ?? 0;
+  const cutoffMs = windowMs > 0 ? Date.now() - windowMs : 0;
+
   if (env.isSupabaseConfigured && supabase) {
+    if (cutoffMs > 0) {
+      const { data: subs } = await supabase
+        .from("submissions")
+        .select("user_id, challenge_id, score")
+        .eq("passed", true)
+        .gte("created_at", new Date(cutoffMs).toISOString())
+        .limit(10000);
+
+      const bestByUser = new Map<string, Map<string, number>>();
+      for (const s of subs ?? []) {
+        const userId = String(s.user_id);
+        const perChallenge = bestByUser.get(userId) ?? new Map<string, number>();
+        const challengeId = String(s.challenge_id);
+        perChallenge.set(challengeId, Math.max(perChallenge.get(challengeId) ?? 0, Number(s.score) || 0));
+        bestByUser.set(userId, perChallenge);
+      }
+      if (bestByUser.size === 0) return [];
+
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url, security_missions_completed")
+        .in("id", Array.from(bestByUser.keys()));
+
+      return (profiles ?? [])
+        .map((p) => {
+          const perChallenge = bestByUser.get(String(p.id)) ?? new Map<string, number>();
+          return {
+            username: String(p.username),
+            displayName: String(p.display_name ?? p.username),
+            avatarUrl: leaderboardAvatar(p.avatar_url),
+            totalPoints: Array.from(perChallenge.values()).reduce((a, b) => a + b, 0),
+            challengesCompleted: perChallenge.size,
+            securityMissionsCompleted: Number(p.security_missions_completed) || 0,
+          };
+        })
+        .sort((a, b) => b.totalPoints - a.totalPoints || b.challengesCompleted - a.challengesCompleted)
+        .slice(0, LEADERBOARD_LIMIT);
+    }
+
     const orderCol =
       category === "security"
         ? "security_missions_completed"
@@ -1432,14 +1512,18 @@ export async function getLeaderboardEntries(category: LeaderboardCategory = "ove
 
     const { data } = await supabase
       .from("profiles")
-      .select("username, display_name, total_points, challenges_completed, security_missions_completed")
+      .select(
+        "username, display_name, avatar_url, total_points, challenges_completed, security_missions_completed"
+      )
+      .gt("total_points", 0)
       .order(orderCol, { ascending: false })
       .order("total_points", { ascending: false })
-      .limit(50);
+      .limit(LEADERBOARD_LIMIT);
 
     return (data ?? []).map((u) => ({
       username: u.username,
       displayName: u.display_name,
+      avatarUrl: leaderboardAvatar(u.avatar_url),
       totalPoints: u.total_points,
       challengesCompleted: u.challenges_completed,
       securityMissionsCompleted: u.security_missions_completed,
@@ -1447,12 +1531,6 @@ export async function getLeaderboardEntries(category: LeaderboardCategory = "ove
   }
 
   const db = readDb();
-  const cutoffMs =
-    category === "weekly"
-      ? Date.now() - 7 * 24 * 60 * 60 * 1000
-      : category === "monthly"
-        ? Date.now() - 30 * 24 * 60 * 60 * 1000
-        : 0;
 
   return db.users
     .map((u) => {
@@ -1468,6 +1546,7 @@ export async function getLeaderboardEntries(category: LeaderboardCategory = "ove
         return {
           username: u.username,
           displayName: u.displayName,
+          avatarUrl: leaderboardAvatar(u.avatarUrl),
           totalPoints: windowPoints,
           challengesCompleted: bestBySlug.size,
           securityMissionsCompleted: u.securityMissionsCompleted,
@@ -1476,11 +1555,14 @@ export async function getLeaderboardEntries(category: LeaderboardCategory = "ove
       return {
         username: u.username,
         displayName: u.displayName,
+        avatarUrl: leaderboardAvatar(u.avatarUrl),
         totalPoints: u.totalPoints,
         challengesCompleted: u.challengesCompleted,
         securityMissionsCompleted: u.securityMissionsCompleted,
       };
     })
+    // Standings list verified work only: nobody appears with nothing passed.
+    .filter((e) => e.totalPoints > 0 || e.challengesCompleted > 0)
     .sort((a, b) => {
       if (category === "security") {
         return (
@@ -1493,7 +1575,7 @@ export async function getLeaderboardEntries(category: LeaderboardCategory = "ove
       }
       return b.totalPoints - a.totalPoints || b.challengesCompleted - a.challengesCompleted;
     })
-    .slice(0, 50);
+    .slice(0, LEADERBOARD_LIMIT);
 }
 
 export interface PublicDeveloperPortfolio {

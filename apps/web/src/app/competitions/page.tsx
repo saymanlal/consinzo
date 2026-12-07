@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, Plus, Trophy, Users } from "lucide-react";
+import { Calendar, Medal, Plus, Trophy, Users } from "lucide-react";
 import { Badge, Button, Card, Input } from "@consinzo/ui";
 
 interface Contest {
@@ -34,20 +34,9 @@ interface ContestDetails {
   }>;
 }
 
-interface LeaderboardEntry {
-  username: string;
-  displayName: string;
-  totalPoints: number;
-  challengesCompleted: number;
-  securityMissionsCompleted: number;
-}
-
 export default function CompetitionsPage() {
   const queryClient = useQueryClient();
-  const [lbCategory, setLbCategory] = useState<
-    "overall" | "security" | "coding" | "weekly" | "monthly"
-  >("overall");
-  const [selectedSlug, setSelectedSlug] = useState<string>("evm-security-sprint-01");
+  const [selectedSlug, setSelectedSlug] = useState<string>("");
   const [teamName, setTeamName] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -55,11 +44,6 @@ export default function CompetitionsPage() {
   const { data: contestsData } = useQuery<{ contests: Contest[] }>({
     queryKey: ["contests"],
     queryFn: async () => (await fetch("/api/v1/contests")).json(),
-  });
-
-  const { data: lbData } = useQuery<{ leaderboard: LeaderboardEntry[] }>({
-    queryKey: ["leaderboard", lbCategory],
-    queryFn: async () => (await fetch(`/api/v1/leaderboards?category=${lbCategory}`)).json(),
   });
 
   const { data: detailsData } = useQuery<ContestDetails | null>({
@@ -127,7 +111,6 @@ export default function CompetitionsPage() {
   }
 
   const contests = contestsData?.contests ?? [];
-  const leaderboard = lbData?.leaderboard ?? [];
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-8">
@@ -135,7 +118,7 @@ export default function CompetitionsPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-zinc-500">
             <Trophy className="h-4 w-4 text-amber-600" />
-            Competitions, Teams &amp; Leaderboards
+            Competitions &amp; Teams
           </div>
           <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
             Competitions
@@ -166,7 +149,27 @@ export default function CompetitionsPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
           <div className="space-y-4">
-            <h2 className="text-base font-semibold text-zinc-950">Scheduled Contests</h2>
+            <h2 className="text-base font-semibold text-zinc-950">Scheduled contests</h2>
+            {contestsData && contests.length === 0 && (
+              <Card className="px-6 py-12 text-center">
+                <Trophy className="mx-auto h-7 w-7 text-amber-500" />
+                <h3 className="mt-3 text-base font-semibold text-zinc-950">
+                  No contests are scheduled right now
+                </h3>
+                <p className="mx-auto mt-1.5 max-w-md text-sm text-zinc-600">
+                  New contests appear here as soon as an organizer publishes one. Until then,
+                  every challenge you pass still counts on the leaderboard.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <Link href="/challenges" className="cz-mini cz-mini-solid">
+                    Practise on SolveDeck
+                  </Link>
+                  <Link href="/leaderboard" className="cz-mini cz-mini-ghost">
+                    View leaderboard
+                  </Link>
+                </div>
+              </Card>
+            )}
             {contests.map((c) => {
               const nowMs = Date.now();
               const isUpcoming = nowMs < new Date(c.startsAt).getTime();
@@ -323,62 +326,15 @@ export default function CompetitionsPage() {
           )}
         </div>
 
-        <Card className="p-5 h-fit space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-950">Verified Developer Standings</h2>
-            <p className="mt-1 text-xs text-zinc-500">
-              Ranked strictly by server-verified evaluation scores.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-1">
-            {(["overall", "security", "coding", "weekly", "monthly"] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setLbCategory(cat)}
-                className={`rounded px-2.5 py-1 text-[11px] font-medium capitalize cursor-pointer ${
-                  lbCategory === cat
-                    ? "bg-slate-900 text-white"
-                    : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-2">
-            {leaderboard.length === 0 ? (
-              <p className="text-xs text-zinc-500 py-4">
-                No verified completions recorded yet. Be the first developer to pass a challenge.
-              </p>
-            ) : (
-              leaderboard.map((entry, idx) => (
-                <Link
-                  key={entry.username}
-                  href={`/u/${entry.username}`}
-                  className="flex items-center justify-between rounded border border-zinc-200 px-3 py-2 text-xs hover:bg-zinc-50"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-zinc-400">#{idx + 1}</span>
-                    <div>
-                      <div className="font-medium text-zinc-900">{entry.displayName}</div>
-                      <div className="font-mono text-[11px] text-zinc-500">@{entry.username}</div>
-                    </div>
-                  </div>
-                  <div className="text-right font-mono">
-                    <div className="font-semibold text-zinc-950">{entry.totalPoints} pts</div>
-                    <div className="text-[11px] text-zinc-500">
-                      {lbCategory === "security"
-                        ? `${entry.securityMissionsCompleted} missions`
-                        : `${entry.challengesCompleted} solved`}
-                    </div>
-                  </div>
-                </Link>
-              ))
-            )}
-          </div>
+        <Card className="h-fit space-y-3 p-5">
+          <Medal className="h-5 w-5 text-violet-500" />
+          <h2 className="text-sm font-semibold text-zinc-950">Looking for the rankings?</h2>
+          <p className="text-xs leading-relaxed text-zinc-600">
+            Daily, weekly, monthly and yearly standings now have their own page.
+          </p>
+          <Link href="/leaderboard" className="cz-mini cz-mini-solid">
+            Open leaderboard
+          </Link>
         </Card>
       </div>
     </div>

@@ -5,16 +5,22 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  Clock,
   Code2,
   ExternalLink,
   FileCode2,
-  Lock,
+  FlaskConical,
   Shield,
+  Sparkles,
+  TriangleAlert,
+  Trophy,
 } from "lucide-react";
 import { getEcosystemById } from "@consinzo/ecosystem-registry";
 import { getDifficultyMeta } from "@/lib/difficulty";
 import { absoluteUrl, pageMetadata, SITE } from "@/lib/site";
 import { JsonLd } from "@/components/json-ld";
+import { Markdown, markdownHasSection } from "@/components/markdown";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { Badge, Card } from "@consinzo/ui";
 import { ChallengeDetailActions } from "@/components/challenge-detail-actions";
@@ -94,6 +100,20 @@ export default async function ChallengeDetailPage({
   const ecosystem = getEcosystemById(manifest.ecosystem);
   const related = getRelatedChallenges(manifest.id, 3);
   const { previous, next } = getAdjacentChallenges(manifest.slug);
+  const tierRank = getDifficultyMeta(manifest.difficulty).rank;
+  const estimatedTime = manifest.estimated_minutes
+    ? `${manifest.estimated_minutes} min`
+    : tierRank <= 2
+      ? "15–30 min"
+      : tierRank <= 4
+        ? "30–60 min"
+        : "1–2 hours";
+  // Some briefs already list these; only add our own block when the brief does not.
+  const showObjectives =
+    manifest.learning_objectives.length > 0 &&
+    !markdownHasSection(readmeMarkdown, "Learning Objectives");
+  const showMistakes =
+    manifest.common_mistakes.length > 0 && !markdownHasSection(readmeMarkdown, "Common Mistakes");
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -134,145 +154,186 @@ export default async function ChallengeDetailPage({
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 lg:px-6 space-y-8">
       <JsonLd data={jsonLd} />
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-6">
-        <div className="max-w-3xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="blue">{ecosystem?.name ?? manifest.ecosystem}</Badge>
-            <Badge tone="neutral">{manifest.language}</Badge>
-<DifficultyBadge difficulty={manifest.difficulty} />
-            <Badge tone="neutral">{manifest.category}</Badge>
-            <Badge tone="green">
-              <CheckCircle2 className="mr-1 h-3 w-3" />
-              {manifest.publication_status}
-            </Badge>
-            {manifest.is_security_mission && <Badge tone="red">Security Mission</Badge>}
-          </div>
-          <h1 className="mt-3 text-2xl font-semibold text-zinc-950">{manifest.title}</h1>
-          <p className="mt-1.5 text-sm text-zinc-600">{manifest.description}</p>
-          <LanguageVariantSwitcher
-            currentSlug={manifest.slug}
-            variants={manifest.language_variants ?? []}
-            className="mt-3"
-          />
+      <header className="border-b border-zinc-200 pb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="blue">{ecosystem?.name ?? manifest.ecosystem}</Badge>
+          <Badge tone="neutral">{manifest.language}</Badge>
+          <DifficultyBadge difficulty={manifest.difficulty} />
+          {manifest.is_security_mission && <Badge tone="red">Security mission</Badge>}
         </div>
-
-        <Link
-          href={`/workspace/${manifest.slug}`}
-          className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
-        >
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-zinc-950">
+          {manifest.title}
+        </h1>
+        <p className="mt-2 max-w-3xl text-base leading-relaxed text-zinc-600">
+          {manifest.description}
+        </p>
+        <LanguageVariantSwitcher
+          currentSlug={manifest.slug}
+          variants={manifest.language_variants ?? []}
+          className="mt-3"
+        />
+        <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+          <div className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-violet-500" />
+            <dt className="sr-only">Time</dt>
+            <dd className="text-zinc-700">About {estimatedTime}</dd>
+          </div>
+          <div className="flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-amber-500" />
+            <dt className="sr-only">Points</dt>
+            <dd className="text-zinc-700">Up to {manifest.scoring.max_points} points</dd>
+          </div>
+          <div className="flex items-center gap-2">
+            <FlaskConical className="h-4 w-4 text-cyan-500" />
+            <dt className="sr-only">Tests</dt>
+            <dd className="text-zinc-700">
+              {publicTests.length} test {publicTests.length === 1 ? "file" : "files"} you can run
+            </dd>
+          </div>
+        </dl>
+        <Link href={`/workspace/${manifest.slug}`} className="cz-cta mt-6">
           <Code2 className="h-4 w-4" />
-          Start Coding
+          Start coding
           <ArrowRight className="h-4 w-4" />
         </Link>
-      </div>
+      </header>
+
+      <ol className="grid gap-3 sm:grid-cols-3">
+        {[
+          { title: "Read the task", text: "The brief below says exactly what to build." },
+          { title: "Write your code", text: "Open the editor. A starter file is ready for you." },
+          {
+            title: "Run, then submit",
+            text: "Run the tests as often as you like. Submit when they pass to earn points.",
+          },
+        ].map((step, i) => (
+          <li
+            key={step.title}
+            className="flex items-start gap-3 rounded-2xl border border-zinc-200 bg-white p-4"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 font-mono text-sm font-semibold text-white">
+              {i + 1}
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-zinc-950">{step.title}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-zinc-600">
+                {step.text}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Engineering Brief
-              </h2>
-              <span className="font-mono text-[11px] text-zinc-500">
-                Est. {manifest.estimated_minutes ? `${manifest.estimated_minutes} min` : getDifficultyMeta(manifest.difficulty).rank <= 2 ? "15–30 min" : getDifficultyMeta(manifest.difficulty).rank <= 4 ? "30–60 min" : "60–120 min"} · {manifest.challenge_model} · Entry: {manifest.starter.entry_file}
+        <div className="space-y-6 lg:col-span-2">
+          <section className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
+            <h2 className="text-lg font-semibold text-zinc-950">Your task</h2>
+            <Markdown source={readmeMarkdown} skipTitle className="mt-4" />
+          </section>
+
+          {(showObjectives || showMistakes) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {showObjectives && (
+                <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
+                    <Sparkles className="h-4 w-4 text-violet-500" />
+                    What you will learn
+                  </h2>
+                  <ul className="mt-3 space-y-2 text-sm leading-relaxed text-zinc-700">
+                    {manifest.learning_objectives.map((obj) => (
+                      <li key={obj} className="flex gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                        {obj}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {showMistakes && (
+                <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
+                    <TriangleAlert className="h-4 w-4 text-amber-500" />
+                    Watch out for
+                  </h2>
+                  <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700">
+                    {manifest.common_mistakes.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
+
+          <details className="group rounded-2xl border border-zinc-200 bg-white">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-6 py-4 text-sm font-semibold text-zinc-950 [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2">
+                <Code2 className="h-4 w-4 text-zinc-500" />
+                For coders: files, tests and scoring
               </span>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 text-xs">
-              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
-                <div className="font-semibold text-zinc-950">What am I building?</div>
-                <p className="mt-1 leading-relaxed text-zinc-600">{manifest.description}</p>
-              </div>
-              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
-                <div className="font-semibold text-zinc-950">Why does this matter?</div>
-                <p className="mt-1 leading-relaxed text-zinc-600">
-                  {manifest.is_security_mission
-                    ? `This security mission trains you to spot and remediate real-world ${manifest.category.replaceAll("-", " ")} vulnerabilities before deployment.`
-                    : `Builds production ${manifest.category.replaceAll("-", " ")} engineering skills for ${ecosystem?.name ?? manifest.ecosystem} using ${manifest.language}.`}
-                </p>
-              </div>
-              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
-                <div className="font-semibold text-zinc-950">What do I need to know?</div>
-                <p className="mt-1 leading-relaxed text-zinc-600">
-                  {getDifficultyMeta(manifest.difficulty).label} tier · {manifest.language} ({manifest.toolchain.compiler} {manifest.toolchain.version}) · Topics: {manifest.tags.join(", ")}.
-                </p>
-              </div>
-              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3.5">
-                <div className="font-semibold text-zinc-950">How do I know it works?</div>
-                <p className="mt-1 leading-relaxed text-zinc-600">
-                  Pass all {publicTests.length} public test file(s) in SolveDeck, then click Submit &amp; Evaluate to run {hasHiddenTests ? "server-isolated hidden verification" : "full evaluation"} (Ctrl/⌘+S runs tests).
-                </p>
-              </div>
-            </div>
-            {(manifest.learning_objectives.length > 0 || manifest.common_mistakes.length > 0) && (
-              <div className="grid gap-4 border-t border-zinc-200 pt-4 sm:grid-cols-2 text-xs">
-                {manifest.learning_objectives.length > 0 && (
-                  <div>
-                    <div className="font-semibold text-zinc-950">Learning Objectives</div>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-zinc-600">
-                      {manifest.learning_objectives.map((obj) => (
-                        <li key={obj}>{obj}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {manifest.common_mistakes.length > 0 && (
-                  <div>
-                    <div className="font-semibold text-zinc-950">Common Pitfalls</div>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-zinc-600">
-                      {manifest.common_mistakes.map((m) => (
-                        <li key={m}>{m}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
-
-          <Card className="p-6">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-              Problem Statement &amp; Requirements
-            </h2>
-            <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-800">
-              {readmeMarkdown}
-            </pre>
-          </Card>
-
-          <Card className="p-6 space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-              Starter Project Files ({starterFiles.length})
-            </h2>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {starterFiles.map((sf) => (
-                <div
-                  key={sf.path}
-                  className="flex items-center justify-between rounded border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs"
-                >
-                  <span className="flex items-center gap-2 text-zinc-800">
-                    <FileCode2 className="h-3.5 w-3.5 text-blue-700" />
-                    {sf.path}
-                  </span>
-                  <span className="text-[11px] text-zinc-500">
-                    {sf.readOnly ? "read-only" : "editable"}
-                  </span>
+              <ChevronDown className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-6 border-t border-zinc-200 px-6 py-5">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Starter files
+                </h3>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {starterFiles.map((sf) => (
+                    <div
+                      key={sf.path}
+                      className="flex items-center justify-between rounded border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs"
+                    >
+                      <span className="flex min-w-0 items-center gap-2 text-zinc-800">
+                        <FileCode2 className="h-3.5 w-3.5 shrink-0 text-blue-700" />
+                        <span className="truncate">{sf.path}</span>
+                      </span>
+                      <span className="shrink-0 text-[11px] text-zinc-500">
+                        {sf.readOnly ? "read-only" : "you edit this"}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="p-6">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-              Public Test Suite ({publicTests.length} file)
-            </h2>
-            {publicTests.map((t) => (
-              <div key={t.path} className="mt-3">
-                <div className="font-mono text-xs text-zinc-500 mb-2">{t.path}</div>
-                <pre className="overflow-x-auto rounded-md border border-zinc-200 bg-zinc-950 p-4 font-mono text-xs text-zinc-200">
-                  {t.content}
-                </pre>
               </div>
-            ))}
-          </Card>
+
+              <div className="grid gap-x-8 gap-y-2 text-xs sm:grid-cols-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 sm:col-span-2">
+                  Tools and scoring
+                </h3>
+                {[
+                  ["Compiler", `${manifest.toolchain.compiler} ${manifest.toolchain.version}`],
+                  ["Runner", manifest.toolchain.runner],
+                  ["Hidden tests", hasHiddenTests ? "Run on our servers when you submit" : "None"],
+                  ["Correctness", `${manifest.scoring.weights.functional_correctness}% of score`],
+                  ["Security", `${manifest.scoring.weights.security_invariants}% of score`],
+                  [
+                    manifest.ecosystem === "near" ? "Efficiency" : "Gas efficiency",
+                    `${manifest.scoring.weights.efficiency}% of score`,
+                  ],
+                  ["Code quality", `${manifest.scoring.weights.code_quality}% of score`],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4 border-b border-zinc-100 py-1.5">
+                    <span className="text-zinc-500">{label}</span>
+                    <span className="text-right font-mono text-zinc-900">{value}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Public tests
+                </h3>
+                {publicTests.map((t) => (
+                  <div key={t.path} className="mt-3">
+                    <div className="mb-2 font-mono text-xs text-zinc-500">{t.path}</div>
+                    <pre className="overflow-x-auto rounded-md border border-zinc-200 bg-zinc-950 p-4 font-mono text-xs text-zinc-200">
+                      {t.content}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </details>
         </div>
 
         <div className="space-y-4">
@@ -283,83 +344,36 @@ export default async function ChallengeDetailPage({
             hints={manifest.hints}
           />
 
-          <Card className="p-5 space-y-3 text-xs">
-            <h3 className="font-semibold text-zinc-950">Toolchain &amp; Evaluation</h3>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Compiler</span>
-              <span className="font-mono text-zinc-900">
-                {manifest.toolchain.compiler} {manifest.toolchain.version}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Runner</span>
-              <span className="font-mono text-zinc-900">{manifest.toolchain.runner}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Max Score</span>
-              <span className="font-mono text-zinc-900">{manifest.scoring.max_points} pts</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Hidden Evaluation</span>
-              <span className="inline-flex items-center gap-1 font-medium text-zinc-900">
-                <Lock className="h-3 w-3 text-zinc-500" />
-                {hasHiddenTests ? "Server-Isolated" : "Public Only"}
-              </span>
-            </div>
-          </Card>
-
-          <Card className="p-5 space-y-2 text-xs">
-            <h3 className="font-semibold text-zinc-950">Scoring Weights</h3>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Functional Correctness</span>
-              <span className="font-mono">{manifest.scoring.weights.functional_correctness}%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Security &amp; Invariants</span>
-              <span className="font-mono">{manifest.scoring.weights.security_invariants}%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">
-                {manifest.ecosystem === "near" ? "Execution Efficiency" : "Gas Efficiency"}
-              </span>
-              <span className="font-mono">{manifest.scoring.weights.efficiency}%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Code Quality</span>
-              <span className="font-mono">{manifest.scoring.weights.code_quality}%</span>
-            </div>
-          </Card>
-
-          <Card className="p-5 space-y-2 text-xs">
-            <h3 className="font-semibold text-zinc-950">Verified Documentation</h3>
-            {manifest.documentation_references.map((ref) => (
-              <a
-                key={ref.url}
-                href={ref.url}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between rounded border border-zinc-200 p-2 hover:bg-zinc-50"
-              >
-                <div>
-                  <div className="font-medium text-zinc-900">{ref.title}</div>
-                  <div className="text-[11px] text-zinc-500">
-                    {ref.source} · v{ref.version} · Verified {ref.verified_at}
+          {manifest.documentation_references.length > 0 && (
+            <Card className="space-y-2 p-5 text-xs">
+              <h3 className="text-sm font-semibold text-zinc-950">Helpful reading</h3>
+              {manifest.documentation_references.map((ref) => (
+                <a
+                  key={ref.url}
+                  href={ref.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between gap-2 rounded border border-zinc-200 p-2 hover:bg-zinc-50"
+                >
+                  <div>
+                    <div className="font-medium text-zinc-900">{ref.title}</div>
+                    <div className="text-[11px] text-zinc-500">{ref.source}</div>
                   </div>
-                </div>
-                <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
-              </a>
-            ))}
-          </Card>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                </a>
+              ))}
+            </Card>
+          )}
 
           {manifest.is_security_mission && (
-            <Card className="p-5 bg-amber-50/50 border-amber-200 text-xs">
+            <Card className="border-amber-200 bg-amber-50/50 p-5 text-xs">
               <div className="flex items-center gap-1.5 font-semibold text-amber-900">
                 <Shield className="h-3.5 w-3.5" />
-                Security Mission Notice
+                Security mission
               </div>
               <p className="mt-1 text-amber-800">
-                Automated exploit/invariant tests verify known regression cases only and are not a
-                substitute for a full professional security audit.
+                The tests check known attack cases. Passing them is practice, not a substitute
+                for a professional audit.
               </p>
             </Card>
           )}
@@ -369,8 +383,8 @@ export default async function ChallengeDetailPage({
       {/* Related Challenges */}
       {related.length > 0 && (
         <section className="border-t border-zinc-200 pt-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">
-            Related Challenges
+          <h2 className="text-base font-semibold text-zinc-950">
+            Try next
           </h2>
           <div className="mt-3 grid gap-4 md:grid-cols-3">
             {related.map((rel) => (

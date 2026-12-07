@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
-  CheckCircle2,
   Code2,
   Cpu,
   FlaskConical,
@@ -15,59 +14,40 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
-import { ECOSYSTEM_REGISTRY, SUPPORT_LEVEL_LABELS } from "@consinzo/ecosystem-registry";
-import { DifficultyBadge } from "@/components/difficulty-badge";
-import {
-  Container,
-  DarkBand,
-  Eyebrow,
-  LogoOrb,
-  SectionHeading,
-} from "@/components/marketing/blocks";
-import { HeroConsole } from "@/components/marketing/hero-console";
-import { CountUp, Reveal, type TerminalLine } from "@/components/marketing/motion";
+import { ECOSYSTEM_REGISTRY } from "@consinzo/ecosystem-registry";
+import { Container, DarkBand, Eyebrow, SectionHeading } from "@/components/marketing/blocks";
+import { ChallengeDeck } from "@/components/marketing/challenge-deck";
+import { HeroScene } from "@/components/marketing/hero-scene";
+import { CountUp, Reveal } from "@/components/marketing/motion";
 import { JsonLd } from "@/components/json-ld";
 import { describeSignInMethods } from "@/lib/auth-methods";
 import { listPublishedChallenges } from "@/lib/challenges";
+import { ECOSYSTEM_OFFICIAL_SITES, ecosystemLogoPath } from "@/lib/ecosystem-links";
 import { GUEST_LIMITS } from "@/lib/guest-limits";
-import { DIFFICULTY_META, DIFFICULTY_TIERS, normalizeDifficulty } from "@/lib/difficulty";
-import { KNOWLEDGE_ENTRIES, PROTOCOL_LABS } from "@/lib/knowledge";
+import { DIFFICULTY_META } from "@/lib/difficulty";
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } };
-
-const TERMINAL_LINES: TerminalLine[] = [
-  { text: "consinzo test erc20-token-vault", tone: "cmd" },
-  { text: "Compiling 2 files with solc 0.8.28 … done", tone: "muted" },
-  { text: "[PASS] testMetadata()", tone: "ok" },
-  { text: "[PASS] testMintAndTransfer()", tone: "ok" },
-  { text: "[PASS] testApproveAndTransferFrom()", tone: "ok" },
-  { text: "[PASS] testBurnReducesSupply()", tone: "ok" },
-  { text: "Public suite 4/4 · hidden suite evaluated on submit", tone: "accent" },
-  { text: "consinzo submit", tone: "cmd" },
-  { text: "Score = correctness + invariants + efficiency + quality", tone: "muted" },
-  { text: "✔ Verified pass — reference solution unlocked", tone: "ok" },
-];
 
 const PILLARS = [
   {
     icon: Hammer,
     word: "Build",
-    text: "Write real contracts in a browser IDE against a starter project and a written specification.",
+    text: "Write a real smart contract in your browser. A starter file is waiting.",
   },
   {
     icon: FlaskConical,
     word: "Test",
-    text: "Run the public test suite on a real compiler and VM. No multiple-choice, no mocked output.",
+    text: "Press run. A real compiler and blockchain VM check your code.",
   },
   {
     icon: Swords,
     word: "Break",
-    text: "Security missions hand you vulnerable code. Reproduce the exploit, then patch it so it holds.",
+    text: "Get buggy code, find the hole an attacker would use, then fix it.",
   },
   {
     icon: Trophy,
     word: "Master",
-    text: "Submit for hidden-suite evaluation, earn points and badges, and climb the leaderboards.",
+    text: "Submit to earn points and badges, and climb the leaderboard.",
   },
 ];
 
@@ -76,37 +56,37 @@ const MODULES = [
     href: "/challenges",
     icon: Code2,
     title: "SolveDeck",
-    text: "Engineering challenges from first contracts to protocol design, each with public and hidden suites.",
+    text: "Coding challenges from your first contract to full protocols.",
   },
   {
     href: "/security",
     icon: Shield,
     title: "Security Arena",
-    text: "Exploit-and-patch missions across reentrancy, replay, oracle manipulation, upgrade auth and more.",
+    text: "Break vulnerable contracts, then patch them.",
   },
   {
     href: "/protocols",
     icon: Layers,
     title: "Protocol Lab",
-    text: "Interactive simulators for AMMs, tokenized vaults, auctions and flash loans, with their invariants.",
+    text: "Play with live models of swaps, vaults, auctions and flash loans.",
   },
   {
     href: "/ecosystems",
     icon: Cpu,
     title: "Ecosystem Hub",
-    text: "Ten ecosystems with pinned toolchains and an honest support level for each one.",
+    text: "Every supported blockchain, its languages and its tools.",
   },
   {
     href: "/knowledge",
     icon: BookOpen,
     title: "Knowledge Hub",
-    text: "Version-pinned reference notes with sources, linked to the challenges that exercise them.",
+    text: "Short reference notes, linked to challenges that use them.",
   },
   {
     href: "/academy",
     icon: GraduationCap,
     title: "Academy",
-    text: "Guided tracks that order the challenges into a path, with progress you can see.",
+    text: "Step-by-step courses for every language and blockchain.",
   },
 ];
 
@@ -126,11 +106,14 @@ export default function OverviewPage() {
   const featured = featuredSlugs
     .map((slug) => challenges.find((c) => c.slug === slug))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
-  const featuredChallenges = featured.length >= 6 ? featured : challenges.slice(0, 6);
-
-  const tierCounts = DIFFICULTY_TIERS.map((tier) => ({
-    tier,
-    count: challenges.filter((c) => normalizeDifficulty(c.difficulty) === tier).length,
+  const featuredChallenges = (featured.length >= 6 ? featured : challenges.slice(0, 6)).map((c) => ({
+    slug: c.slug,
+    title: c.title,
+    description: c.description,
+    ecosystem: c.ecosystem,
+    language: c.language,
+    difficulty: c.difficulty,
+    points: c.scoring.max_points,
   }));
 
   const signIn = describeSignInMethods();
@@ -141,45 +124,40 @@ export default function OverviewPage() {
   const faqs = [
     {
       q: "What is CONSINZO?",
-      a: `CONSINZO is an engineering platform for smart-contract developers. You write real contracts in a browser IDE, the platform compiles and runs them against public tests, and submissions are scored against hidden test suites. It currently has ${challenges.length} validated challenges, ${securityCount} of them security missions.`,
+      a: `A place to learn smart-contract coding by doing it. You write code in the browser, we run it against real tests, and you earn points when it passes. There are ${challenges.length} challenges, ${securityCount} of them security missions.`,
     },
     {
-      q: "Which languages and blockchains can I practise?",
-      a: `Code runs today for ${runningNames}. ${ECOSYSTEM_REGISTRY.length - activeExecution.length} more ecosystems are mapped with their toolchains and an honest support level, and are not runnable yet.`,
+      q: "Which languages can I practise?",
+      a: `Code runs today for ${runningNames}. The Academy also has courses for the other ${ECOSYSTEM_REGISTRY.length - activeExecution.length} blockchains we cover.`,
     },
     {
-      q: "Do I need an account or a wallet to try it?",
-      a: `No. Guest mode lets you open a workspace and run the public tests for ${guestTiers} challenges, up to ${GUEST_LIMITS.RUNS_PER_HOUR} runs an hour. To submit for scoring, earn points and badges, and unlock every tier, create an account with ${signIn}.`,
+      q: "Do I need an account or a wallet?",
+      a: `No. As a guest you can run tests on ${guestTiers} challenges, up to ${GUEST_LIMITS.RUNS_PER_HOUR} runs an hour. Create an account with ${signIn} to submit, earn points and unlock everything.`,
     },
     {
-      q: "I do not have a crypto wallet. Can I still sign up with one?",
-      a: "Yes. CONSINZO can create a wallet for you in your browser. You get a standard 12-word recovery phrase that stays on your device; CONSINZO never receives it. Signing in only signs a message. It is not a transaction and costs no gas.",
-    },
-    {
-      q: "How is my solution checked?",
-      a: "Your code is compiled with the real compiler and executed on a real virtual machine. Public tests run whenever you ask. On submit, a hidden suite runs on the server and the score combines functional correctness, security invariants, efficiency and code quality.",
-    },
-    {
-      q: "What do the difficulty levels mean?",
-      a: `There are six tiers: ${DIFFICULTY_TIERS.map((t) => DIFFICULTY_META[t].label).join(", ")}. Beginner covers first contracts and single invariants; Legend covers multi-contract systems and exploit chains at audit depth.`,
+      q: "How is my code checked?",
+      a: "It is compiled with the real compiler and run on a real virtual machine. When you submit, extra hidden tests run on our servers and give you a score.",
     },
   ];
 
   const stats = [
-    { label: "Validated challenges", value: challenges.length, note: "public + hidden suites" },
-    { label: "Security missions", value: securityCount, note: "exploit and patch" },
-    {
-      label: "Executing ecosystems",
-      value: activeExecution.length,
-      note: activeExecution.map((e) => e.shortName).join(" + "),
-    },
-    { label: "Knowledge entries", value: KNOWLEDGE_ENTRIES.length, note: "sourced and versioned" },
+    { label: "Challenges", value: challenges.length },
+    { label: "Security missions", value: securityCount },
+    { label: "Blockchains", value: ECOSYSTEM_REGISTRY.length },
+    { label: "Free to start", value: 100, suffix: "%" },
   ];
+
+  const ecosystems = ECOSYSTEM_REGISTRY.map((eco) => ({
+    id: eco.id,
+    name: eco.name,
+    src: ecosystemLogoPath(eco.id),
+    href: ECOSYSTEM_OFFICIAL_SITES[eco.id],
+  }));
 
   return (
     <DarkBand>
       {/* ── Hero ── */}
-      <Container className="grid items-center gap-12 pb-16 pt-14 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:pb-24 lg:pt-28">
+      <Container className="grid items-center gap-10 pb-14 pt-14 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:pb-20 lg:pt-24">
         <div className="min-w-0">
           <Reveal>
             <Eyebrow>The Engineering Platform</Eyebrow>
@@ -192,112 +170,86 @@ export default function OverviewPage() {
             </h1>
           </Reveal>
           <Reveal delay={160}>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-zinc-400 sm:text-lg">
-              Smart-contract engineering you can actually run. Real{" "}
-              <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-sm text-zinc-200">
-                solc 0.8.28
-              </code>{" "}
-              compilation, EVM and NEAR test execution, hidden evaluation suites, and security
-              missions where you break the contract before you fix it.
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
+              Learn smart-contract coding by writing real code. Run it in your browser, fix what
+              breaks, and earn points when it passes.
             </p>
           </Reveal>
           <Reveal delay={240}>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Link href="/challenges" className="cz-btn cz-btn-primary">
-                <Code2 className="h-4 w-4" />
-                Open SolveDeck
+              <Link href="/workspace/erc20-token-vault" className="cz-btn cz-btn-primary">
+                <Zap className="h-4 w-4" />
+                Try it now, no account
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/workspace/erc20-token-vault" className="cz-btn cz-btn-ghost">
-                <Zap className="h-4 w-4 text-cyan-300" />
-                Try it without an account
-              </Link>
-              <Link href="/security" className="cz-btn cz-btn-ghost">
-                <Shield className="h-4 w-4 text-violet-300" />
-                Security Arena
+              <Link href="/challenges" className="cz-btn cz-btn-ghost">
+                <Code2 className="h-4 w-4 text-cyan-300" />
+                Browse challenges
               </Link>
             </div>
           </Reveal>
-          <Reveal delay={320}>
-            <p className="mt-5 text-xs text-zinc-500">
-              Guest mode runs public tests in your browser session. Sign in to submit, score and
-              earn badges.
-            </p>
-          </Reveal>
         </div>
 
-        <Reveal delay={200} className="relative min-w-0">
-          <LogoOrb className="pointer-events-none absolute -right-10 -top-24 hidden w-72 opacity-70 lg:grid" />
-          <div className="relative lg:mt-24">
-            <HeroConsole lines={TERMINAL_LINES} title="erc20-token-vault — example run" />
-          </div>
+        <Reveal delay={200} className="min-w-0">
+          <HeroScene logos={ecosystems.slice(0, 9)} />
         </Reveal>
       </Container>
 
-      {/* ── Verified inventory ── */}
+      {/* ── Numbers ── */}
       <Container>
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-y-8 border-y border-white/10 py-8 lg:grid-cols-4 lg:divide-x lg:divide-white/10">
           {stats.map((s, i) => (
-            <Reveal key={s.label} delay={i * 70} className="cz-card p-5">
-              <dt className="text-xs text-zinc-400">{s.label}</dt>
-              <dd className="mt-2 font-mono text-3xl font-semibold text-white sm:text-4xl">
-                <CountUp value={s.value} />
+            <Reveal key={s.label} delay={i * 70} className="px-2 text-center">
+              <dd className="font-mono text-4xl font-semibold text-white sm:text-5xl">
+                <CountUp value={s.value} suffix={s.suffix} />
               </dd>
-              <p className="mt-1 text-xs text-zinc-500">{s.note}</p>
+              <dt className="mt-2 text-sm text-zinc-400">{s.label}</dt>
             </Reveal>
           ))}
         </dl>
-        <p className="mt-3 text-xs text-zinc-600">
-          Counts are read from the live challenge registry at build time, not marketing estimates.
-        </p>
       </Container>
 
-      {/* ── Ecosystem marquee ── */}
-      <div className="mt-16 border-y border-white/10 py-5" aria-hidden>
-        <div className="cz-marquee">
+      {/* ── Ecosystems ── */}
+      <nav aria-label="Supported blockchains (official sites)" className="mt-14 py-2">
+        <div className="cz-marquee py-3">
           {[0, 1].map((dup) => (
-            <div key={dup} className="cz-marquee-track">
-              {ECOSYSTEM_REGISTRY.map((eco) => (
-                <span
-                  key={`${dup}-${eco.id}`}
-                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-zinc-300"
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      eco.supportLevel >= 3 ? "bg-emerald-400" : "bg-zinc-600"
-                    }`}
-                  />
-                  {eco.name}
-                  <span className="font-mono text-zinc-500">
-                    {eco.primaryLanguages[0]} · L{eco.supportLevel}
-                  </span>
-                </span>
+            <ul key={dup} className="cz-marquee-track" aria-hidden={dup === 1}>
+              {ecosystems.map((eco) => (
+                <li key={`${dup}-${eco.id}`}>
+                  <a
+                    href={eco.href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    tabIndex={dup === 1 ? -1 : undefined}
+                    title={`Visit the official ${eco.name} site`}
+                    className="cz-eco-chip cz-focus"
+                  >
+                    <img src={eco.src} alt="" width={28} height={28} loading="lazy" />
+                    {eco.name}
+                  </a>
+                </li>
               ))}
-            </div>
+            </ul>
           ))}
         </div>
-      </div>
+      </nav>
 
       {/* ── Four verbs ── */}
       <Container className="py-20 sm:py-24">
         <Reveal>
-          <SectionHeading
-            eyebrow="How it works"
-            title="Four verbs, one loop"
-            lead="Every challenge follows the same path, so the habit you build is the one audits and production demand."
-          />
+          <SectionHeading eyebrow="How it works" title="Four steps, on repeat" />
         </Reveal>
         <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {PILLARS.map((p, i) => (
             <Reveal as="li" key={p.word} delay={i * 90} className="cz-card cz-card-hover p-6">
               <div className="flex items-center justify-between">
-                <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-violet-500/30 to-cyan-400/20">
                   <p.icon className="h-5 w-5 text-cyan-300" />
                 </span>
-                <span className="font-mono text-xs text-zinc-600">0{i + 1}</span>
+                <span className="font-mono text-xs text-zinc-500">0{i + 1}</span>
               </div>
               <h3 className="mt-5 text-lg font-semibold text-white">{p.word}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{p.text}</p>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-300">{p.text}</p>
             </Reveal>
           ))}
         </ol>
@@ -306,11 +258,7 @@ export default function OverviewPage() {
       {/* ── Modules ── */}
       <Container className="pb-20 sm:pb-24">
         <Reveal>
-          <SectionHeading
-            eyebrow="The platform"
-            title="Everything in one workspace"
-            lead="Six connected modules. Pick a door; they all lead to code you run."
-          />
+          <SectionHeading eyebrow="The platform" title="Pick where to start" />
         </Reveal>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((m, i) => (
@@ -321,185 +269,47 @@ export default function OverviewPage() {
                   {m.title}
                   <ArrowRight className="h-4 w-4 -translate-x-1 text-cyan-300 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-400">{m.text}</p>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-300">{m.text}</p>
               </Link>
             </Reveal>
           ))}
         </div>
       </Container>
 
-      {/* ── Difficulty ladder ── */}
-      <Container className="pb-20 sm:pb-24">
-        <Reveal>
-          <SectionHeading
-            eyebrow="Difficulty ladder"
-            title="Six tiers, from first contract to legend"
-            lead="Filter SolveDeck by tier and climb at your own pace."
-          />
-        </Reveal>
-        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {tierCounts.map(({ tier, count }, i) => {
-            const meta = DIFFICULTY_META[tier];
-            return (
-              <Reveal key={tier} delay={(i % 3) * 80}>
-                <Link
-                  href={`/challenges?difficulty=${tier}`}
-                  className="cz-card cz-card-hover cz-focus flex h-full items-start gap-4 p-5"
-                >
-                  <span className="font-mono text-2xl font-semibold text-zinc-700">
-                    {meta.rank}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <DifficultyBadge difficulty={tier} surface="dark" />
-                      <span className="font-mono text-xs text-zinc-500">
-                        {count} {count === 1 ? "challenge" : "challenges"}
-                      </span>
-                    </span>
-                    <span className="mt-2 block text-sm leading-relaxed text-zinc-400">
-                      {meta.blurb}
-                    </span>
-                  </span>
-                </Link>
-              </Reveal>
-            );
-          })}
-        </div>
-      </Container>
-
       {/* ── Featured ── */}
-      <Container className="pb-20 sm:pb-24">
-        <Reveal className="flex flex-wrap items-end justify-between gap-4">
-          <SectionHeading eyebrow="Start here" title="Featured challenges" />
-          <Link
-            href="/challenges"
-            className="cz-focus rounded text-sm font-medium text-cyan-300 hover:text-white"
-          >
-            View all {challenges.length} →
-          </Link>
+      <div className="overflow-x-clip pb-20 sm:pb-24">
+        <Container>
+          <Reveal className="flex flex-wrap items-end justify-between gap-4">
+            <SectionHeading eyebrow="Start here" title="Featured challenges" />
+            <Link
+              href="/challenges"
+              className="cz-focus rounded text-sm font-medium text-cyan-300 hover:text-white"
+            >
+              View all {challenges.length} →
+            </Link>
+          </Reveal>
+        </Container>
+        <Reveal delay={100} className="mt-8">
+          <ChallengeDeck challenges={featuredChallenges} />
         </Reveal>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {featuredChallenges.map((c, i) => (
-            <Reveal key={c.slug} delay={(i % 3) * 90}>
-              <article className="cz-card cz-card-hover flex h-full flex-col justify-between p-6">
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-                      {c.ecosystem}
-                    </span>
-                    <DifficultyBadge difficulty={c.difficulty} surface="dark" />
-                  </div>
-                  <h3 className="mt-4 text-base font-semibold text-white">
-                    <Link href={`/challenges/${c.slug}`} className="cz-focus rounded hover:underline">
-                      {c.title}
-                    </Link>
-                  </h3>
-                  <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-zinc-400">
-                    {c.description}
-                  </p>
-                </div>
-                <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-                  <span className="font-mono text-xs text-zinc-500">
-                    {c.scoring.max_points} pts · {c.language}
-                  </span>
-                  <Link
-                    href={`/workspace/${c.slug}`}
-                    className="cz-focus rounded text-xs font-semibold text-white hover:text-cyan-300"
-                  >
-                    Open IDE →
-                  </Link>
-                </div>
-              </article>
-            </Reveal>
-          ))}
-        </div>
-      </Container>
-
-      {/* ── Ecosystem matrix ── */}
-      <Container className="pb-20 sm:pb-24">
-        <Reveal className="flex flex-wrap items-end justify-between gap-4">
-          <SectionHeading
-            eyebrow="Ecosystems"
-            title="An honest capability matrix"
-            lead="A support level only moves after the compiler, runner and integration tests are verified."
-          />
-          <Link
-            href="/ecosystems"
-            className="cz-focus rounded text-sm font-medium text-cyan-300 hover:text-white"
-          >
-            Inspect toolchains →
-          </Link>
-        </Reveal>
-        <Reveal delay={100} className="cz-card mt-8 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="border-b border-white/10 text-xs text-zinc-500">
-                <tr>
-                  <th scope="col" className="px-5 py-3 font-medium">Ecosystem</th>
-                  <th scope="col" className="px-5 py-3 font-medium">Languages</th>
-                  <th scope="col" className="px-5 py-3 font-medium">Support level</th>
-                  <th scope="col" className="px-5 py-3 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {ECOSYSTEM_REGISTRY.map((eco) => {
-                  const lvl = SUPPORT_LEVEL_LABELS[eco.supportLevel];
-                  return (
-                    <tr key={eco.id} className="transition-colors hover:bg-white/[0.03]">
-                      <th scope="row" className="px-5 py-3 font-medium text-white">{eco.name}</th>
-                      <td className="px-5 py-3 font-mono text-xs text-zinc-400">
-                        {eco.primaryLanguages.join(", ")}
-                      </td>
-                      <td className="px-5 py-3">
-                        <span
-                          className={`inline-flex rounded border px-2 py-0.5 text-xs font-medium ${
-                            eco.supportLevel >= 3
-                              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-                              : eco.supportLevel === 1
-                                ? "border-sky-400/30 bg-sky-400/10 text-sky-300"
-                                : "border-white/10 bg-white/5 text-zinc-400"
-                          }`}
-                        >
-                          L{eco.supportLevel} · {lvl.name}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-xs">
-                        {eco.capabilities.localCliTest ? (
-                          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Compiles and runs tests
-                          </span>
-                        ) : eco.capabilities.editorSyntax ? (
-                          <span className="text-zinc-400">Editor syntax only</span>
-                        ) : (
-                          <span className="text-zinc-600">Reference only</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Reveal>
-      </Container>
+      </div>
 
       {/* ── FAQ ── */}
       <Container className="pb-20 sm:pb-24">
         <Reveal>
-          <SectionHeading eyebrow="FAQ" title="Questions people ask first" />
+          <SectionHeading eyebrow="FAQ" title="Quick answers" />
         </Reveal>
-        <div className="mt-8 grid gap-3 lg:grid-cols-2">
+        <div className="mt-8 grid gap-x-10 lg:grid-cols-2">
           {faqs.map((f, i) => (
             <Reveal key={f.q} delay={(i % 2) * 80}>
-              <details className="cz-card group p-5 open:border-white/20">
-                <summary className="cz-focus flex cursor-pointer list-none items-start justify-between gap-4 rounded text-sm font-semibold text-white [&::-webkit-details-marker]:hidden">
+              <details className="group border-b border-white/10 py-5">
+                <summary className="cz-focus flex cursor-pointer list-none items-start justify-between gap-4 rounded text-base font-semibold text-white [&::-webkit-details-marker]:hidden">
                   <h3>{f.q}</h3>
-                  <span aria-hidden className="mt-0.5 text-lg leading-none text-cyan-300 transition-transform group-open:rotate-45">
+                  <span aria-hidden className="mt-0.5 text-xl leading-none text-cyan-300 transition-transform group-open:rotate-45">
                     +
                   </span>
                 </summary>
-                <p className="mt-3 text-sm leading-relaxed text-zinc-400">{f.a}</p>
+                <p className="mt-3 text-sm leading-relaxed text-zinc-300">{f.a}</p>
               </details>
             </Reveal>
           ))}
@@ -527,10 +337,6 @@ export default function OverviewPage() {
           <h2 className="relative text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Your first passing test is one click away
           </h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
-            Open a workspace as a guest, or create an account with {signIn} to keep your score.{" "}
-            {PROTOCOL_LABS.length} protocol labs are waiting too.
-          </p>
           <div className="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Link href="/auth?mode=register" className="cz-btn cz-btn-primary">
               Create account

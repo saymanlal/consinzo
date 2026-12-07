@@ -5,8 +5,10 @@ const VALID_CATEGORIES = new Set<LeaderboardCategory>([
   "overall",
   "security",
   "coding",
+  "daily",
   "weekly",
   "monthly",
+  "yearly",
 ]);
 
 export async function GET(req: Request) {

@@ -101,8 +101,3 @@ export function CountUp({
     </span>
   );
 }
-
-export interface TerminalLine {
-  text: string;
-  tone?: "cmd" | "ok" | "fail" | "muted" | "accent";
-}

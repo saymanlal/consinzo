@@ -72,9 +72,18 @@ function setupTempUserDb(userId: string) {
 describe("Complete Solidity - 1 Academy Course Integration", () => {
   it("registers Complete Solidity - 1 under Language Academies alongside Solidity Engineering Academy without modifying existing courses", () => {
     const languageCourses = ACADEMY_COURSES.filter((c) => c.trackType === "language");
-    expect(languageCourses.map((c) => c.slug)).toEqual([
+    const languageSlugs = languageCourses.map((c) => c.slug);
+    expect(languageSlugs.slice(0, 2)).toEqual([
       "solidity-engineering-academy",
       "complete-solidity-1",
+    ]);
+    expect(languageSlugs.slice(2)).toEqual([
+      "complete-solidity-2",
+      "complete-move",
+      "complete-rust",
+      "complete-vyper",
+      "complete-cairo",
+      "complete-typescript-near",
     ]);
 
     const course = getAcademyCourseBySlug("complete-solidity-1");

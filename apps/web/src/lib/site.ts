@@ -141,7 +141,12 @@ export const PUBLIC_ROUTES = [
   {
     path: "/competitions",
     label: "Competitions",
-    summary: "Contests, team registration, and leaderboards.",
+    summary: "Timed contests and team registration.",
+  },
+  {
+    path: "/leaderboard",
+    label: "Leaderboard",
+    summary: "Daily, weekly, monthly and yearly standings from server-verified passes.",
   },
   { path: "/academy", label: "Academy", summary: "Guided learning tracks." },
   { path: "/studio", label: "Studio", summary: "Multi-file engineering workspaces and starter templates." },

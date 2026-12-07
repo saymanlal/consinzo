@@ -54,12 +54,16 @@ export function AcademyCourseDetail({
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <div className="font-semibold text-zinc-950">Verified Course Completion</div>
+            <div className="font-semibold text-zinc-950">Your progress</div>
             <div className="text-zinc-500">
-              {completedCount} of {allSlugs.length} required SolveDeck challenges passed ({pct}%)
+              {allSlugs.length > 0
+                ? `${completedCount} of ${allSlugs.length} challenges passed (${pct}%)`
+                : "This course is lessons and quizzes for now. Coding challenges for it are coming."}
             </div>
           </div>
-          {pct === 100 ? (
+          {allSlugs.length === 0 ? (
+            <Badge tone="blue">Theory course</Badge>
+          ) : pct === 100 ? (
             <Badge tone="green">
               <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
               Course Completed (Verified)
@@ -95,9 +99,11 @@ export function AcademyCourseDetail({
                     ))}
                   </ul>
 
-                  <div className="pt-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Practical Challenges
-                  </div>
+                  {mod.challengeSlugs.length > 0 && (
+                    <div className="pt-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                      Practice challenges
+                    </div>
+                  )}
                   <div className="space-y-2">
                     {mod.challengeSlugs.map((slug) => {
                       const done = passedSlugs.has(slug);
@@ -121,7 +127,7 @@ export function AcademyCourseDetail({
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-3">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
                     <HelpCircle className="h-4 w-4 text-blue-700" />
-                    Module Knowledge Check
+                    Quick quiz
                   </div>
                   <p className="text-xs font-medium text-zinc-800">{mod.quiz.prompt}</p>
                   <div className="space-y-2">
