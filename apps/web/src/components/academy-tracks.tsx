@@ -71,7 +71,7 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
             <Card key={course.slug} className="flex flex-col p-5">
               <div className="flex items-center justify-between gap-2">
                 <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
-                {pct === 100 ? (
+                {pct === 100 && allSlugs.length > 0 ? (
                   <Badge tone="green">Completed</Badge>
                 ) : (
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
@@ -110,18 +110,26 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
               </p>
 
               <div className="mt-auto pt-4">
-                <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
-                  <span>
-                    {completedCount}/{allSlugs.length} passed
-                  </span>
-                  <span>{pct}%</span>
-                </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
+                {allSlugs.length > 0 ? (
+                  <>
+                    <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                      <span>
+                        {completedCount}/{allSlugs.length} passed
+                      </span>
+                      <span>{pct}%</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[11px] leading-relaxed text-zinc-500">
+                    Lessons and quizzes. Coding challenges for this one are coming.
+                  </p>
+                )}
                 <Link
                   href={`/academy/${course.slug}`}
                   className="cz-mini cz-mini-solid mt-4 w-full justify-center"

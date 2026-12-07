@@ -47,6 +47,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const [preference, setPreferenceState] = useState<ThemePreference>("system");
   const [systemDark, setSystemDark] = useState<boolean>(false);
+  // False until the stored preference and the system setting have been read. Until then the
+  // theme set by the inline script in <head> stays, so a dark page never flashes light.
+  const [hydrated, setHydrated] = useState(false);
 
   // Hydrate stored preference on mount
   useEffect(() => {
@@ -57,6 +60,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage access errors in restricted browsers
     }
     setSystemDark(getSystemDark());
+    setHydrated(true);
 
     if (typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -77,9 +81,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.classList.remove("dark");
       return;
     }
+    if (!hydrated) return;
     root.dataset.theme = resolvedTheme;
     root.classList.toggle("dark", resolvedTheme === "dark");
-  }, [isMarketingHome, resolvedTheme]);
+  }, [hydrated, isMarketingHome, resolvedTheme]);
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);

@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Layers,
   LayoutDashboard,
+  Medal,
   LogOut,
   Menu,
   Settings,
@@ -46,6 +47,7 @@ const PRIMARY_NAV = [
   { href: "/security", label: "Security", icon: Shield },
   { href: "/protocols", label: "Protocols", icon: Layers },
   { href: "/competitions", label: "Competitions", icon: Trophy },
+  { href: "/leaderboard", label: "Leaderboard", icon: Medal },
 ];
 
 const EXPLORE_NAV = [
@@ -66,6 +68,7 @@ const FOOTER_GROUPS = [
       { href: "/security", label: "Security Arena" },
       { href: "/protocols", label: "Protocol Lab" },
       { href: "/competitions", label: "Competitions" },
+      { href: "/leaderboard", label: "Leaderboard" },
     ],
   },
   {

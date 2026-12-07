@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getDifficultyMeta, normalizeDifficulty } from "@/lib/difficulty";
 import { GUEST_LIMITS, isGuestTier } from "@/lib/guest-limits";
+import { Markdown } from "@/components/markdown";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -468,11 +469,9 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
 
                 <div className="border-t border-zinc-800 pt-4">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                    Engineering Requirements
+                    Your task
                   </h2>
-                  <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-200">
-                    {readmeMarkdown}
-                  </pre>
+                  <Markdown source={readmeMarkdown} skipTitle className="cz-md-dark cz-md-compact" />
                 </div>
 
                 <div className="border-t border-zinc-800 pt-4">

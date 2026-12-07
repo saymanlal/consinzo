@@ -29,6 +29,7 @@ import { getPublicChallengeBySlug } from "./challenges";
 import {
   createContestTeam,
   getContestDetailsAndStandings,
+  createContestRecord,
   getLeaderboardEntries,
   getPublicDeveloperPortfolio,
   joinContestTeam,
@@ -268,7 +269,21 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
   });
 
   it("7. Supports Phase 3 competition teams, live contest scoring, multi-category leaderboards, and public portfolios", async () => {
-    // Register Alice and Bob in the seeded contest and form a team
+    // Create a live contest, then register Alice and Bob in it and form a team
+    await createContestRecord({
+      slug: "evm-security-sprint-01",
+      title: "EVM Protocol & Security Sprint",
+      description: "Timed sprint covering ERC-20 invariants and reentrancy defense.",
+      contestType: "security",
+      visibility: "public",
+      status: "published",
+      startsAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      endsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      challengeSlugs: ["erc20-token-vault", "reentrancy-vault-defense", "constant-product-amm"],
+      organizerId: aliceId,
+      registeredUserIds: [],
+      announcements: [],
+    });
     await registerUserForContest("evm-security-sprint-01", aliceId);
     const team = await createContestTeam("evm-security-sprint-01", aliceId, "ZeroDay Collective");
     await joinContestTeam("evm-security-sprint-01", bobId, team.id);

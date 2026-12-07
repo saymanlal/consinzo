@@ -353,6 +353,15 @@ function resolveDbPath(): string {
   return path.join(baseDir, "consinzo-db.json");
 }
 
+/**
+ * Two placeholder contests used to ship in the seed. They were never run, so they are no
+ * longer seeded and are dropped from databases that still carry them.
+ */
+const RETIRED_DEMO_CONTEST_SLUGS = new Set(["evm-security-sprint-01", "near-ts-builder-sprint-01"]);
+function isRetiredDemoContest(contest: StoredContest): boolean {
+  return contest.organizerId === "system" && RETIRED_DEMO_CONTEST_SLUGS.has(contest.slug);
+}
+
 function initialSeedDb(): LocalDatabase {
   return {
     users: [],
@@ -364,42 +373,7 @@ function initialSeedDb(): LocalDatabase {
     reactions: [],
     academyProgress: [],
     auditReports: [],
-    contests: [
-      {
-        slug: "evm-security-sprint-01",
-        title: "EVM Protocol & Security Sprint #01",
-        description:
-          "Timed engineering sprint covering ERC-20 invariants, reentrancy defense, and constant-product AMM accounting.",
-        contestType: "security",
-        visibility: "public",
-        startsAt: "2026-11-20T00:00:00.000Z",
-        endsAt: "2026-12-31T23:59:59.000Z",
-        challengeSlugs: [
-          "erc20-token-vault",
-          "reentrancy-vault-defense",
-          "constant-product-amm",
-        ],
-        organizerId: "system",
-        registeredUserIds: [],
-      },
-      {
-        slug: "near-ts-builder-sprint-01",
-        title: "NEAR TypeScript Builder Sprint #01",
-        description:
-          "Multi-ecosystem engineering sprint covering NEAR predecessor attribution, LookupMap timelocked escrow, and weighted DAO governance.",
-        contestType: "coding",
-        visibility: "public",
-        startsAt: "2026-11-25T00:00:00.000Z",
-        endsAt: "2026-12-31T23:59:59.000Z",
-        challengeSlugs: [
-          "near-counter-contract",
-          "near-ft-escrow",
-          "near-dao-voting",
-        ],
-        organizerId: "system",
-        registeredUserIds: [],
-      },
-    ],
+    contests: [],
     teams: [],
     contestScores: [],
     adminAuditLogs: [],
@@ -586,15 +560,7 @@ export function readDb(): LocalDatabase {
     const hydrated: LocalDatabase = {
       ...structuredClone(template),
       ...parsed,
-      contests:
-        parsed.contests && parsed.contests.length > 0
-          ? [
-              ...parsed.contests,
-              ...template.contests.filter(
-                (seeded) => !parsed.contests!.some((existing) => existing.slug === seeded.slug)
-              ),
-            ]
-          : structuredClone(template.contests),
+      contests: (parsed.contests ?? []).filter((c) => !isRetiredDemoContest(c)),
       teams: parsed.teams ?? [],
       contestScores: parsed.contestScores ?? [],
       follows: parsed.follows ?? [],

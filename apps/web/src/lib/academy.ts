@@ -13,6 +13,8 @@ import type {
   AcademyGuidedProject,
   AcademyTutorLesson,
 } from "./courses/complete-solidity-1/types";
+import { LANGUAGE_COURSES } from "./courses/catalog/languages";
+import { ECOSYSTEM_COURSES } from "./courses/catalog/ecosystems";
 
 export type AcademyTrackType =
   | "foundation"
@@ -612,6 +614,8 @@ export const ACADEMY_COURSES: readonly AcademyCourse[] = [
       },
     ],
   },
+  ...LANGUAGE_COURSES,
+  ...ECOSYSTEM_COURSES,
 ];
 
 export function getAcademyCourseBySlug(slug: string): AcademyCourse | undefined {
