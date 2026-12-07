@@ -10,6 +10,10 @@ export interface KnowledgeEntry {
   entryType: "language" | "compiler" | "sdk" | "framework" | "standard" | "protocol" | "tool";
   title: string;
   summary: string;
+  /** One or two plain sentences for a reader who is new to Web3. Shown before the technical summary. */
+  plainSummary?: string;
+  /** A short everyday comparison that makes the idea stick. */
+  analogy?: string;
   source: string;
   sourceUrl: string;
   applicableVersion: string;
@@ -41,6 +45,9 @@ export interface LearningPathSpec {
 export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   {
     slug: "solidity-0-8-arithmetic",
+    plainSummary:
+      "Numbers in a smart contract have a maximum size. Modern Solidity stops the program when a number would go past that limit, instead of silently wrapping around to a wrong value.",
+    analogy: "Like a car odometer that refuses to roll over from 999,999 back to 0.",
     ecosystemId: "ethereum-evm",
     entryType: "language",
     title: "Solidity 0.8.x Checked Arithmetic & Unchecked Blocks",
@@ -68,6 +75,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "eip-4626-tokenized-vaults",
+    plainSummary:
+      "A vault is a shared pot: you put tokens in and get 'shares' that prove how much of the pot is yours. This standard makes every vault work the same way, and this note shows the trick an attacker uses to cheat the first depositors.",
+    analogy: "Like a shared savings jar where each person holds tickets for their part of the jar.",
     ecosystemId: "ethereum-evm",
     entryType: "standard",
     title: "EIP-4626 Tokenized Vaults & Inflation Attack Mitigation",
@@ -95,6 +105,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "foundry-cheatcodes-vm",
+    plainSummary:
+      "Before a contract goes live you test it on a pretend blockchain. Foundry gives you special commands to act as any user, give out test money and jump forward in time, so you can rehearse attacks safely.",
+    analogy: "Like a flight simulator for smart contracts.",
     ecosystemId: "ethereum-evm",
     entryType: "framework",
     title: "Foundry-Style Testing & Deterministic EVM Cheatcodes",
@@ -122,6 +135,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "near-js-sdk-account-model",
+    plainSummary:
+      "On NEAR, accounts have readable names like alice.near instead of long codes. This note explains how a contract can tell who is really calling it, and how it stores data.",
+    analogy: "Like checking who handed you the letter, not only whose name is signed at the bottom.",
     ecosystemId: "near",
     entryType: "sdk",
     title: "NEAR Account Model, Predecessor Attribution & LookupMap Storage",
@@ -156,6 +172,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "solana-pda-signer-verification",
+    plainSummary:
+      "A Solana program does not hold its own data. The caller hands it the data accounts to work on, so the program must check that each one is genuine before trusting it.",
+    analogy: "Like a bank teller who checks every document you hand over instead of assuming it is real.",
     ecosystemId: "solana",
     entryType: "protocol",
     title: "Solana Account Validation, PDAs & Anchor Security Constraints",
@@ -178,6 +197,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "cosmos-cosmwasm-actor-model",
+    plainSummary:
+      "Cosmos contracts talk to each other by sending messages and waiting for a reply, instead of calling straight into each other's code. That removes a whole family of bugs.",
+    analogy: "Like sending a letter and waiting for the answer, instead of walking into someone's office mid-task.",
     ecosystemId: "cosmos",
     entryType: "framework",
     title: "CosmWasm Actor Model & Reply/SubMsg Isolation",
@@ -199,6 +221,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "sui-object-ownership-move",
+    plainSummary:
+      "On Sui, everything on chain is an object that someone owns, like a coin or a game item. The Move language makes it impossible to copy or lose such an object by accident.",
+    analogy: "Like a physical coin: it can be handed over, but never photocopied.",
     ecosystemId: "sui",
     entryType: "language",
     title: "Sui Move Object Ownership & Linear Resource Abilities",
@@ -220,6 +245,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "aptos-account-resources-move",
+    plainSummary:
+      "On Aptos, your assets are stored inside your own account, not inside a big shared contract. Code can only change them when you sign for it.",
+    analogy: "Like keeping valuables in your own locker instead of one shared warehouse.",
     ecosystemId: "aptos",
     entryType: "language",
     title: "Aptos Account-Resource Storage & Signer Capabilities",
@@ -241,6 +269,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "starknet-cairo-felt-storage",
+    plainSummary:
+      "Starknet runs programs off the main chain and then posts a small mathematical proof that they ran correctly. Cairo is the language built to make those proofs possible.",
+    analogy: "Like showing a stamped receipt instead of making everyone redo your maths.",
     ecosystemId: "starknet",
     entryType: "compiler",
     title: "Starknet Cairo ZK-Provable Execution & felt252 Arithmetic",
@@ -262,6 +293,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "cardano-eutxo-aiken-validators",
+    plainSummary:
+      "On Cardano, money sits in separate 'boxes' rather than account balances. A small script on each box answers one question: is this transaction allowed to open it?",
+    analogy: "Like a lock on each cash envelope that only opens under written conditions.",
     ecosystemId: "cardano",
     entryType: "language",
     title: "Cardano eUTXO Datum/Redeemer Validation with Aiken",
@@ -283,6 +317,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "algorand-avm-pyteal-inner-txns",
+    plainSummary:
+      "Algorand lets you write contracts in Python and bundle several transfers so that they all succeed together or all fail together.",
+    analogy: "Like a trade where both people hand over their items at the same moment, or nobody does.",
     ecosystemId: "algorand",
     entryType: "tool",
     title: "Algorand Virtual Machine (AVM) & Atomic Group Transactions",
@@ -304,6 +341,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "tezos-michelson-ligo-callbacks",
+    plainSummary:
+      "On Tezos, when a contract wants to call another contract, the call is queued and runs after the current one finishes. This ordering changes how you write safe code.",
+    analogy: "Like finishing your own task before the next person in the queue starts theirs.",
     ecosystemId: "tezos",
     entryType: "compiler",
     title: "Tezos Michelson Stack VM & LIGO Safe Operation Ordering",
@@ -325,6 +365,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "consensus-finality-pos",
+    plainSummary:
+      "Thousands of computers must agree on one history of transactions. Proof of Stake makes them put money down as a deposit, and 'finality' is the moment a transaction can no longer be undone.",
+    analogy: "Like a vote where each voter loses their deposit if caught cheating.",
     ecosystemId: "ethereum-evm",
     entryType: "protocol",
     title: "Proof of Stake Consensus, Fork Choice & Finality",
@@ -346,6 +389,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "cross-chain-messaging-replay",
+    plainSummary:
+      "Blockchains cannot see each other. To move something between two chains a message is carried across, and it must be checked carefully so that nobody can fake it or use it twice.",
+    analogy: "Like a cheque: it must be genuine, and it must only be cashed once.",
     ecosystemId: "ethereum-evm",
     entryType: "protocol",
     title: "Cross-Chain Message Authentication & Replay Protection",
@@ -368,6 +414,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "merkle-trees-inclusion-proofs",
+    plainSummary:
+      "A Merkle tree squeezes a huge list into one short fingerprint. Later, anyone can prove that an item is on the list by showing only a few small pieces, not the whole list.",
+    analogy: "Like proving your name is on a guest list without showing the whole list.",
     ecosystemId: "ethereum-evm",
     entryType: "standard",
     title: "Merkle Trees, Second-Preimage Defense & Inclusion Proofs",
@@ -389,6 +438,9 @@ export const KNOWLEDGE_ENTRIES: readonly KnowledgeEntry[] = [
   },
   {
     slug: "zero-knowledge-arithmetic-circuits",
+    plainSummary:
+      "A zero-knowledge proof lets you prove a statement is true without revealing your secret data. The rules of the proof are written as a 'circuit', and a missing rule lets a cheater pass.",
+    analogy: "Like proving you know a password without ever saying it out loud.",
     ecosystemId: "starknet",
     entryType: "protocol",
     title: "Zero-Knowledge Arithmetic Circuits & Under-Constrained Bugs",
@@ -558,53 +610,63 @@ export interface GlossaryTerm {
   term: string;
   category: string;
   definition: string;
+  /** The same idea in everyday words. */
+  plain?: string;
 }
 
 export const GLOSSARY_TERMS: readonly GlossaryTerm[] = [
   {
     term: "Finality",
+    plain: "The point after which a transaction can never be undone.",
     category: "Consensus",
     definition:
       "The guarantee that a confirmed block or state transition cannot be reverted without breaking protocol consensus rules (e.g., slashing >= 1/3 of stake in PoS).",
   },
   {
     term: "Checks-Effects-Interactions (CEI)",
+    plain: "Check the rules, update your own records, and only then pay out. In that order.",
     category: "Security",
     definition:
       "Contract ordering pattern that validates preconditions and updates internal state before making external calls, preventing reentrancy.",
   },
   {
     term: "Replay Protection",
+    plain: "A way to make sure an approved message can be used only once, and only where it was meant for.",
     category: "Cross-Chain / Auth",
     definition:
       "Binding a signed or relayed message to a unique nonce, chain ID, and target contract address so it cannot be executed more than once or on another chain.",
   },
   {
     term: "eUTXO (Extended UTXO)",
+    plain: "Cardano keeps money in separate 'boxes' with rules attached, instead of one balance per account.",
     category: "Architecture",
     definition:
       "Cardano's deterministic ledger model extending Bitcoin UTXOs with arbitrary data payloads (Datums) and validator scripts that inspect transaction context.",
   },
   {
     term: "PDA (Program Derived Address)",
+    plain: "An account on Solana that a program controls by itself, with no private key anyone could steal.",
     category: "Solana",
     definition:
       "A deterministic Solana account address derived off the Ed25519 curve from seeds and a program ID, allowing programs to sign CPIs without a private key.",
   },
   {
     term: "Under-Constrained Circuit",
+    plain: "A proof system that forgot one of its rules, so a cheater can pass the check.",
     category: "Zero-Knowledge",
     definition:
       "A ZK circuit soundness flaw where witness variables are assigned without sufficient algebraic constraints, allowing a malicious prover to forge proofs.",
   },
   {
     term: "TWAP Oracle",
+    plain: "A price feed that uses the average price over time, so one sudden trade cannot fool it.",
     category: "DeFi",
     definition:
       "Time-Weighted Average Price accumulator that averages asset prices over multiple blocks, resisting single-transaction flash-loan spot manipulation.",
   },
   {
     term: "Storage Slot Collision",
+    plain: "Two pieces of code writing to the same storage spot and overwriting each other's data.",
     category: "EVM / Proxies",
     definition:
       "A proxy upgradeability bug where the proxy and implementation contracts assign different state variables to the same 256-bit EVM storage slot.",

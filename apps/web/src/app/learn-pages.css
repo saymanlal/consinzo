@@ -312,9 +312,306 @@
     line-height: 1.55;
     color: var(--ink-secondary);
   }
+
+  /* ── level heading in the SolveDeck default view ── */
+  .cz-tier-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.65rem;
+    border-bottom: 1px dashed var(--border-hairline);
+    padding-bottom: 0.6rem;
+  }
+  .cz-tier-head > span:first-child {
+    align-self: center;
+  }
+  .cz-tier-head h2 {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+  .cz-tier-head h2 span {
+    font-weight: 400;
+    color: var(--ink-secondary);
+  }
+  .cz-tier-head p {
+    font-size: 0.75rem;
+    color: var(--ink-secondary);
+  }
+  .cz-tier-count {
+    margin-left: auto;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.6875rem;
+    color: var(--ink-secondary);
+  }
+
+  /* ── Security Arena: the bounty board ── */
+  .cz-bhero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 1.75rem 0.6rem 1.75rem 0.6rem;
+    border: 1px solid var(--border-hairline);
+    background:
+      radial-gradient(55% 120% at 100% 0%, rgba(244, 63, 94, 0.14), transparent 62%),
+      radial-gradient(50% 120% at 0% 100%, rgba(139, 92, 246, 0.14), transparent 60%),
+      var(--bg-surface);
+    padding: 1.5rem 1.25rem;
+  }
+  @media (min-width: 1024px) {
+    .cz-bhero {
+      padding: 2rem;
+    }
+  }
+  /* target rings and a crosshair behind the numbers */
+  .cz-bhero::before,
+  .cz-bhero::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    right: -7rem;
+    top: 50%;
+    width: 30rem;
+    height: 30rem;
+    translate: 0 -50%;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .cz-bhero::before {
+    background: repeating-radial-gradient(
+      circle,
+      transparent 0 2.6rem,
+      color-mix(in srgb, #f43f5e 30%, transparent) 2.6rem calc(2.6rem + 1px)
+    );
+    -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 70%);
+    mask-image: radial-gradient(circle, #000 25%, transparent 70%);
+  }
+  .cz-bhero::after {
+    background:
+      linear-gradient(color-mix(in srgb, #f43f5e 35%, transparent) 0 0) center / 1px 100% no-repeat,
+      linear-gradient(color-mix(in srgb, #f43f5e 35%, transparent) 0 0) center / 100% 1px no-repeat;
+    -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 60%);
+    mask-image: radial-gradient(circle, #000 10%, transparent 60%);
+  }
+  .cz-bhero-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, #22c55e 45%, transparent);
+    background: color-mix(in srgb, #22c55e 12%, transparent);
+    padding: 0.2rem 0.65rem;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.6875rem;
+    color: color-mix(in srgb, #16a34a 62%, var(--ink-primary));
+  }
+  .cz-bhero-live::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 25%, transparent);
+    animation: cz-live 2s ease-in-out infinite;
+  }
+  @keyframes cz-live {
+    50% {
+      box-shadow: 0 0 0 6px transparent;
+    }
+  }
+
+  /* headline numbers as raised blocks */
+  .cz-bstats {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cz-bstat {
+    border-radius: 1rem 0.3rem 1rem 0.3rem;
+    border: 1px solid var(--border-hairline);
+    background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+    padding: 0.8rem 0.9rem;
+    box-shadow: 0 5px 0 -1px var(--border-hairline);
+    backdrop-filter: blur(6px);
+    transition:
+      translate 0.25s,
+      box-shadow 0.25s,
+      border-color 0.25s;
+  }
+  .cz-bstat:hover {
+    translate: 0 -3px;
+    border-color: #f43f5e;
+    box-shadow: 0 8px 0 -1px color-mix(in srgb, #f43f5e 45%, transparent);
+  }
+  .cz-bstat dd {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--ink-primary);
+  }
+  .cz-bstat dd small {
+    margin-left: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+  }
+  .cz-bstat dt {
+    margin-top: 0.3rem;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+    color: var(--ink-secondary);
+  }
+
+  /* severity chip: colour comes from --sev, text stays readable on either theme */
+  .cz-sev {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 0.35rem;
+    border: 1px solid color-mix(in srgb, var(--sev) 55%, transparent);
+    background: color-mix(in srgb, var(--sev) 14%, transparent);
+    padding: 0.12rem 0.5rem;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--sev) 55%, var(--ink-primary));
+  }
+  .cz-sev::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--sev);
+  }
+
+  /* severity legend: pressable, doubles as a filter */
+  .cz-sevpick {
+    border-left: 4px solid var(--sev);
+  }
+  .cz-sevpick:hover {
+    border-color: var(--sev);
+    box-shadow: 0 8px 0 -1px color-mix(in srgb, var(--sev) 45%, transparent);
+  }
+  .cz-sevpick[aria-pressed="true"] {
+    border-color: var(--sev);
+    background: linear-gradient(140deg, color-mix(in srgb, var(--sev) 18%, transparent), transparent), var(--bg-surface);
+    box-shadow: 0 0 0 1px var(--sev);
+  }
+
+  /* bounty listing: reward line and status on a deep tile */
+  .cz-bounty-status {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, #16a34a 62%, var(--ink-primary));
+  }
+  .cz-bounty-status::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: #22c55e;
+  }
+  .cz-bounty-meta {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .cz-bounty-meta dt {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.625rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.75;
+    color: var(--ink-secondary);
+  }
+  .cz-bounty-meta dd {
+    min-width: 0;
+    color: var(--ink-primary);
+  }
+  .cz-reward {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-radius: 0.7rem 0.25rem 0.7rem 0.25rem;
+    border: 1px dashed color-mix(in srgb, var(--tier, #8b5cf6) 55%, var(--border-hairline));
+    background: color-mix(in srgb, var(--tier, #8b5cf6) 8%, transparent);
+    padding: 0.5rem 0.75rem;
+  }
+  .cz-reward-label {
+    display: block;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.5625rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+  .cz-reward-value {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+  }
+  .cz-reward-value small {
+    margin-left: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+  }
+
+  /* numbered researcher workflow */
+  .cz-flow {
+    counter-reset: flow;
+    display: grid;
+    gap: 0.5rem;
+  }
+  @media (min-width: 640px) {
+    .cz-flow {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .cz-flow li {
+    counter-increment: flow;
+    display: flex;
+    gap: 0.6rem;
+    border-radius: 0.6rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-muted);
+    padding: 0.5rem 0.7rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--ink-primary);
+  }
+  .cz-flow li::before {
+    content: counter(flow, decimal-leading-zero);
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    color: #f43f5e;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cz-bhero-live::before {
+    animation: none;
+  }
+  .cz-bstat {
+    transition: none;
+  }
+
   .cz-guide-num,
   .cz-pick,
   .cz-ctile::after,

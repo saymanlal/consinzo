@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Crown, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 
@@ -18,7 +18,6 @@ interface Entry {
 }
 
 interface Standing {
-  username: string;
   rank: number;
   totalPoints: number;
   challengesCompleted: number;
@@ -27,7 +26,10 @@ interface Standing {
 
 interface BoardResponse {
   leaderboard: Entry[];
-  me: Standing | null;
+}
+
+interface MeResponse {
+  me: { username: string; standings: Record<Range, Standing> } | null;
 }
 
 async function fetchBoard(range: Range): Promise<BoardResponse> {
@@ -55,9 +57,19 @@ export function LeaderboardBoard() {
   const [range, setRange] = useState<Range>("weekly");
   const active = RANGES.find((r) => r.id === range)!;
 
+  const queryClient = useQueryClient();
+  // Load every range up front, so choosing one shows it at once instead of after a request.
+  useEffect(() => {
+    for (const r of RANGES) {
+      void queryClient.prefetchQuery({ queryKey: ["leaderboard", r.id], queryFn: () => fetchBoard(r.id) });
+    }
+  }, [queryClient]);
+
   const { data, isLoading, isError } = useQuery<BoardResponse>({
     queryKey: ["leaderboard", range],
     queryFn: () => fetchBoard(range),
+    // Keep the previous range on screen for the instant before the next one is ready.
+    placeholderData: (previous) => previous,
   });
   // A quiet day should not look like an empty platform: fall back to the all-time board.
   const windowEmpty = Boolean(data) && data!.leaderboard.length === 0 && range !== "overall";
@@ -66,10 +78,19 @@ export function LeaderboardBoard() {
     queryFn: () => fetchBoard("overall"),
     enabled: windowEmpty,
   });
+  // One request covers the viewer's place in every range.
+  const { data: meData } = useQuery<MeResponse>({
+    queryKey: ["leaderboard-me"],
+    queryFn: async () => {
+      const res = await fetch("/api/v1/leaderboards/me");
+      if (!res.ok) return { me: null };
+      return res.json();
+    },
+  });
 
   const showingFallback = windowEmpty && (allTime?.leaderboard.length ?? 0) > 0;
   const entries = showingFallback ? allTime!.leaderboard : (data?.leaderboard ?? []);
-  const me = data?.me ?? null;
+  const me = meData?.me?.standings[range] ?? null;
   const podium = entries.slice(0, 3);
   const rest = entries.slice(3);
 

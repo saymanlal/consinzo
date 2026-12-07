@@ -122,6 +122,30 @@ export async function getSessionProfile(): Promise<PublicProfileView | null> {
   return getUserProfileById(verified.userId);
 }
 
+/**
+ * Who the session belongs to, with no database read. A route can use the id to start its
+ * other queries at the same moment as the profile load instead of after it.
+ */
+export async function getSessionIdentity(): Promise<{ id: string; known?: KnownAuthUser } | null> {
+  if (getServerEnv().isSupabaseConfigured) {
+    const identity = await getSupabaseAuthIdentity();
+    return identity ? { id: identity.id, known: identity } : null;
+  }
+  const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const verified = token ? verifySessionToken(token) : null;
+  return verified ? { id: verified.userId } : null;
+}
+
+/** The full profile for an identity already read from the session. */
+export async function getProfileForIdentity(identity: {
+  id: string;
+  known?: KnownAuthUser;
+}): Promise<PublicProfileView | null> {
+  const profile = await getUserProfileById(identity.id, identity.known);
+  if (!profile) return null;
+  return { ...profile, email: profile.email || identity.known?.email || "" };
+}
+
 export async function getSessionUser(): Promise<SessionUser | null> {
   const profile = await getSessionProfile();
   if (!profile) return null;

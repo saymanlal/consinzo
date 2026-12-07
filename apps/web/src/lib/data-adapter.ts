@@ -1560,34 +1560,70 @@ export interface LeaderboardStanding {
  * Where one developer stands for a category, including when they have no points yet: they
  * are then placed right behind everyone who has scored.
  */
+/**
+ * Rankings are read far more often than they change, so the ranked list and the developer
+ * count are kept in memory for a short time. A warm server answers a leaderboard request
+ * without touching the database at all.
+ */
+const LEADERBOARD_CACHE_MS = process.env.NODE_ENV === "test" ? 0 : 30_000;
+const rankCache = new Map<LeaderboardCategory, { at: number; entries: Promise<LeaderboardEntry[]> }>();
+let developerCountCache: { at: number; count: Promise<number> } | null = null;
+
+function rankAllDevelopersCached(category: LeaderboardCategory): Promise<LeaderboardEntry[]> {
+  const hit = rankCache.get(category);
+  if (hit && Date.now() - hit.at < LEADERBOARD_CACHE_MS) return hit.entries;
+  const entries = rankAllDevelopers(category);
+  rankCache.set(category, { at: Date.now(), entries });
+  // A failed load must not be served again from the cache.
+  entries.catch(() => rankCache.delete(category));
+  return entries;
+}
+
+function countDevelopersCached(): Promise<number> {
+  if (developerCountCache && Date.now() - developerCountCache.at < LEADERBOARD_CACHE_MS) {
+    return developerCountCache.count;
+  }
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  const count =
+    env.isSupabaseConfigured && supabase
+      ? Promise.resolve(
+          supabase.from("profiles").select("id", { count: "exact", head: true })
+        ).then(({ count: n }) => n ?? 0)
+      : Promise.resolve(readDb().users.length);
+  developerCountCache = { at: Date.now(), count };
+  count.catch(() => {
+    developerCountCache = null;
+  });
+  return count;
+}
+
+/**
+ * Where one developer stands for a category, including when they have no points yet: they
+ * are then placed right behind everyone who has scored.
+ */
 export async function getLeaderboardStanding(
   category: LeaderboardCategory,
   username: string
 ): Promise<LeaderboardStanding> {
-  const entries = await rankAllDevelopers(category);
-  const env = getServerEnv();
-  const supabase = getSupabaseAdminClient();
-  let totalDevelopers: number;
-  if (env.isSupabaseConfigured && supabase) {
-    const { count } = await supabase.from("profiles").select("id", { count: "exact", head: true });
-    totalDevelopers = Math.max(count ?? 0, entries.length);
-  } else {
-    totalDevelopers = readDb().users.length;
-  }
+  const [entries, developers] = await Promise.all([
+    rankAllDevelopersCached(category),
+    countDevelopersCached(),
+  ]);
   const mine = entries.find((e) => e.username === username);
   const points = mine?.totalPoints ?? 0;
   return {
     rank: entries.filter((e) => e.totalPoints > points).length + 1,
     totalPoints: points,
     challengesCompleted: mine?.challengesCompleted ?? 0,
-    totalDevelopers,
+    totalDevelopers: Math.max(developers, entries.length),
   };
 }
 
 export async function getLeaderboardEntries(
   category: LeaderboardCategory = "overall"
 ): Promise<LeaderboardEntry[]> {
-  return (await rankAllDevelopers(category)).slice(0, LEADERBOARD_LIMIT);
+  return (await rankAllDevelopersCached(category)).slice(0, LEADERBOARD_LIMIT);
 }
 
 /**

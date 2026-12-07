@@ -1,52 +1,107 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Compass, Layers, Lightbulb, Terminal } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
+import { LearnGuide } from "@/components/learn-guide";
 import { KnowledgeExplorer } from "@/components/knowledge-explorer";
 import { GLOSSARY_TERMS, KNOWLEDGE_ENTRIES } from "@/lib/knowledge";
 
 export const metadata: Metadata = pageMetadata({
   title: "Knowledge Hub",
   description:
-    "Version-pinned reference notes on Solidity, EVM standards, consensus, security patterns, Foundry and NEAR, each with its source and the challenges that exercise it.",
+    "Web3 ideas explained in plain words first, then in full technical detail. Version-pinned reference notes on Solidity, EVM standards, consensus, security patterns, Foundry and NEAR, each with its source and the challenges that exercise it.",
   path: "/knowledge",
 });
 
 export default function KnowledgePage() {
   const ecosystemsCovered = new Set(KNOWLEDGE_ENTRIES.map((e) => e.ecosystemId)).size;
+  const practiceCount = new Set(KNOWLEDGE_ENTRIES.flatMap((e) => e.relatedChallengeSlugs)).size;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-10">
-      <div className="border-b border-zinc-200 pb-6">
-        <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-zinc-500">
-          <BookOpen className="h-4 w-4 text-blue-700" />
-          Curated Multi-Chain Knowledge Hub
+    <div className="mx-auto max-w-[1440px] space-y-8 px-4 py-8 lg:px-6">
+      <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <div className="max-w-2xl">
+          <div className="cz-page-eyebrow">
+            <BookOpen className="h-3.5 w-3.5" />
+            Knowledge
+          </div>
+          <h1 className="cz-page-title mt-2">
+            One idea per note. <b>Plain words first.</b>
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+            Each note explains one Web3 idea. It opens with a short everyday explanation, then
+            gives the exact technical detail, the official source and challenges where you can
+            try it yourself.
+          </p>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-950">
-          Knowledge Hub
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
-          Short reference notes with sources and versions, covering {ecosystemsCovered} ecosystems.
-        </p>
-      </div>
+
+        <dl className="cz-figures">
+          <div>
+            <dt>notes</dt>
+            <dd>{KNOWLEDGE_ENTRIES.length}</dd>
+          </div>
+          <div>
+            <dt>blockchains</dt>
+            <dd>{ecosystemsCovered}</dd>
+          </div>
+          <div>
+            <dt>linked challenges</dt>
+            <dd>{practiceCount}</dd>
+          </div>
+          <div>
+            <dt>key words</dt>
+            <dd>{GLOSSARY_TERMS.length}</dd>
+          </div>
+        </dl>
+      </header>
+
+      <LearnGuide
+        title="How to use this page"
+        steps={[
+          {
+            icon: Compass,
+            title: "Pick a topic",
+            text: "New here? Start with “Big ideas every chain shares”. They apply everywhere.",
+          },
+          {
+            icon: Lightbulb,
+            title: "Read the simple version",
+            text: "Every note starts with two plain sentences and one everyday comparison.",
+          },
+          {
+            icon: Layers,
+            title: "Go deeper when ready",
+            text: "Switch to Technical for versions, exact rules and code. Nothing is hidden.",
+          },
+          {
+            icon: Terminal,
+            title: "Try it in a challenge",
+            text: "Most notes link to challenges that use the idea, so you learn by doing.",
+          },
+        ]}
+      />
 
       <KnowledgeExplorer entries={KNOWLEDGE_ENTRIES} />
 
-      <section className="border-t border-zinc-200 pt-8 space-y-4">
+      <section className="space-y-4 border-t border-zinc-200 pt-8">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-950">Protocol &amp; Security Glossary</h2>
-          <p className="text-xs text-zinc-600">
-            Concise definitions of core VM, consensus, cryptography, and smart-contract security terms.
+          <h2 className="cz-section-title">Words you will keep hearing</h2>
+          <p className="cz-section-lead">
+            Each word in one plain sentence, followed by the precise definition.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {GLOSSARY_TERMS.map((item) => (
-            <Card key={item.term} className="p-4 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-zinc-950">{item.term}</span>
+            <Card key={item.term} className="cz-xterm">
+              <div className="flex items-start justify-between gap-2">
+                <h3>{item.term}</h3>
                 <Badge tone="neutral">{item.category}</Badge>
               </div>
-              <p className="text-xs leading-relaxed text-zinc-600">{item.definition}</p>
+              {item.plain && <p className="cz-xterm-plain">{item.plain}</p>}
+              <p className="cz-xterm-def">
+                {item.plain && <span>Precisely: </span>}
+                {item.definition}
+              </p>
             </Card>
           ))}
         </div>

@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSessionProfile, maskPhone, SYNTHETIC_EMAIL_DOMAIN } from "@/lib/auth";
+import { getProfileForIdentity, getSessionIdentity, maskPhone, SYNTHETIC_EMAIL_DOMAIN } from "@/lib/auth";
 import { getProfileSocialGraph, getUserDashboardState } from "@/lib/data-adapter";
 
 export async function GET() {
-  // One profile load serves both the session and the response body.
-  const profile = await getSessionProfile();
+  // The session names the user without a database read, so the profile, dashboard state and
+  // social graph are all fetched together rather than one after another.
+  const identity = await getSessionIdentity();
+  if (!identity) {
+    return NextResponse.json({ user: null }, { status: 200 });
+  }
+  const [profile, state, social] = await Promise.all([
+    getProfileForIdentity(identity),
+    getUserDashboardState(identity.id),
+    getProfileSocialGraph(identity.id),
+  ]);
   if (!profile) {
     return NextResponse.json({ user: null }, { status: 200 });
   }
@@ -15,10 +24,6 @@ export async function GET() {
     displayName: profile.displayName,
     roles: profile.roles,
   };
-  const [state, social] = await Promise.all([
-    getUserDashboardState(session.id),
-    getProfileSocialGraph(session.id),
-  ]);
 
   return NextResponse.json({
     user: {

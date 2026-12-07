@@ -9,22 +9,31 @@ import {
   Bug,
   CheckCircle2,
   Code2,
+  Crosshair,
   ExternalLink,
   FileWarning,
-  KeyRound,
   Lightbulb,
+  ScrollText,
   Search,
   Shield,
+  Wrench,
 } from "lucide-react";
+import { ECOSYSTEM_REGISTRY } from "@consinzo/ecosystem-registry";
 import { HINTS_STEP_TEXT, LearnGuide, SOLUTION_STEP_TEXT } from "@/components/learn-guide";
-import { DifficultyBadge } from "@/components/difficulty-badge";
+import { getDifficultyMeta } from "@/lib/difficulty";
 import { Badge, Button, Card, Input, Textarea } from "@consinzo/ui";
 import {
   AUTHORIZED_BOUNTY_DIRECTORIES,
   SECURITY_TRACKS,
+  SEVERITY_LEVELS,
   SIMULATED_BOUNTY_PROGRAMS,
   VULNERABILITY_WORKFLOW_STEPS,
+  securityTrackFor,
+  severityForDifficulty,
+  type SeverityId,
 } from "@/lib/security-curriculum";
+
+const ECOSYSTEM_NAMES = new Map<string, string>(ECOSYSTEM_REGISTRY.map((eco) => [eco.id, eco.name]));
 
 interface ChallengeSummary {
   slug: string;
@@ -54,6 +63,7 @@ export default function SecurityArenaPage() {
   const queryClient = useQueryClient();
   const [missionFilter, setMissionFilter] = useState<"all" | "exploit" | "patch">("all");
   const [trackFilter, setTrackFilter] = useState<string>("all");
+  const [severityFilter, setSeverityFilter] = useState<"all" | SeverityId>("all");
   const [missionSlug, setMissionSlug] = useState("reentrancy-vault-defense");
   const [title, setTitle] = useState("");
   const [severity, setSeverity] = useState("high");
@@ -132,23 +142,56 @@ export default function SecurityArenaPage() {
   const missions = useMemo(() => missionsData?.challenges ?? [], [missionsData?.challenges]);
   const selectedTrack = SECURITY_TRACKS.find((t) => t.id === trackFilter);
 
+  // Easiest hunts first, so a newcomer meets the Low bounties at the top of the board.
   const filteredMissions = useMemo(
     () =>
-      missions.filter((m) => {
+      [...missions]
+        .sort((a, b) => getDifficultyMeta(a.difficulty).rank - getDifficultyMeta(b.difficulty).rank)
+        .filter((m) => {
         if (missionFilter === "exploit" && !m.tags.includes("exploit")) return false;
         if (missionFilter === "patch" && m.tags.includes("exploit")) return false;
+        if (severityFilter !== "all" && severityForDifficulty(m.difficulty).id !== severityFilter) {
+          return false;
+        }
         if (selectedTrack) {
           const hay = `${m.slug} ${m.title} ${m.ecosystem} ${m.tags.join(" ")}`.toLowerCase();
           if (!selectedTrack.matchTags.some((tag) => hay.includes(tag))) return false;
         }
         return true;
       }),
-    [missions, missionFilter, selectedTrack]
+    [missions, missionFilter, selectedTrack, severityFilter]
   );
 
   const reports = reportsData?.reports ?? [];
   const completedLabs = missions.filter((m) => passedSlugs.has(m.slug));
   const earnedSecurityPoints = completedLabs.reduce((acc, m) => acc + m.scoring.max_points, 0);
+  const totalPoints = missions.reduce((acc, m) => acc + m.scoring.max_points, 0);
+  const openCount = missions.length - completedLabs.length;
+  const missionBySlug = new Map(missions.map((m) => [m.slug, m]));
+
+  // How many missions sit in each topic and each severity, for the board's own labels.
+  const trackCounts = new Map<string, number>();
+  for (const track of SECURITY_TRACKS) {
+    trackCounts.set(
+      track.id,
+      missions.filter((m) => {
+        const hay = `${m.slug} ${m.title} ${m.ecosystem} ${m.tags.join(" ")}`.toLowerCase();
+        return track.matchTags.some((tag) => hay.includes(tag));
+      }).length
+    );
+  }
+  const classCount = SECURITY_TRACKS.filter((t) => (trackCounts.get(t.id) ?? 0) > 0).length;
+  const severityStats = SEVERITY_LEVELS.map((level) => {
+    const inLevel = missions.filter((m) => severityForDifficulty(m.difficulty).id === level.id);
+    const points = inLevel.map((m) => m.scoring.max_points);
+    return {
+      level,
+      count: inLevel.length,
+      minPoints: points.length ? Math.min(...points) : 0,
+      maxPoints: points.length ? Math.max(...points) : 0,
+    };
+  });
+  const filtersActive = trackFilter !== "all" || severityFilter !== "all" || missionFilter !== "all";
 
   const scrollToReport = (slug: string) => {
     setMissionSlug(slug);
@@ -158,128 +201,229 @@ export default function SecurityArenaPage() {
   return (
     <div className="mx-auto max-w-[1440px] space-y-10 px-4 py-8 lg:px-6">
       <header className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-          <div className="max-w-2xl">
-            <div className="cz-page-eyebrow">
-              <Shield className="h-3.5 w-3.5" />
-              Security Arena
+        <div className="cz-bhero">
+          <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
+            <div className="max-w-2xl">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="cz-page-eyebrow">
+                  <Shield className="h-3.5 w-3.5" />
+                  Security Arena · Bounty board
+                </span>
+                {missions.length > 0 && (
+                  <span className="cz-bhero-live">
+                    {openCount} bount{openCount === 1 ? "y" : "ies"} open
+                  </span>
+                )}
+              </div>
+              <h1 className="cz-page-title mt-3 sm:text-4xl">
+                Hunt the bug. <b>Claim the bounty.</b>
+              </h1>
+              <p className="mt-3 text-sm leading-relaxed text-zinc-600">
+                A bug bounty is a reward for finding a security hole before a thief does. Every
+                listing below is a smart contract (a program on a blockchain) with one real bug
+                in it. Prove the bug or patch it, and the bounty is yours.
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+                Bounties here are paid in platform points that count on the leaderboard. They are
+                not money.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <a href="#bounty-board" className="cz-cta">
+                  <Crosshair className="h-4 w-4" />
+                  Browse open bounties
+                </a>
+                <a href="#audit-finding-form" className="cz-mini cz-mini-ghost">
+                  <ScrollText className="h-3 w-3" />
+                  File a report
+                </a>
+              </div>
             </div>
-            <h1 className="cz-page-title mt-2">
-              Find the bug. <b>Then fix it.</b>
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-              Each mission gives you a contract with a real security bug. You either attack it to
-              prove the bug, or repair it so the attack stops working.
-            </p>
-          </div>
 
-          <dl className="cz-figures">
-            <div>
-              <dt>missions solved</dt>
-              <dd>
-                {completedLabs.length}/{missions.length}
-              </dd>
-            </div>
-            <div>
-              <dt>points earned</dt>
-              <dd>{earnedSecurityPoints}</dd>
-            </div>
-            <div>
-              <dt>reports written</dt>
-              <dd>{reports.length}</dd>
-            </div>
-          </dl>
+            <dl className="cz-bstats">
+              <div className="cz-bstat">
+                <dd>{missions.length}</dd>
+                <dt>bounties listed, one bug in each</dt>
+              </div>
+              <div className="cz-bstat">
+                <dd>{classCount}</dd>
+                <dt>vulnerability classes (families of bugs)</dt>
+              </div>
+              <div className="cz-bstat">
+                <dd>
+                  {totalPoints.toLocaleString("en-US")}
+                  <small>pts</small>
+                </dd>
+                <dt>points available across the board</dt>
+              </div>
+              <div className="cz-bstat">
+                <dd>
+                  {completedLabs.length}
+                  <small>
+                    solved · {earnedSecurityPoints.toLocaleString("en-US")} pts
+                  </small>
+                </dd>
+                <dt>
+                  your haul so far, {reports.length} report{reports.length === 1 ? "" : "s"} filed
+                </dt>
+              </div>
+            </dl>
+          </div>
         </div>
 
         <LearnGuide
+          title="How a hunt works"
           steps={[
             {
               icon: Search,
-              title: "Pick a mission",
-              text: "Choose a topic below, or just start with a Beginner mission.",
+              title: "Recon: read the code",
+              text: "Open a bounty and read its brief and contract. Recon means looking for the weak spot first.",
             },
             {
-              icon: BookOpen,
-              title: "Read the task",
-              text: "The mission page explains the bug and what counts as a pass.",
+              icon: Bug,
+              title: "Reproduce the exploit",
+              text: "Make the bug happen in the sandbox. An exploit is code that proves the bug is real.",
             },
             {
-              icon: Code2,
-              title: "Attack or fix",
-              text: "Press Start. Write your code in the editor and run the tests.",
+              icon: Wrench,
+              title: "Patch it",
+              text: "Change the contract so the attack fails. Run the tests until they all pass.",
             },
-            { icon: Lightbulb, title: "Stuck? Use hints", text: HINTS_STEP_TEXT },
-            { icon: KeyRound, title: "See the solution", text: SOLUTION_STEP_TEXT },
+            {
+              icon: ScrollText,
+              title: "Submit your report",
+              text: "Write up what was wrong, the proof and the fix. A reviewer reads it.",
+            },
+            {
+              icon: Lightbulb,
+              title: "Stuck? Use hints",
+              text: HINTS_STEP_TEXT,
+            },
           ]}
         />
 
-        <p className="flex max-w-3xl items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            Everything here runs in a safe practice sandbox. Never try these attacks on a real
-            project unless its owners have invited you to.
-          </span>
-        </p>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Everything here runs in a safe practice sandbox. Never try these attacks on a real
+              project unless its owners have invited you to.
+            </span>
+          </p>
+          <p className="cz-plain">
+            <Lightbulb />
+            <span>{SOLUTION_STEP_TEXT}</span>
+          </p>
+        </div>
       </header>
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="cz-section-title">1. Pick a topic</h2>
-            <p className="cz-section-lead">
-              Each topic is one family of bugs. Click one to show only its missions. Click it
-              again to show everything.
-            </p>
-          </div>
-          {trackFilter !== "all" && (
-            <button
-              type="button"
-              onClick={() => setTrackFilter("all")}
-              className="cz-mini cz-mini-ghost"
-            >
-              Show all topics
-            </button>
-          )}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {SECURITY_TRACKS.map((track) => {
-            const active = trackFilter === track.id;
-            return (
-              <button
-                key={track.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setTrackFilter(active ? "all" : track.id)}
-                className="cz-pick"
-              >
-                <span className="block font-mono text-[10px] uppercase tracking-wider text-violet-500">
-                  {track.ecosystem}
-                </span>
-                <span className="mt-1 block text-sm font-semibold text-zinc-950">{track.title}</span>
-                <span className="mt-1 block text-xs leading-relaxed text-zinc-600">
-                  {track.summary}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="space-y-4">
+      <section id="bounty-board" className="scroll-mt-24 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="cz-section-title">
-              2. Choose a mission
+              <Crosshair className="h-4 w-4 text-rose-500" />
+              Open bounties
               <span className="font-mono text-xs font-normal text-zinc-500">
                 {filteredMissions.length} of {missions.length}
               </span>
             </h2>
             <p className="cz-section-lead">
-              <strong className="font-semibold text-zinc-900">Fix</strong> missions ask you to
-              repair the contract. <strong className="font-semibold text-zinc-900">Attack</strong>{" "}
-              missions ask you to write the exploit that proves the bug.
+              Narrow the board by severity, by kind of bug, or by whether you attack or fix.
+              Press a tile again to switch that filter off.
             </p>
           </div>
+          {filtersActive && (
+            <button
+              type="button"
+              onClick={() => {
+                setTrackFilter("all");
+                setSeverityFilter("all");
+                setMissionFilter("all");
+              }}
+              className="cz-mini cz-mini-ghost"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Severity
+          </h3>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[...severityStats].reverse().map(({ level, count, minPoints, maxPoints }) => {
+              const active = severityFilter === level.id;
+              return (
+                <button
+                  key={level.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSeverityFilter(active ? "all" : level.id)}
+                  className="cz-pick cz-sevpick"
+                  style={{ "--sev": level.color } as React.CSSProperties}
+                >
+                  <span className="cz-sev">{level.label}</span>
+                  <span className="mt-2 block text-sm font-semibold text-zinc-950">
+                    {count} bount{count === 1 ? "y" : "ies"}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-zinc-600">
+                    {level.levels} level{level.levels.includes(" and ") ? "s" : ""}
+                    {count > 0 && (
+                      <>
+                        {" · "}
+                        {minPoints === maxPoints ? `${maxPoints} pts` : `${minPoints} to ${maxPoints} pts`}
+                      </>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs leading-relaxed text-zinc-500">
+            How we set severity: it follows the mission&apos;s difficulty level, as shown on each
+            tile. It tells you how hard the hunt is. On a real bounty program, severity means how
+            much damage the bug could do.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Vulnerability class
+          </h3>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {SECURITY_TRACKS.map((track) => {
+              const active = trackFilter === track.id;
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTrackFilter(active ? "all" : track.id)}
+                  className="cz-pick"
+                >
+                  <span className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-violet-500">
+                    <span>{track.ecosystem}</span>
+                    <span className="text-zinc-500">
+                      {trackCounts.get(track.id) ?? 0} bount
+                      {(trackCounts.get(track.id) ?? 0) === 1 ? "y" : "ies"}
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-sm font-semibold text-zinc-950">{track.title}</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-zinc-600">
+                    {track.summary}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-2xl text-xs leading-relaxed text-zinc-600">
+            <strong className="font-semibold text-zinc-900">Fix</strong> bounties ask you to
+            repair the contract. <strong className="font-semibold text-zinc-900">Attack</strong>{" "}
+            bounties ask you to write the exploit that proves the bug.
+          </p>
           <div className="cz-seg" role="group" aria-label="Mission type">
             {(
               [
@@ -299,68 +443,87 @@ export default function SecurityArenaPage() {
             ))}
           </div>
         </div>
+
         {missionsLoading ? (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <Card key={i} className="h-44 animate-pulse bg-zinc-100 p-5" />
+              <Card key={i} className="h-56 animate-pulse bg-zinc-100 p-5" />
             ))}
           </div>
         ) : filteredMissions.length === 0 ? (
           <Card className="p-6 text-center text-sm text-zinc-600">
-            No missions match this topic and type. Try another topic, or choose All.
+            No bounties match these filters. Switch one off, or press Clear filters.
           </Card>
         ) : (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {filteredMissions.map((m) => {
               const isAttack = m.tags.includes("exploit");
               const passed = passedSlugs.has(m.slug);
+              const sev = severityForDifficulty(m.difficulty);
+              const track = securityTrackFor(m);
               return (
                 <Card
                   key={m.slug}
                   className="cz-ctile"
-                  style={{ "--tier": isAttack ? "#fb7185" : "#38bdf8" } as React.CSSProperties}
+                  style={{ "--tier": sev.color } as React.CSSProperties}
                 >
                   <span className="cz-ctile-rail" aria-hidden />
                   {passed && (
                     <span className="cz-ctile-done">
                       <CheckCircle2 className="h-3 w-3" />
-                      Solved
+                      Solved by you
                     </span>
                   )}
-                  <div className={`cz-pop flex flex-wrap items-center gap-1.5 ${passed ? "pr-16" : ""}`}>
+                  <div className={`cz-pop flex flex-wrap items-center gap-1.5 ${passed ? "pr-24" : ""}`}>
+                    <span className="cz-sev" style={{ "--sev": sev.color } as React.CSSProperties}>
+                      {sev.label}
+                    </span>
                     <Badge tone={isAttack ? "red" : "blue"}>
                       {isAttack ? "Attack the bug" : "Fix the bug"}
                     </Badge>
-                    <DifficultyBadge difficulty={m.difficulty} />
+                    {!passed && <span className="cz-bounty-status">Open</span>}
                   </div>
                   <Link href={`/challenges/${m.slug}`} className="cz-pop-lg mt-3 block">
                     <h3 className="cz-ctile-title">{m.title}</h3>
                   </Link>
-                  <p className="cz-pop mt-1.5 line-clamp-3 text-xs leading-relaxed text-zinc-600">
+                  <p className="cz-pop mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">
                     {m.description}
                   </p>
-                  <div className="cz-pop mb-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] text-zinc-500">
-                    <span>{m.ecosystem}</span>
-                    <span aria-hidden>·</span>
-                    <span>{m.scoring.max_points} pts</span>
+                  <dl className="cz-bounty-meta cz-pop mt-3">
+                    <dt>Target</dt>
+                    <dd>{ECOSYSTEM_NAMES.get(m.ecosystem) ?? m.ecosystem} contract</dd>
+                    <dt>Class</dt>
+                    <dd>{track?.title ?? "Other"}</dd>
+                  </dl>
+                  <div className="cz-reward cz-pop mb-4 mt-3">
+                    <div>
+                      <span className="cz-reward-label">Bounty</span>
+                      <span className="cz-reward-value">
+                        {m.scoring.max_points}
+                        <small>points max</small>
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] text-zinc-500">
+                      {getDifficultyMeta(m.difficulty).label} level
+                    </span>
                   </div>
                   <div className="cz-ctile-foot cz-pop">
                     <div className="flex items-center gap-2">
                       <Link href={`/challenges/${m.slug}`} className="cz-mini cz-mini-ghost">
                         <BookOpen className="h-3 w-3" />
-                        Read task
+                        Read brief
                       </Link>
                       <button
                         type="button"
                         onClick={() => scrollToReport(m.slug)}
                         className="cz-mini cz-mini-ghost"
                       >
-                        Write report
+                        File report
                       </button>
                     </div>
                     <Link href={`/workspace/${m.slug}`} className="cz-mini cz-mini-solid">
                       <Code2 className="h-3 w-3" />
-                      Start
+                      {passed ? "Hunt again" : "Start hunt"}
                     </Link>
                   </div>
                 </Card>
@@ -374,74 +537,95 @@ export default function SecurityArenaPage() {
         <div>
           <h2 className="cz-section-title">
             <Bug className="h-4 w-4 text-rose-500" />
-            3. Practise a bug bounty
+            Practice programs: read a full bounty brief
           </h2>
           <p className="cz-section-lead">
-            A bug bounty is a reward a project pays to someone who reports a real bug. These three
-            are pretend programs for practice, so the amounts are not real money.
+            Real projects publish a brief that says what you may test (in scope), what does not
+            count (out of scope) and what they expect from you. These three are made-up projects
+            written the same way, so you can practise the whole hunt. They pay the mission&apos;s
+            points, never money.
           </p>
         </div>
         <div className="grid gap-5 md:grid-cols-3">
-          {SIMULATED_BOUNTY_PROGRAMS.map((prog) => (
-            <Card
-              key={prog.id}
-              className="cz-ctile"
-              style={{ "--tier": "#fbbf24" } as React.CSSProperties}
-            >
-              <span className="cz-ctile-rail" aria-hidden />
-              <div className="cz-pop flex items-center justify-between gap-2">
-                <Badge tone="amber">Practice</Badge>
-                <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                  {prog.maxSimulatedBounty}
-                </span>
-              </div>
-              <h3 className="cz-ctile-title cz-pop-lg mt-3">{prog.name}</h3>
-              <dl className="cz-pop mb-4 mt-2 space-y-1.5 text-xs leading-relaxed text-zinc-600">
-                <div>
-                  <dt className="inline font-semibold text-zinc-900">Look at: </dt>
-                  <dd className="inline">{prog.inScope.join("; ")}</dd>
+          {SIMULATED_BOUNTY_PROGRAMS.map((prog) => {
+            const mission = missionBySlug.get(prog.missionSlug);
+            const sev = mission ? severityForDifficulty(mission.difficulty) : null;
+            return (
+              <Card
+                key={prog.id}
+                className="cz-ctile"
+                style={{ "--tier": sev?.color ?? "#fbbf24" } as React.CSSProperties}
+              >
+                <span className="cz-ctile-rail" aria-hidden />
+                <div className="cz-pop flex flex-wrap items-center gap-1.5">
+                  <Badge tone="amber">Practice program</Badge>
+                  {sev && (
+                    <span className="cz-sev" style={{ "--sev": sev.color } as React.CSSProperties}>
+                      {sev.label}
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <dt className="inline font-semibold text-zinc-900">Does not count: </dt>
-                  <dd className="inline">{prog.outOfScope.join("; ")}</dd>
+                <h3 className="cz-ctile-title cz-pop-lg mt-3">{prog.name}</h3>
+                <dl className="cz-pop mb-4 mt-2 space-y-1.5 text-xs leading-relaxed text-zinc-600">
+                  <div>
+                    <dt className="inline font-semibold text-zinc-900">In scope: </dt>
+                    <dd className="inline">{prog.inScope.join("; ")}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-zinc-900">Out of scope: </dt>
+                    <dd className="inline">{prog.outOfScope.join("; ")}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-zinc-900">Your job: </dt>
+                    <dd className="inline">{prog.rulesOfEngagement}</dd>
+                  </div>
+                </dl>
+                {mission && (
+                  <div className="cz-reward cz-pop -mt-1 mb-4">
+                    <div>
+                      <span className="cz-reward-label">Bounty</span>
+                      <span className="cz-reward-value">
+                        {mission.scoring.max_points}
+                        <small>points max</small>
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] text-zinc-500">
+                      {ECOSYSTEM_NAMES.get(prog.ecosystem) ?? prog.ecosystem}
+                    </span>
+                  </div>
+                )}
+                <div className="cz-ctile-foot cz-pop">
+                  <button
+                    type="button"
+                    onClick={() => scrollToReport(prog.missionSlug)}
+                    className="cz-mini cz-mini-ghost"
+                  >
+                    File report
+                  </button>
+                  <Link href={`/workspace/${prog.missionSlug}`} className="cz-mini cz-mini-solid">
+                    <Code2 className="h-3 w-3" />
+                    Open sandbox
+                  </Link>
                 </div>
-                <div>
-                  <dt className="inline font-semibold text-zinc-900">Your job: </dt>
-                  <dd className="inline">{prog.rulesOfEngagement}</dd>
-                </div>
-              </dl>
-              <div className="cz-ctile-foot cz-pop">
-                <button
-                  type="button"
-                  onClick={() => scrollToReport(prog.missionSlug)}
-                  className="cz-mini cz-mini-ghost"
-                >
-                  Write report
-                </button>
-                <Link href={`/workspace/${prog.missionSlug}`} className="cz-mini cz-mini-solid">
-                  <Code2 className="h-3 w-3" />
-                  Open sandbox
-                </Link>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
           <Card className="space-y-3 p-5">
             <h3 className="text-sm font-semibold text-zinc-950">How a security researcher works</h3>
-            <ol className="grid gap-2 text-xs text-zinc-700 sm:grid-cols-2">
+            <ol className="cz-flow">
               {VULNERABILITY_WORKFLOW_STEPS.map((step) => (
-                <li key={step} className="rounded border border-zinc-200 bg-zinc-50 px-3 py-2">
-                  {step}
-                </li>
+                <li key={step}>{step}</li>
               ))}
             </ol>
           </Card>
           <Card className="space-y-3 p-5">
             <h3 className="text-sm font-semibold text-zinc-950">Real bug bounty sites</h3>
             <p className="text-xs text-zinc-600">
-              When you are ready for real programs, these are the places that list them.
+              When you are ready for real programs, these are the places that list them. Those
+              are run by other organisations, with their own rules and rewards.
             </p>
             <div className="space-y-2">
               {AUTHORIZED_BOUNTY_DIRECTORIES.map((dir) => (
@@ -464,24 +648,26 @@ export default function SecurityArenaPage() {
         </div>
       </section>
 
-      <section id="audit-finding-form" className="grid gap-6 lg:grid-cols-5">
+      <section id="audit-finding-form" className="grid scroll-mt-24 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3 p-6">
           <h2 className="cz-section-title">
             <FileWarning className="h-4 w-4 text-violet-500" />
-            4. Write a bug report
+            Submit your report
           </h2>
           <p className="cz-section-lead">
-            Found a bug in a mission? Describe it the way a professional would: what is wrong, how
-            an attacker uses it, and how to fix it. You need to be signed in to send it.
+            The last step of a hunt. Describe the bug the way a professional would: what is
+            wrong, how an attacker uses it, and how to fix it. You need to be signed in to send
+            it. A report is practice and does not add points; the points come from passing the
+            mission.
           </p>
           <form onSubmit={handleAuditSubmit} className="mt-4 space-y-3 text-xs">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block font-medium text-zinc-700 mb-1">Mission</label>
+                <label className="block font-medium text-zinc-700 mb-1">Bounty</label>
                 <select
                   value={missionSlug}
                   onChange={(e) => setMissionSlug(e.target.value)}
-                  className="h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm"
+                  className="h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-800"
                 >
                   {missions.map((m) => (
                     <option key={m.slug} value={m.slug}>
@@ -495,7 +681,7 @@ export default function SecurityArenaPage() {
                 <select
                   value={severity}
                   onChange={(e) => setSeverity(e.target.value)}
-                  className="h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm"
+                  className="h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-800"
                 >
                   <option value="critical">Critical</option>
                   <option value="high">High</option>

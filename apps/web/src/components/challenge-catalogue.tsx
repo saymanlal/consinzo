@@ -42,6 +42,59 @@ const SELECT =
 /** Rail colour on a tile, by difficulty rank (1 = Beginner … 6 = Legend). */
 const TIER_COLORS = ["#34d399", "#2dd4bf", "#38bdf8", "#fbbf24", "#fb7185", "#a78bfa"];
 
+/** What each level heading says in the default view. */
+const TIER_HEADINGS: Record<DifficultyTier, string> = {
+  beginner: "start here",
+  easy: "one clear pattern",
+  normal: "several moving parts",
+  intermediate: "standards and tricky cases",
+  hard: "protocol-level design",
+  legend: "audit depth",
+};
+
+const ECOSYSTEM_ORDER = new Map<string, number>(ECOSYSTEM_REGISTRY.map((eco, i) => [eco.id, i]));
+
+/**
+ * The default order: easiest level first, and inside each level one challenge from each
+ * blockchain in turn, so the top of the list is not all from the largest blockchain.
+ * With `mixEcosystems` off (a blockchain is already chosen) each level is simply A to Z.
+ */
+export function ladderOrder(list: readonly CatalogueItem[], mixEcosystems: boolean): CatalogueItem[] {
+  const out: CatalogueItem[] = [];
+  for (const tier of DIFFICULTY_TIERS) {
+    const inTier = list
+      .filter((c) => normalizeDifficulty(c.difficulty) === tier)
+      .sort((a, b) => a.title.localeCompare(b.title));
+    if (!mixEcosystems) {
+      out.push(...inTier);
+      continue;
+    }
+    const queues = new Map<string, CatalogueItem[]>();
+    for (const c of inTier) {
+      const queue = queues.get(c.ecosystem);
+      if (queue) queue.push(c);
+      else queues.set(c.ecosystem, [c]);
+    }
+    const order = [...queues.keys()].sort(
+      (a, b) =>
+        (ECOSYSTEM_ORDER.get(a) ?? Number.MAX_SAFE_INTEGER) -
+          (ECOSYSTEM_ORDER.get(b) ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b)
+    );
+    for (let round = 0; ; round += 1) {
+      let took = false;
+      for (const eco of order) {
+        const item = queues.get(eco)![round];
+        if (item) {
+          out.push(item);
+          took = true;
+        }
+      }
+      if (!took) break;
+    }
+  }
+  return out;
+}
+
 export function ChallengeCatalogueClient({
   initialChallenges,
 }: {
@@ -159,8 +212,9 @@ export function ChallengeCatalogueClient({
     const list = matchesOtherFilters.filter(
       (c) => difficulty === "all" || normalizeDifficulty(c.difficulty) === difficulty
     );
+    if (sort === "recommended") return ladderOrder(list, ecosystem === "all");
     const sorted = [...list];
-    if (sort === "easiest" || sort === "recommended") {
+    if (sort === "easiest") {
       sorted.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
     } else if (sort === "hardest") {
       sorted.sort((a, b) => rank(b) - rank(a) || a.title.localeCompare(b.title));
@@ -170,14 +224,14 @@ export function ChallengeCatalogueClient({
       sorted.sort((a, b) => a.title.localeCompare(b.title));
     }
     return sorted;
-  }, [matchesOtherFilters, difficulty, sort]);
+  }, [matchesOtherFilters, difficulty, sort, ecosystem]);
 
   // Any change to the result set starts again from the first page.
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [query, ecosystem, difficulty, category, language, kind, sort]);
 
-  const visible = filtered.slice(0, visibleCount);
+  const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
 
   const activeFilterCount =
     Number(Boolean(query.trim())) +
@@ -205,6 +259,95 @@ export function ChallengeCatalogueClient({
     if (res.ok) {
       await queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     }
+  }
+
+  // In the default view the list is split under a heading per level.
+  const groups = useMemo(() => {
+    if (sort !== "recommended") return [{ key: "all", tier: null, items: visible }];
+    const out: Array<{ key: string; tier: (typeof DIFFICULTY_META)[DifficultyTier]; items: CatalogueItem[] }> = [];
+    for (const c of visible) {
+      const tier = DIFFICULTY_META[normalizeDifficulty(c.difficulty)];
+      const last = out[out.length - 1];
+      if (last && last.tier.id === tier.id) last.items.push(c);
+      else out.push({ key: tier.id, tier, items: [c] });
+    }
+    return out;
+  }, [sort, visible]);
+
+  const tierTotals = useMemo(() => {
+    const counts = Object.fromEntries(DIFFICULTY_TIERS.map((t) => [t, 0])) as Record<DifficultyTier, number>;
+    for (const c of filtered) counts[normalizeDifficulty(c.difficulty)] += 1;
+    return counts;
+  }, [filtered]);
+
+  function renderTile(c: CatalogueItem) {
+            const tier = DIFFICULTY_META[normalizeDifficulty(c.difficulty)];
+            const passed = passedSlugs.has(c.slug);
+            return (
+              <Card
+                key={c.slug}
+                className="cz-ctile"
+                style={{ "--tier": TIER_COLORS[tier.rank - 1] ?? TIER_COLORS[0] } as React.CSSProperties}
+              >
+                <span className="cz-ctile-rail" aria-hidden />
+                {passed && (
+                  <span className="cz-ctile-done">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Solved
+                  </span>
+                )}
+
+                <div className="cz-pop flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <DifficultyBadge difficulty={c.difficulty} />
+                    {c.is_security_mission && (
+                      <Badge tone="red">
+                        <Shield className="mr-1 h-3 w-3" />
+                        Security
+                      </Badge>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleBookmark(c.slug)}
+                    title="Save for later (needs an account)"
+                    aria-label={`Bookmark ${c.title}`}
+                    aria-pressed={bookmarked.has(c.slug)}
+                    className={`shrink-0 cursor-pointer text-zinc-400 hover:text-violet-500 ${passed ? "mr-14" : ""}`}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${bookmarked.has(c.slug) ? "fill-violet-500 text-violet-500" : ""}`}
+                    />
+                  </button>
+                </div>
+
+                <Link href={`/challenges/${c.slug}`} className="cz-pop-lg mt-3 block">
+                  <h3 className="cz-ctile-title">{c.title}</h3>
+                </Link>
+                <p className="cz-pop mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">
+                  {c.description}
+                </p>
+
+                <div className="cz-pop mb-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] text-zinc-500">
+                  <span>{ecosystemNames.get(c.ecosystem) ?? c.ecosystem}</span>
+                  <span aria-hidden>·</span>
+                  <span>{c.language}</span>
+                  <span aria-hidden>·</span>
+                  <span>{c.max_points} pts</span>
+                </div>
+
+                <div className="cz-ctile-foot cz-pop">
+                  <Link href={`/challenges/${c.slug}`} className="cz-mini cz-mini-ghost">
+                    <BookOpen className="h-3 w-3" />
+                    Read task
+                  </Link>
+                  <Link href={`/workspace/${c.slug}`} className="cz-mini cz-mini-solid">
+                    <Code2 className="h-3 w-3" />
+                    {passed ? "Solve again" : "Solve"}
+                  </Link>
+                </div>
+              </Card>
+            );
   }
 
   return (
@@ -329,7 +472,8 @@ export function ChallengeCatalogueClient({
             aria-label="Sort"
             className={SELECT}
           >
-            <option value="recommended">Sort: easiest first</option>
+            <option value="recommended">Sort: easiest first, blockchains mixed</option>
+            <option value="easiest">Sort: easiest first, A to Z</option>
             <option value="hardest">Sort: hardest first</option>
             <option value="points">Sort: most points</option>
             <option value="title">Sort: A to Z</option>
@@ -373,76 +517,27 @@ export function ChallengeCatalogueClient({
           </button>
         </Card>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {visible.map((c) => {
-            const tier = DIFFICULTY_META[normalizeDifficulty(c.difficulty)];
-            const passed = passedSlugs.has(c.slug);
-            return (
-              <Card
-                key={c.slug}
-                className="cz-ctile"
-                style={{ "--tier": TIER_COLORS[tier.rank - 1] ?? TIER_COLORS[0] } as React.CSSProperties}
-              >
-                <span className="cz-ctile-rail" aria-hidden />
-                {passed && (
-                  <span className="cz-ctile-done">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Solved
+        <div className="space-y-8">
+          {groups.map((group) => (
+            <section key={group.key} className="space-y-4" aria-label={group.tier?.label}>
+              {group.tier && (
+                <div className="cz-tier-head">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${group.tier.dot}`} aria-hidden />
+                  <h2>
+                    {group.tier.label}
+                    <span> — {TIER_HEADINGS[group.tier.id]}</span>
+                  </h2>
+                  <p>{group.tier.blurb}</p>
+                  <span className="cz-tier-count">
+                    {tierTotals[group.tier.id]} challenge{tierTotals[group.tier.id] === 1 ? "" : "s"}
                   </span>
-                )}
-
-                <div className="cz-pop flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <DifficultyBadge difficulty={c.difficulty} />
-                    {c.is_security_mission && (
-                      <Badge tone="red">
-                        <Shield className="mr-1 h-3 w-3" />
-                        Security
-                      </Badge>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleBookmark(c.slug)}
-                    title="Save for later (needs an account)"
-                    aria-label={`Bookmark ${c.title}`}
-                    aria-pressed={bookmarked.has(c.slug)}
-                    className={`shrink-0 cursor-pointer text-zinc-400 hover:text-violet-500 ${passed ? "mr-14" : ""}`}
-                  >
-                    <Bookmark
-                      className={`h-4 w-4 ${bookmarked.has(c.slug) ? "fill-violet-500 text-violet-500" : ""}`}
-                    />
-                  </button>
                 </div>
-
-                <Link href={`/challenges/${c.slug}`} className="cz-pop-lg mt-3 block">
-                  <h2 className="cz-ctile-title">{c.title}</h2>
-                </Link>
-                <p className="cz-pop mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">
-                  {c.description}
-                </p>
-
-                <div className="cz-pop mb-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] text-zinc-500">
-                  <span>{ecosystemNames.get(c.ecosystem) ?? c.ecosystem}</span>
-                  <span aria-hidden>·</span>
-                  <span>{c.language}</span>
-                  <span aria-hidden>·</span>
-                  <span>{c.max_points} pts</span>
-                </div>
-
-                <div className="cz-ctile-foot cz-pop">
-                  <Link href={`/challenges/${c.slug}`} className="cz-mini cz-mini-ghost">
-                    <BookOpen className="h-3 w-3" />
-                    Read task
-                  </Link>
-                  <Link href={`/workspace/${c.slug}`} className="cz-mini cz-mini-solid">
-                    <Code2 className="h-3 w-3" />
-                    {passed ? "Solve again" : "Solve"}
-                  </Link>
-                </div>
-              </Card>
-            );
-          })}
+              )}
+              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {group.items.map((c) => renderTile(c))}
+              </div>
+            </section>
+          ))}
         </div>
       )}
 

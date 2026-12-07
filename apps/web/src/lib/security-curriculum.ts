@@ -1,3 +1,5 @@
+import { normalizeDifficulty, type DifficultyTier } from "@/lib/difficulty";
+
 export interface SecurityTrack {
   id: string;
   title: string;
@@ -53,14 +55,85 @@ export const SECURITY_TRACKS: readonly SecurityTrack[] = [
     keyClasses: ["Predecessor vs signer", "Callback rollback", "Bridge message validation"],
     matchTags: ["cross-chain", "bridge", "near", "solana"],
   },
+  {
+    id: "logic-accounting",
+    title: "Logic & Accounting",
+    ecosystem: "EVM / Solidity",
+    summary:
+      "Small mistakes in ordinary code: a wrong comparison, an unchecked result, a count that is off by one.",
+    keyClasses: ["Off-by-one", "Unchecked return values", "Weak randomness", "Front-running"],
+    matchTags: [
+      "governance",
+      "commit-reveal",
+      "unchecked-call",
+      "staking",
+      "randomness",
+      "permit",
+      "off-by-one",
+      "dos",
+      "timestamp",
+      "fee-on-transfer",
+      "msg-value",
+      "merkle-tree",
+      "arbitrary-call",
+      "metamorphic-contract",
+      "downcast",
+      "order-replay",
+    ],
+  },
 ];
+
+/** The first topic a mission belongs to, used as its "vulnerability class" on the board. */
+export function securityTrackFor(mission: {
+  slug: string;
+  title: string;
+  ecosystem: string;
+  tags: readonly string[];
+}): SecurityTrack | undefined {
+  const hay = `${mission.slug} ${mission.title} ${mission.ecosystem} ${mission.tags.join(" ")}`.toLowerCase();
+  return SECURITY_TRACKS.find((track) => track.matchTags.some((tag) => hay.includes(tag)));
+}
+
+/**
+ * Severity on the board is a label for how hard the mission is, not a damage estimate:
+ * each of the six difficulty levels maps to one of four severities.
+ */
+export type SeverityId = "critical" | "high" | "medium" | "low";
+
+export interface SeverityLevel {
+  id: SeverityId;
+  label: string;
+  /** The difficulty levels that carry this severity, as shown to the reader. */
+  levels: string;
+  color: string;
+}
+
+export const SEVERITY_LEVELS: readonly SeverityLevel[] = [
+  { id: "low", label: "Low", levels: "Beginner and Easy", color: "#22c55e" },
+  { id: "medium", label: "Medium", levels: "Normal", color: "#eab308" },
+  { id: "high", label: "High", levels: "Intermediate", color: "#f97316" },
+  { id: "critical", label: "Critical", levels: "Hard and Legend", color: "#f43f5e" },
+];
+
+const SEVERITY_BY_TIER: Record<DifficultyTier, SeverityId> = {
+  beginner: "low",
+  easy: "low",
+  normal: "medium",
+  intermediate: "high",
+  hard: "critical",
+  legend: "critical",
+};
+
+export function severityForDifficulty(difficulty: string | null | undefined): SeverityLevel {
+  const id = SEVERITY_BY_TIER[normalizeDifficulty(difficulty)];
+  return SEVERITY_LEVELS.find((level) => level.id === id)!;
+}
 
 export interface SimulatedBountyProgram {
   id: string;
   name: string;
   missionSlug: string;
   ecosystem: string;
-  maxSimulatedBounty: string;
   inScope: string[];
   outOfScope: string[];
   rulesOfEngagement: string;
@@ -72,7 +145,6 @@ export const SIMULATED_BOUNTY_PROGRAMS: readonly SimulatedBountyProgram[] = [
     name: "Aegis Vault Protocol",
     missionSlug: "reentrancy-vault-defense",
     ecosystem: "ethereum-evm",
-    maxSimulatedBounty: "Critical: $50,000 (pretend)",
     inScope: ["src/Vault.sol — deposit(), withdraw(), emergencyWithdraw()"],
     outOfScope: ["Gas optimizations without fund loss", "Third-party mock tokens"],
     rulesOfEngagement:
@@ -83,7 +155,6 @@ export const SIMULATED_BOUNTY_PROGRAMS: readonly SimulatedBountyProgram[] = [
     name: "Horizon Lending Oracle Guard",
     missionSlug: "spot-oracle-manipulation",
     ecosystem: "ethereum-evm",
-    maxSimulatedBounty: "High: $25,000 (pretend)",
     inScope: ["src/PriceConsumer.sol — collateral valuation & spot reserve reads"],
     outOfScope: ["Centralized admin key compromise"],
     rulesOfEngagement:
@@ -94,7 +165,6 @@ export const SIMULATED_BOUNTY_PROGRAMS: readonly SimulatedBountyProgram[] = [
     name: "Aurora Relay Vault",
     missionSlug: "near-signer-predecessor-bypass",
     ecosystem: "near",
-    maxSimulatedBounty: "High: $15,000 (pretend)",
     inScope: ["src/Vault.ts — authorization checks using signer vs predecessor"],
     outOfScope: ["NEAR runtime protocol-level bugs"],
     rulesOfEngagement:
@@ -126,10 +196,10 @@ export const AUTHORIZED_BOUNTY_DIRECTORIES = [
 ] as const;
 
 export const VULNERABILITY_WORKFLOW_STEPS = [
-  "1. Read what is in scope and think about what could go wrong",
-  "2. Find what is valuable and who is trusted with it",
-  "3. Make the bug happen in a safe sandbox",
-  "4. Write the smallest proof and work out the damage",
-  "5. Fix it and add a test so it cannot come back",
-  "6. Report it privately to the project owners",
+  "Read what is in scope and think about what could go wrong",
+  "Find what is valuable and who is trusted with it",
+  "Make the bug happen in a safe sandbox",
+  "Write the smallest proof and work out the damage",
+  "Fix it and add a test so it cannot come back",
+  "Report it privately to the project owners",
 ] as const;

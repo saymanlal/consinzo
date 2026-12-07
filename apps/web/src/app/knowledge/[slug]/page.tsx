@@ -1,11 +1,43 @@
 import type { Metadata } from "next";
+import React from "react";
 import { JsonLd } from "@/components/json-ld";
 import { absoluteUrl, pageMetadata, SITE } from "@/lib/site";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, Terminal } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  ExternalLink,
+  Layers,
+  Lightbulb,
+  Sparkles,
+  Terminal,
+} from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import { KNOWLEDGE_ENTRIES, getKnowledgeEntryBySlug } from "@/lib/knowledge";
+import { listPublishedChallenges } from "@/lib/challenges";
+import { ecosystemLogoPath } from "@/lib/ecosystem-links";
+import {
+  ENTRY_TYPE_LABELS,
+  KNOWLEDGE_TOPICS,
+  ecosystemName,
+  hasEcosystemLogo,
+  knowledgeTopicOf,
+} from "@/components/explore/knowledge-topics";
+
+/** Shows `backticked` words in a sentence as inline code. */
+function withInlineCode(text: string): React.ReactNode[] {
+  return text.split(/`([^`]+)`/g).map((part, i) =>
+    i % 2 === 1 ? (
+      <code key={i} className="cz-xcode">
+        {part}
+      </code>
+    ) : (
+      part
+    )
+  );
+}
 
 export function generateStaticParams() {
   return KNOWLEDGE_ENTRIES.map((entry) => ({ slug: entry.slug }));
@@ -21,7 +53,7 @@ export async function generateMetadata({
   if (!entry) return { title: "Entry not found", robots: { index: false } };
   return pageMetadata({
     title: entry.title,
-    description: entry.summary.slice(0, 300),
+    description: `${entry.plainSummary ? `${entry.plainSummary} ` : ""}${entry.summary}`.slice(0, 300),
     path: `/knowledge/${entry.slug}`,
   });
 }
@@ -68,49 +100,102 @@ export default async function KnowledgeDetailPage({
     ],
   };
 
+  const topic = KNOWLEDGE_TOPICS.find((t) => t.id === knowledgeTopicOf(entry))!;
+  const challengeBySlug = new Map(listPublishedChallenges().map((c) => [c.slug, c]));
+  const index = KNOWLEDGE_ENTRIES.findIndex((e) => e.slug === entry.slug);
+  const previous = index > 0 ? KNOWLEDGE_ENTRIES[index - 1] : undefined;
+  const next = index < KNOWLEDGE_ENTRIES.length - 1 ? KNOWLEDGE_ENTRIES[index + 1] : undefined;
+  const hasLogo = hasEcosystemLogo(entry.ecosystemId);
+
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 lg:px-6">
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 lg:px-6">
       <JsonLd data={jsonLd} />
-      <Link
-        href="/knowledge"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Knowledge Hub
-      </Link>
 
-      <div className="mt-5 border-b border-zinc-200 pb-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="blue">{entry.ecosystemId}</Badge>
-          <Badge tone="neutral">{entry.entryType}</Badge>
-          <Badge tone="green">{entry.reviewStatus}</Badge>
-          <span className="font-mono text-xs text-zinc-500">
-            Version: {entry.applicableVersion} · Verified {entry.lastVerifiedAt}
-          </span>
+      <header>
+        <Link
+          href="/knowledge"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          All notes
+        </Link>
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-xs text-zinc-600">
+          {hasLogo ? (
+            <Link href={`/ecosystems/${entry.ecosystemId}`} className="cz-xlink font-medium">
+              <span className="cz-xlogo cz-xlogo-sm" aria-hidden>
+                <img src={ecosystemLogoPath(entry.ecosystemId)} alt="" width={18} height={18} />
+              </span>
+              {ecosystemName(entry.ecosystemId)}
+            </Link>
+          ) : (
+            <span className="font-medium">{ecosystemName(entry.ecosystemId)}</span>
+          )}
+          <span aria-hidden>·</span>
+          <span>{topic.title}</span>
+          <span aria-hidden>·</span>
+          <span>{ENTRY_TYPE_LABELS[entry.entryType]}</span>
         </div>
 
-        <h1 className="mt-3 text-2xl font-semibold text-zinc-950">{entry.title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-zinc-600">{entry.summary}</p>
+        <h1 className="cz-page-title mt-3">{entry.title}</h1>
+      </header>
 
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-xs">
-          <a
-            href={entry.sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 font-medium text-blue-700 hover:underline"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            Official Reference: {entry.source}
-            <ExternalLink className="h-3 w-3" />
-          </a>
+      {/* ── plain-language layer ── */}
+      <section className="cz-xsimple" aria-labelledby="plain-heading">
+        <h2 id="plain-heading" className="cz-xsimple-label">
+          <Sparkles className="h-3.5 w-3.5" />
+          In plain words
+        </h2>
+        <p className="cz-xsimple-text">{entry.plainSummary ?? entry.summary}</p>
+        {entry.analogy && (
+          <p className="cz-xsay mt-3">
+            <Lightbulb aria-hidden />
+            <span>
+              <b>Think of it as:</b> {entry.analogy}
+            </span>
+          </p>
+        )}
+      </section>
+
+      {/* ── technical layer ── */}
+      <section className="space-y-5" aria-labelledby="technical-heading">
+        <div>
+          <h2 id="technical-heading" className="cz-section-title">
+            <Layers className="h-4 w-4 text-violet-500" />
+            The technical detail
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-zinc-700">
+            {withInlineCode(entry.summary)}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+            <Badge tone={entry.reviewStatus === "verified" ? "green" : "amber"}>
+              {entry.reviewStatus.replace("_", " ")}
+            </Badge>
+            <span className="font-mono text-zinc-500">
+              Applies to {entry.applicableVersion} · checked {entry.lastVerifiedAt}
+            </span>
+            <a
+              href={entry.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="cz-xlink font-medium"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              Source: {entry.source}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
         </div>
-      </div>
 
-      <div className="mt-8 space-y-6">
-        {entry.bodySections.map((section) => (
-          <Card key={section.heading} className="p-6">
-            <h2 className="text-base font-semibold text-zinc-950">{section.heading}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-700">{section.content}</p>
+        {entry.bodySections.map((section, i) => (
+          <Card key={section.heading} className="cz-xsection">
+            <span className="cz-xsection-num" aria-hidden>
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <h3 className="text-base font-semibold text-zinc-950">{section.heading}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-700">
+              {withInlineCode(section.content)}
+            </p>
             {section.codeExample && (
               <pre className="mt-4 overflow-x-auto rounded-lg border border-zinc-800 bg-[#0D1117] p-4 font-mono text-xs leading-relaxed text-zinc-100">
                 <code>{section.codeExample}</code>
@@ -118,28 +203,66 @@ export default async function KnowledgeDetailPage({
             )}
           </Card>
         ))}
-      </div>
+      </section>
 
       {entry.relatedChallengeSlugs.length > 0 && (
-        <div className="mt-8">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            <Terminal className="h-3.5 w-3.5 text-blue-700" />
-            Practice In Live Consinzo Challenges
+        <section className="space-y-3">
+          <div>
+            <h2 className="cz-section-title">
+              <Terminal className="h-4 w-4 text-violet-500" />
+              Try it yourself
+            </h2>
+            <p className="cz-section-lead">
+              These challenges use the idea from this note. You write the code, we test it.
+            </p>
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {entry.relatedChallengeSlugs.map((cSlug) => (
-              <Link
-                key={cSlug}
-                href={`/workspace/${cSlug}`}
-                className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white px-4 py-3 text-xs font-medium text-zinc-900 hover:border-blue-600 hover:text-blue-700 transition"
-              >
-                <span className="font-mono">{cSlug}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            ))}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {entry.relatedChallengeSlugs.map((cSlug) => {
+              const challenge = challengeBySlug.get(cSlug);
+              return (
+                <Link key={cSlug} href={`/workspace/${cSlug}`} className="cz-xrow">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-semibold text-zinc-950">
+                      {challenge?.title ?? cSlug}
+                    </span>
+                    <span className="mt-0.5 block truncate font-mono text-[11px] text-zinc-500">
+                      {challenge ? `${challenge.language} · ${challenge.difficulty}` : cSlug}
+                    </span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </Link>
+              );
+            })}
           </div>
-        </div>
+        </section>
       )}
+
+      <nav className="grid gap-3 border-t border-zinc-200 pt-6 sm:grid-cols-2" aria-label="More notes">
+        {previous ? (
+          <Link href={`/knowledge/${previous.slug}`} className="cz-xrow">
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] text-zinc-500">Previous note</span>
+              <span className="block truncate text-[13px] font-semibold text-zinc-950">
+                {previous.title}
+              </span>
+            </span>
+          </Link>
+        ) : (
+          <span />
+        )}
+        {next && (
+          <Link href={`/knowledge/${next.slug}`} className="cz-xrow">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] text-zinc-500">Next note</span>
+              <span className="block truncate text-[13px] font-semibold text-zinc-950">
+                {next.title}
+              </span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+          </Link>
+        )}
+      </nav>
     </div>
   );
 }
