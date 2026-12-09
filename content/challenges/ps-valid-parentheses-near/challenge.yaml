@@ -1,0 +1,68 @@
+id: ps-valid-parentheses-near
+slug: ps-valid-parentheses-near
+title: "Valid Parentheses (TypeScript)"
+description: "Use a stack to check that every bracket is closed in the right order. A pure logic problem: no blockchain knowledge needed."
+ecosystem: near
+language: TypeScript
+challenge_model: universal
+canonical_id: ps-valid-parentheses
+estimated_minutes: 25
+learning_objectives:
+  - "Use a stack to check that every bracket is closed in the right order."
+  - "Practise TypeScript syntax on a small, well-defined problem"
+prerequisites: []
+common_mistakes:
+  - "Passing the public examples but missing edge cases such as empty input, zero or a single element"
+language_variants:
+  - language: Solidity
+    ecosystem: ethereum-evm
+    slug: ps-valid-parentheses
+    label: "Solidity (EVM)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - "problem-solving"
+  - "beginner"
+  - "strings"
+  - "stack"
+  - "near"
+toolchain:
+  compiler: tsc
+  version: "5.9.3"
+  runner: near-ts-vm
+starter:
+  entry_file: src/ValidParentheses.ts
+  editable_files:
+    - src/ValidParentheses.ts
+  readonly_files:
+    - test/ValidParentheses.t.ts
+tests:
+  public_suite: evaluation/public/ValidParentheses.t.ts
+  hidden_suite: evaluation/hidden/ValidParenthesesHidden.t.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 30
+    efficiency: 5
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Push every opening bracket onto a stack."
+  - order: 2
+    title: "Hint 2"
+    content: "For a closing bracket, the top of the stack must be its matching opener. At the end the stack must be empty."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "TypeScript Handbook"
+    url: "https://www.typescriptlang.org/docs/handbook/intro.html"
+    source: "TypeScript Documentation"
+    version: "5.9"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

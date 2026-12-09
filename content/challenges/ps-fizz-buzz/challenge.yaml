@@ -1,0 +1,70 @@
+id: ps-fizz-buzz
+slug: ps-fizz-buzz
+title: "FizzBuzz"
+description: "The classic first interview problem: choose an answer with the modulo operator. A pure logic problem: no blockchain knowledge needed."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: universal
+canonical_id: ps-fizz-buzz
+estimated_minutes: 15
+learning_objectives:
+  - "The classic first interview problem: choose an answer with the modulo operator."
+  - "Practise Solidity syntax on a small, well-defined problem"
+prerequisites: []
+common_mistakes:
+  - "Passing the public examples but missing edge cases such as empty input, zero or a single element"
+language_variants:
+  - language: TypeScript
+    ecosystem: near
+    slug: ps-fizz-buzz-near
+    label: "TypeScript (NEAR)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - "problem-solving"
+  - "beginner"
+  - "conditionals"
+  - "modulo"
+  - "strings"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/FizzBuzz.sol
+  editable_files:
+    - src/FizzBuzz.sol
+  readonly_files:
+    - test/FizzBuzz.t.sol
+tests:
+  public_suite: evaluation/public/FizzBuzz.t.sol
+  hidden_suite: evaluation/hidden/FizzBuzzHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 3000000
+  weights:
+    functional_correctness: 60
+    security_invariants: 30
+    efficiency: 5
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Check the both-3-and-5 case first, or it will be caught by the 3 case."
+  - order: 2
+    title: "Hint 2"
+    content: "To turn a number into text, peel off its last digit with `% 10` and `/ 10` until nothing is left."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,68 @@
+id: ps-missing-number-near
+slug: ps-missing-number-near
+title: "Missing Number (TypeScript)"
+description: "Find the one number that was left out of a full range. A pure logic problem: no blockchain knowledge needed."
+ecosystem: near
+language: TypeScript
+challenge_model: universal
+canonical_id: ps-missing-number
+estimated_minutes: 15
+learning_objectives:
+  - "Find the one number that was left out of a full range."
+  - "Practise TypeScript syntax on a small, well-defined problem"
+prerequisites: []
+common_mistakes:
+  - "Passing the public examples but missing edge cases such as empty input, zero or a single element"
+language_variants:
+  - language: Solidity
+    ecosystem: ethereum-evm
+    slug: ps-missing-number
+    label: "Solidity (EVM)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - "problem-solving"
+  - "beginner"
+  - "arrays"
+  - "math"
+  - "near"
+toolchain:
+  compiler: tsc
+  version: "5.9.3"
+  runner: near-ts-vm
+starter:
+  entry_file: src/MissingNumber.ts
+  editable_files:
+    - src/MissingNumber.ts
+  readonly_files:
+    - test/MissingNumber.t.ts
+tests:
+  public_suite: evaluation/public/MissingNumber.t.ts
+  hidden_suite: evaluation/hidden/MissingNumberHidden.t.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 30
+    efficiency: 5
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "The numbers 0..n add up to n * (n + 1) / 2."
+  - order: 2
+    title: "Hint 2"
+    content: "Subtract the sum of the array from that total. What is left is the missing number."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "TypeScript Handbook"
+    url: "https://www.typescriptlang.org/docs/handbook/intro.html"
+    source: "TypeScript Documentation"
+    version: "5.9"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false
