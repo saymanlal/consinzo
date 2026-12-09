@@ -1,0 +1,74 @@
+id: admin-only-require-auth-stellar
+slug: admin-only-require-auth-stellar
+title: "Protect a Setting with require_auth"
+description: "Finish a Soroban fee contract so that only the stored admin can change the fee. You load the admin from storage, ask for its signature with require_auth and reject fees above the limit."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 20
+learning_objectives:
+  - "Load an Address from instance storage and call require_auth on it"
+  - "Explain why the authorised account must come from storage and not from a function argument"
+  - "Validate an input before writing it to storage"
+  - "Return a default value when a storage key has never been written"
+common_mistakes:
+  - "Adding an `admin: Address` parameter to `set_fee` and calling require_auth on it, which lets any caller name themselves as admin"
+  - "Writing the fee to storage before calling require_auth or before checking the limit"
+  - "Using `>=` for the limit, which wrongly rejects a fee of exactly 1000"
+difficulty: easy
+category: smart-contract-engineering
+tags:
+  - stellar
+  - soroban
+  - rust
+  - require-auth
+  - access-control
+  - instance-storage
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/FeeAdminTest.ts
+tests:
+  public_suite: evaluation/public/FeeAdminTest.ts
+  hidden_suite: evaluation/hidden/FeeAdminHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Read the admin the same way initialize wrote it
+    content: "`initialize` saved the admin under `DataKey::Admin` in instance storage. Read it back with `env.storage().instance().get(&DataKey::Admin)`. The result is an `Option`, so decide what happens when it is `None`."
+  - order: 2
+    title: Ask for the signature before you change anything
+    content: "Once you hold the stored `Address`, call `.require_auth()` on it. Do this before the fee check and before any `set`, so an unauthorised call stops early."
+  - order: 3
+    title: A missing fee is simply zero
+    content: "In `get_fee`, `get(&DataKey::Fee)` returns an `Option<u32>`. Finish the chain with `unwrap_or(0)` so a contract that never had a fee set still answers 0."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Auth example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/auth
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "soroban-sdk: Address::require_auth"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/struct.Address.html
+    source: docs.rs
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

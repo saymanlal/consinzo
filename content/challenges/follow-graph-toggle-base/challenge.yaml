@@ -1,0 +1,71 @@
+id: follow-graph-toggle-base
+slug: follow-graph-toggle-base
+title: "Follow and Unfollow Accounts"
+description: "Build the follow list behind an onchain social app on Base: wallets follow and unfollow each other, and every account's follower count stays accurate."
+ecosystem: base
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - nested-mapping
+  - onchain-social
+  - base
+  - solidity
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+estimated_minutes: 20
+learning_objectives:
+  - "Model a relationship between two addresses with a nested mapping"
+  - "Keep a counter in step with the data it summarises"
+  - "Make an action safe to repeat by checking the current state first"
+common_mistakes:
+  - "Incrementing followerCount on every follow call, so following twice counts twice"
+  - "Decrementing followerCount on unfollow without checking the follow existed, which miscounts or reverts on underflow"
+  - "Writing isFollowing[account][msg.sender] (reversed keys) instead of isFollowing[msg.sender][account]"
+starter:
+  entry_file: src/FollowGraph.sol
+  editable_files:
+    - src/FollowGraph.sol
+  readonly_files:
+    - test/FollowGraph.t.sol
+tests:
+  public_suite: evaluation/public/FollowGraph.t.sol
+  hidden_suite: evaluation/hidden/FollowGraphHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Two keys, one answer
+    content: "`isFollowing[follower][account]` reads as: does `follower` follow `account`? The follower is always `msg.sender`."
+  - order: 2
+    title: Only count real changes
+    content: "Before changing `followerCount`, check whether the follow flag is actually flipping. If it already has the value you want, return early."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Docs: Mapping Types"
+    url: https://docs.soliditylang.org/en/v0.8.28/types.html#mapping-types
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Base Documentation"
+    url: https://docs.base.org/
+    source: Base Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

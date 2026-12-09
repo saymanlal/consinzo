@@ -1,0 +1,76 @@
+id: two-player-wager-escrow-bnb
+slug: two-player-wager-escrow-bnb
+title: "Two-Player Game Wager Held in Escrow"
+description: "Build a BNB Chain escrow for player-versus-player games: both players lock the same BNB stake, a referee names the winner who takes both stakes, and a timeout refunds everyone if the referee never decides."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: normal
+category: smart-contract-engineering
+estimated_minutes: 45
+learning_objectives:
+  - "Model a match as a state machine (Open, Joined, Settled, Cancelled, Refunded) so each action is only possible from the right state."
+  - "Hold and release native BNB safely with payable functions and checked low-level calls."
+  - "Restrict actions to specific roles (creator, opponent, referee) for each match."
+  - "Use block.timestamp to give players a guaranteed way out when a third party stays silent."
+common_mistakes:
+  - "Paying out before changing the match status, which lets the same match be paid or refunded twice."
+  - "Letting anyone join, or accepting a different stake, so the two sides of the bet are not equal."
+  - "Allowing the referee to send the pot to an address that is not one of the two players."
+tags:
+  - bnb
+  - solidity
+  - escrow
+  - gaming
+  - state-machine
+  - payable
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/WagerEscrow.sol
+  editable_files:
+    - src/WagerEscrow.sol
+  readonly_files:
+    - test/WagerEscrow.t.sol
+tests:
+  public_suite: evaluation/public/WagerEscrow.t.sol
+  hidden_suite: evaluation/hidden/WagerEscrowHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 300000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Let the status do the guarding
+    content: "Every function should start by checking the match is in exactly the status it expects. Once a match leaves Joined or Open it can never go back, which blocks every kind of double payout."
+  - order: 2
+    title: Update first, pay second
+    content: "Write the new status to storage before you send any BNB. If the receiver calls back into the escrow, the status check already fails."
+  - order: 3
+    title: Comparing times
+    content: "The refund opens when block.timestamp is at least joinedAt + TIMEOUT. Anything earlier should revert with TooEarly."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity by Example: Safe Remote Purchase"
+    url: https://docs.soliditylang.org/en/latest/solidity-by-example.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "BNB Smart Chain Developer Quick Guide"
+    url: https://docs.bnbchain.org/bnb-smart-chain/developers/quick-guide/
+    source: BNB Chain Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

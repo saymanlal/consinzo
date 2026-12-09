@@ -1,0 +1,71 @@
+id: shop-price-owner-only-bnb
+slug: shop-price-owner-only-bnb
+title: "Shop Price Tag Only the Owner Can Change"
+description: "Build a price tag for an item sold for BNB on BNB Smart Chain. Only the shop owner may change the price, and the price can never be set to zero. Uses custom errors for clear, cheap reverts."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: smart-contract-engineering
+estimated_minutes: 20
+learning_objectives:
+  - "Record the deployer as owner and restrict a function to that owner."
+  - "Revert with custom errors (NotOwner, ZeroPrice) instead of failing silently."
+  - "Understand that a reverted call leaves storage unchanged."
+common_mistakes:
+  - "Comparing against tx.origin instead of msg.sender for the owner check."
+  - "Updating priceWei before running the checks."
+  - "Returning early instead of reverting, so a stranger's call looks successful."
+tags:
+  - beginner
+  - bnb
+  - solidity
+  - access-control
+  - custom-errors
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/ShopPrice.sol
+  editable_files:
+    - src/ShopPrice.sol
+  readonly_files:
+    - test/ShopPrice.t.sol
+tests:
+  public_suite: evaluation/public/ShopPrice.t.sol
+  hidden_suite: evaluation/hidden/ShopPriceHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Raising a custom error
+    content: "Custom errors are raised with the revert statement followed by the error name and parentheses. The errors are already declared at the top of the contract."
+  - order: 2
+    title: Order of checks
+    content: "First decide whether the caller is allowed at all, then whether the new value makes sense, and only then write to storage."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Errors and the Revert Statement"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html#errors-and-the-revert-statement
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity: Function Modifiers"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html#function-modifiers
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

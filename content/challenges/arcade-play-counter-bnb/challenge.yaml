@@ -1,0 +1,70 @@
+id: arcade-play-counter-bnb
+slug: arcade-play-counter-bnb
+title: "Arcade Play Counter"
+description: "Count plays of a cheap on-chain arcade game on BNB Smart Chain: one global total plus a separate tally for every player, using a uint256 counter and a mapping."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: programming-fundamentals
+estimated_minutes: 15
+learning_objectives:
+  - "Change state with a non-view function and read it back with a view function."
+  - "Use a mapping from address to uint256 to keep one value per player."
+  - "Use msg.sender to know which player sent the transaction."
+common_mistakes:
+  - "Updating only totalPlays and forgetting playsOf[msg.sender], or the other way round."
+  - "Using tx.origin instead of msg.sender to identify the player."
+tags:
+  - beginner
+  - bnb
+  - solidity
+  - mapping
+  - gaming
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/ArcadeCounter.sol
+  editable_files:
+    - src/ArcadeCounter.sol
+  readonly_files:
+    - test/ArcadeCounter.t.sol
+tests:
+  public_suite: evaluation/public/ArcadeCounter.t.sol
+  hidden_suite: evaluation/hidden/ArcadeCounterHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Two counters per play
+    content: "Each play changes two numbers: the shared total and the player's own tally. Both need to go up by one inside play()."
+  - order: 2
+    title: Missing keys read as zero
+    content: "Reading a mapping with an address that was never written returns 0, so getPlays needs no special case for new players."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Mapping Types"
+    url: https://docs.soliditylang.org/en/v0.8.28/types.html#mapping-types
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity: Units and Globally Available Variables (msg.sender)"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

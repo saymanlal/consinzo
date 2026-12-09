@@ -1,0 +1,73 @@
+id: counter-increment-stellar
+slug: counter-increment-stellar
+title: "Build an Increment Counter"
+description: "Build a Soroban counter contract that adds one to a stored count on every call, reports the current count, and can be reset to zero."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 20
+learning_objectives:
+  - "Follow the read, change, write pattern for contract state"
+  - "Return a value from a Soroban contract function"
+  - "Use a default when a storage key has never been written"
+common_mistakes:
+  - "Adding one to the local variable but never writing it back to storage, so the count is lost when the call ends"
+  - "Returning the old count instead of the new one"
+  - "Starting from a fixed number instead of reading the stored count, so every call returns 1"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - stellar
+  - soroban
+  - rust
+  - storage
+  - counter
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/CounterTest.ts
+tests:
+  public_suite: evaluation/public/CounterTest.ts
+  hidden_suite: evaluation/hidden/CounterHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Three small steps"
+    content: "`increment` does three things in order: read the count, add one, save the count. Write them as three separate lines first."
+  - order: 2
+    title: "Start from zero"
+    content: "On a fresh contract nothing is stored, so `get` gives `None`. Finish the read with `unwrap_or(0)` to start counting from zero."
+  - order: 3
+    title: "Reset is just a write"
+    content: "`reset` does not need to read anything. It only saves the number zero under the same key: `&0u32`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Storage Example Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/storage
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "Stellar Docs: Storing Data"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/storing-data
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

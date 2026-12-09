@@ -1,0 +1,76 @@
+id: owner-set-tip-fee-base
+slug: owner-set-tip-fee-base
+title: "Owner-Only Fee Setting for a Tipping App"
+description: "Build the admin settings contract of a Base tipping app: record the deployer as owner, let only the owner change the platform fee, cap the fee at 5%, and compute the fee for any tip amount."
+ecosystem: base
+language: Solidity
+language_variants: []
+estimated_minutes: 25
+learning_objectives:
+  - "Record the deployer as the contract owner with msg.sender in the constructor"
+  - "Restrict an admin function to the owner and revert with a custom error"
+  - "Enforce an upper bound on a configurable value"
+  - "Calculate a percentage in basis points with integer maths"
+common_mistakes:
+  - "Using tx.origin instead of msg.sender for the owner check"
+  - "Writing `>=` instead of `>` for the cap, which wrongly rejects exactly 500 basis points"
+  - "Dividing before multiplying, which rounds most fees down to zero"
+difficulty: easy
+category: smart-contract-engineering
+tags:
+  - base
+  - solidity
+  - access-control
+  - custom-errors
+  - basis-points
+  - tipping
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/TipFeeConfig.sol
+  editable_files:
+    - src/TipFeeConfig.sol
+  readonly_files:
+    - test/TipFeeConfig.t.sol
+tests:
+  public_suite: evaluation/public/TipFeeConfig.t.sol
+  hidden_suite: evaluation/hidden/TipFeeConfigHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Who deployed the contract?
+    content: "Inside the constructor, `msg.sender` is the account that deployed the contract. Save it in `owner`."
+  - order: 2
+    title: Check the caller first
+    content: "Start `setFeeBps` by comparing `msg.sender` with `owner` and use `revert NotOwner();` when they differ. Only then look at the new value."
+  - order: 3
+    title: Multiply, then divide
+    content: "Solidity integers drop the remainder on division, so multiply `amount` by `feeBps` before dividing by 10000."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Errors and the Revert Statement"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts/errors.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Base Documentation"
+    url: https://docs.base.org/
+    source: Base Docs
+    version: "current"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

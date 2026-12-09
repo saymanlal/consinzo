@@ -1,0 +1,75 @@
+id: transfer-tax-token-bnb
+slug: transfer-tax-token-bnb
+title: "Token with a Transfer Tax Sent to the Treasury"
+description: "Build a BEP-20 style token that sends a small fee from every transfer to a project treasury, with owner-controlled, capped tax settings and exemptions, a pattern widely used by tokens on BNB Chain."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: normal
+category: token-standards
+tags:
+  - bnb
+  - solidity
+  - bep20
+  - fee-on-transfer
+  - tokenomics
+estimated_minutes: 40
+learning_objectives:
+  - "Compute a percentage fee with basis points and integer division"
+  - "Route part of a token transfer to a treasury while keeping total supply constant"
+  - "Apply the same rules to transfer and transferFrom through one internal function"
+  - "Protect admin settings with an owner check and a hard upper limit"
+common_mistakes:
+  - "Subtracting only `amount - tax` from the sender, which creates tokens out of thin air"
+  - "Charging tax when either side is exempt, or only checking the sender's exemption"
+  - "Spending only the received amount from the allowance in transferFrom instead of the full amount"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/TaxToken.sol
+  editable_files:
+    - src/TaxToken.sol
+  readonly_files:
+    - test/TaxToken.t.sol
+tests:
+  public_suite: evaluation/public/TaxToken.t.sol
+  hidden_suite: evaluation/hidden/TaxTokenHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Basis points
+    content: "One basis point is 0.01%, so 10,000 basis points is 100%. The tax on `amount` is `amount * taxBps / BPS_DENOMINATOR`. Multiply first, then divide."
+  - order: 2
+    title: Count every token
+    content: "The sender always loses the full `amount`. The recipient and the treasury together must gain exactly that same `amount`, or totalSupply would no longer match the balances."
+  - order: 3
+    title: One place for the rules
+    content: "Both `transfer` and `transferFrom` already call `_transfer`. Put the tax logic there and both paths behave the same."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-07"
+  - title: "Solidity Function Modifiers"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts/function-modifiers.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

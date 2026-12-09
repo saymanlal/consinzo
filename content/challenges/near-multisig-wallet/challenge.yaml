@@ -1,0 +1,71 @@
+id: near-multisig-wallet
+slug: near-multisig-wallet
+title: "NEAR Multisig Wallet with Expiring Payment Requests"
+description: "Build a shared wallet on NEAR where a payment leaves only after enough members have confirmed it: members open requests, confirm or revoke, execute once the threshold is met, and stale requests expire."
+ecosystem: near
+language: TypeScript
+difficulty: intermediate
+category: smart-contract-engineering
+tags:
+  - near
+  - multisig
+  - access-control
+  - state-machine
+  - timestamps
+toolchain:
+  compiler: tsc
+  version: "5.9.3"
+  runner: near-ts-vm
+starter:
+  entry_file: src/MultisigWallet.ts
+  editable_files:
+    - src/MultisigWallet.ts
+  readonly_files:
+    - test/MultisigWallet.t.ts
+tests:
+  public_suite: evaluation/public/MultisigWallet.t.ts
+  hidden_suite: evaluation/hidden/MultisigWalletHidden.t.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 200
+  weights:
+    functional_correctness: 55
+    security_invariants: 30
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "One key per confirmation"
+    content: "Store confirmations in a LookupMap keyed by the request id and the member account, for example `3:alice.testnet`, and keep a counter on the request itself. Never count the same member twice."
+  - order: 2
+    title: "Fixed order of checks"
+    content: "Every member action checks in the same order: is the caller a member, does the request exist, is it still PENDING, has it expired, and only then the rule specific to that action."
+  - order: 3
+    title: "Close the request before moving funds"
+    content: "In execute, set the status to EXECUTED before you change the wallet balance and the receiver's payout, so a request can never be paid twice."
+  - order: 4
+    title: "Expiry is a comparison, not a stored status"
+    content: "A request is expired when near.blockTimestamp() >= expiresAt. Its stored status stays PENDING until somebody cancels it."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "NEAR Contract Environment"
+    url: https://docs.near.org/smart-contracts/anatomy/environment
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+  - title: "NEAR SDK Collections"
+    url: https://docs.near.org/smart-contracts/anatomy/collections
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+  - title: "NEAR Smart Contract Security Checklist"
+    url: https://docs.near.org/smart-contracts/security/checklist
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false
+language_variants: []

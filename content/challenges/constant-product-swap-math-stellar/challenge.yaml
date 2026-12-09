@@ -1,0 +1,75 @@
+id: constant-product-swap-math-stellar
+slug: constant-product-swap-math-stellar
+title: "Constant-Product Swap Maths with Slippage Limit"
+description: "Write the pricing function and the swap entry point of a Soroban liquidity pool: a 0.3% fee, checked i128 arithmetic, rounding in the pool's favour, and a minimum-output guard that protects the trader."
+ecosystem: stellar
+language: Rust
+language_variants: []
+difficulty: intermediate
+category: defi-engineering
+estimated_minutes: 45
+learning_objectives:
+  - "Derive the output of an x*y=k swap with a 0.3% fee using integer maths"
+  - "Use checked i128 arithmetic and typed contract errors instead of silent overflow"
+  - "Protect traders with a minimum-output (slippage) check that runs before any storage write"
+  - "Keep pool reserves in Soroban instance storage and update both sides in one call"
+common_mistakes:
+  - "Using plain `*` and `+` on i128 values, which panics without a clear error (or is harder to audit) instead of returning `Error::Overflow`"
+  - "Writing the new reserves before checking `min_out`, or forgetting the check completely"
+  - "Mixing up which reserve is the input side and which is the output side when `buy_a` is true"
+tags:
+  - stellar
+  - soroban
+  - rust
+  - amm
+  - defi
+  - slippage
+  - checked-math
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/SwapMathTest.ts
+tests:
+  public_suite: evaluation/public/SwapMathTest.ts
+  hidden_suite: evaluation/hidden/SwapMathHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 200
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Apply the fee to the input first
+    content: "Multiply `amount_in` by 997 once and reuse that value. It appears in the top of the fraction (times `reserve_out`) and in the bottom (added to `reserve_in` times 1000)."
+  - order: 2
+    title: Turn overflow into an error
+    content: "`a.checked_mul(b)` returns an `Option`. Chain `.ok_or(Error::Overflow)?` to leave the function with a typed error when the result does not fit in an i128."
+  - order: 3
+    title: Order of work inside swap
+    content: "Ask for the user's auth, load both reserves, pick the input and output side from `buy_a`, price the trade, compare with `min_out`, check the product, and only then write the two reserves."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Liquidity Pool Example Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/liquidity-pool
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "soroban-sdk Rust API Reference"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/
+    source: docs.rs
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,74 @@
+id: single-vote-poll-ledger-deadline-stellar
+slug: single-vote-poll-ledger-deadline-stellar
+title: "One-Vote-Per-Address Poll with a Deadline"
+description: "Build a Soroban poll where each address votes once before a ledger deadline, every option keeps a running tally, and the winner can only be read after the poll closes."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 45
+learning_objectives:
+  - "Use require_auth so only the real owner of an address can vote with it"
+  - "Record a per-address flag in persistent storage to stop double voting"
+  - "Use the ledger sequence number as a deadline"
+  - "Return typed contract errors instead of panicking"
+common_mistakes:
+  - "Using > instead of >= for the deadline, which lets one extra ledger of votes in"
+  - "Counting the vote before checking whether the address has already voted"
+  - "Using >= when picking the winner, which makes the highest index win a tie instead of the lowest"
+difficulty: normal
+category: smart-contract-engineering
+tags:
+  - stellar
+  - soroban
+  - rust
+  - voting
+  - storage
+  - auth
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/PollTest.ts
+tests:
+  public_suite: evaluation/public/PollTest.ts
+  hidden_suite: evaluation/hidden/PollHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Authenticate first
+    content: "Make `voter.require_auth()` the first line of `vote`. Nothing should be read or written for a caller who has not proven they own the address."
+  - order: 2
+    title: Check, then record, then count
+    content: "Build the key `DataKey::Voted(voter.clone())`. If persistent storage already `has` it, return `Error::AlreadyVoted`. Otherwise set it, and only then add one to `DataKey::Tally(option)`."
+  - order: 3
+    title: Lowest index wins a tie
+    content: "In `winner`, loop from option 0 upwards and replace the current best only when a count is strictly greater than the best count seen so far."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Soroban example: Auth"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/auth
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "Soroban example: Errors"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/errors
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

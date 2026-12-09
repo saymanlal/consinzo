@@ -1,0 +1,75 @@
+id: creator-tip-total-base
+slug: creator-tip-total-base
+title: "Receive Tips and Track the Total"
+description: "Build a tip jar a Base creator can share: it accepts small ETH tips, keeps a running total, remembers how much each fan has tipped, and reports its balance."
+ecosystem: base
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - payable
+  - tipping
+  - mapping
+  - base
+  - solidity
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+estimated_minutes: 15
+learning_objectives:
+  - "Accept ETH with a payable function and read msg.value"
+  - "Keep a running total and a per-sender total in storage"
+  - "Read the contract's own ETH balance with address(this).balance"
+common_mistakes:
+  - "Forgetting the payable keyword, so any call that sends ETH reverts"
+  - "Assigning msg.value instead of adding it, so only the latest tip is remembered"
+  - "Recording tips under a fixed address instead of msg.sender"
+starter:
+  entry_file: src/TipTotal.sol
+  editable_files:
+    - src/TipTotal.sol
+  readonly_files:
+    - test/TipTotal.t.sol
+tests:
+  public_suite: evaluation/public/TipTotal.t.sol
+  hidden_suite: evaluation/hidden/TipTotalHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: How much was sent?
+    content: "`msg.value` holds the amount of wei sent with the call. It only works inside a function marked `payable`."
+  - order: 2
+    title: Add, do not replace
+    content: "Use `+=` so each new tip is added on top of what was already recorded, both for the total and for the tipper."
+  - order: 3
+    title: The contract's own balance
+    content: "Every address has a `.balance`. The contract can refer to itself as `address(this)`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Docs: Block and Transaction Properties"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Base Documentation"
+    url: https://docs.base.org/
+    source: Base Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

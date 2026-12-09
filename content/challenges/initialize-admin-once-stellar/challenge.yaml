@@ -1,0 +1,74 @@
+id: initialize-admin-once-stellar
+slug: initialize-admin-once-stellar
+title: "Set the Contract Admin Exactly Once"
+description: "Complete a Soroban contract whose initialize function stores an admin address in instance storage and refuses to run a second time, plus a getter that returns the stored admin."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 20
+learning_objectives:
+  - "Store an `Address` in instance storage"
+  - "Use `has` to check whether a storage key already exists"
+  - "Guard a one-time setup function so it cannot be called twice"
+common_mistakes:
+  - "Writing the admin first and checking afterwards, so the check always finds an admin and every call fails"
+  - "Leaving out the check, which lets anyone call `initialize` again and take over the contract"
+  - "Returning a made-up default address from `get_admin` when the contract was never initialized"
+difficulty: beginner
+category: smart-contract-engineering
+tags:
+  - beginner
+  - stellar
+  - soroban
+  - rust
+  - initialization
+  - admin
+  - access-control
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/AdminTest.ts
+tests:
+  public_suite: evaluation/public/AdminTest.ts
+  hidden_suite: evaluation/hidden/AdminHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Ask before you write"
+    content: "`env.storage().instance().has(&ADMIN_KEY)` returns `true` when an admin is already stored. Do this before anything else in `initialize`."
+  - order: 2
+    title: "Stop with the exact message"
+    content: "When an admin already exists, stop the call with `panic!(\"already initialized\")`. Only after that check do you save the address."
+  - order: 3
+    title: "No default for an address"
+    content: "`get_admin` has no sensible fallback. Turn the `Option` from `get` into a value with `.expect(\"not initialized\")` so it fails clearly."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Storing Data"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/storing-data
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "soroban-sdk: Address"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/struct.Address.html
+    source: "docs.rs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

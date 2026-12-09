@@ -1,0 +1,75 @@
+id: simple-balance-ledger-stellar
+slug: simple-balance-ledger-stellar
+title: "A Simple Token Balance Ledger"
+description: "Build a tiny token ledger on Soroban. You keep one balance per address in persistent storage, add to it with mint and move it between addresses with an authorised transfer."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 30
+learning_objectives:
+  - "Store one value per user in persistent storage with a keyed enum such as DataKey::Balance(Address)"
+  - "Read a missing storage entry as a default of 0"
+  - "Require the sender's authorisation before moving their balance"
+  - "Validate amounts and balances before changing any state"
+common_mistakes:
+  - "Forgetting `from.require_auth()`, which lets anyone move anyone else's balance"
+  - "Accepting a negative amount, which turns a transfer into a way to take funds from the receiver"
+  - "Keeping per-user balances in instance storage, which is meant for small contract-wide values"
+difficulty: easy
+category: token-standards
+tags:
+  - stellar
+  - soroban
+  - rust
+  - token
+  - balances
+  - persistent-storage
+  - require-auth
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/LedgerTest.ts
+tests:
+  public_suite: evaluation/public/LedgerTest.ts
+  hidden_suite: evaluation/hidden/LedgerHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Build the key from the address
+    content: "Each user has their own storage entry. The key is `DataKey::Balance(id.clone())`. Read it with `env.storage().persistent().get(&key)` and finish with `.unwrap_or(0)` so a new user has a balance of 0."
+  - order: 2
+    title: Order the checks in transfer
+    content: "First `from.require_auth()`, then the amount check, then compare the sender's balance with `amount`. Only write to storage after all three have passed."
+  - order: 3
+    title: Two small helpers keep it tidy
+    content: "A private `read_balance(env: &Env, id: &Address) -> i128` and a matching `write_balance` outside the `#[contractimpl]` block save you from repeating the storage chain in every function."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Tokens example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/tokens
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "Stellar Docs: Storage example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/storage
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,73 @@
+id: post-published-event-base
+slug: post-published-event-base
+title: "Publish a Post and Emit an Event"
+description: "Build a tiny post feed for Base where users publish short posts: each post gets a numbered id, its author is recorded, and a PostPublished event carries the text for apps to read from the logs."
+ecosystem: base
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: smart-contract-engineering
+tags:
+  - beginner
+  - events
+  - onchain-social
+  - counters
+  - base
+  - solidity
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+estimated_minutes: 20
+learning_objectives:
+  - "Declare an event with indexed parameters and emit it"
+  - "Hand out sequential ids starting at 1 from a counter"
+  - "Return a value from a state-changing function"
+  - "Decide what belongs in storage and what can live only in event logs"
+common_mistakes:
+  - "Emitting or returning the id before incrementing postCount, so the first post gets id 0"
+  - "Using tx.origin or a parameter as the author instead of msg.sender"
+  - "Storing the full post text in storage when the event log already carries it, which wastes gas"
+starter:
+  entry_file: src/PostFeed.sol
+  editable_files:
+    - src/PostFeed.sol
+  readonly_files:
+    - test/PostFeed.t.sol
+tests:
+  public_suite: evaluation/public/PostFeed.t.sol
+  hidden_suite: evaluation/hidden/PostFeedHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Increment first
+    content: "Add one to `postCount` before you use it. The new value of `postCount` is then the id of this post, so ids start at 1."
+  - order: 2
+    title: Emitting an event
+    content: "The event is already declared. Fire it with `emit PostPublished(...)`, passing the id, the caller and the text."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Docs: Events"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html#events
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Base Documentation"
+    url: https://docs.base.org/
+    source: Base Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

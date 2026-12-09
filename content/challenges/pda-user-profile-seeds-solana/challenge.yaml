@@ -1,0 +1,74 @@
+id: pda-user-profile-seeds-solana
+slug: pda-user-profile-seeds-solana
+title: "Create One Profile per Wallet with a PDA"
+description: "Store a nickname for each wallet at a program derived address. Write the seeds and bump constraints, save the bump on the account, and re-derive the same address when the nickname is updated."
+ecosystem: solana
+language: Rust
+language_variants: []
+estimated_minutes: 25
+learning_objectives:
+  - "Derive a program derived address from a fixed word and a wallet key"
+  - "Use the Anchor seeds and bump constraints together with init"
+  - "Store the bump on the account and reuse it in later instructions"
+common_mistakes:
+  - "Leaving the wallet key out of the seeds, so every wallet shares one profile"
+  - "Writing a bare bump in the update struct, which makes Anchor search for the bump again instead of using the stored one"
+  - "Forgetting to save ctx.bumps.profile, so the stored bump stays zero"
+difficulty: easy
+category: smart-contract-engineering
+tags:
+  - solana
+  - rust
+  - anchor
+  - pda
+  - seeds
+  - bump
+  - accounts
+toolchain:
+  compiler: anchor
+  version: "0.30.1"
+  runner: solana-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/ProfileTest.ts
+tests:
+  public_suite: evaluation/public/ProfileTest.ts
+  hidden_suite: evaluation/hidden/ProfileHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Seeds are a list of byte slices
+    content: "Inside `#[account(...)]` write `seeds = [ ... ]` with two entries: the byte string `b\"profile\"` and the wallet key turned into bytes with `.key().as_ref()`. Add the word `bump` after it so Anchor finds the bump for you."
+  - order: 2
+    title: Where the bump comes from
+    content: "After `init` runs, Anchor puts the bump it found in `ctx.bumps`, under the same name as the account field. Copy it into the `bump` field of the profile."
+  - order: 3
+    title: Re-deriving on update
+    content: "The update struct uses the same seeds. Instead of a bare `bump`, point it at the value you saved: `bump = profile.bump`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Program Derived Addresses in Anchor"
+    url: https://www.anchor-lang.com/docs/basics/pda
+    source: Anchor Docs
+    version: "0.30.1"
+    verified_at: "2026-12-07"
+  - title: "Program Derived Address (PDA)"
+    url: https://solana.com/docs/core/pda
+    source: Solana Docs
+    version: "2.0.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

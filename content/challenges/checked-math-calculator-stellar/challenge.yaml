@@ -1,0 +1,73 @@
+id: checked-math-calculator-stellar
+slug: checked-math-calculator-stellar
+title: "Safe Calculator with Checked Maths"
+description: "Complete a stateless Soroban calculator whose add, sub and mul functions use Rust's checked arithmetic and stop with a clear message instead of silently wrapping around."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 15
+learning_objectives:
+  - "Explain what integer overflow and underflow are"
+  - "Use `checked_add`, `checked_sub` and `checked_mul` on `u32` values"
+  - "Turn a `None` result into a panic with a clear message using `expect`"
+common_mistakes:
+  - "Using `wrapping_add` or `saturating_sub`, which hide the error and return a wrong number"
+  - "Swapping the operands of the subtraction, so `sub(7, 4)` computes 4 - 7"
+  - "Finishing with `unwrap_or(0)`, which returns 0 on overflow instead of stopping"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - stellar
+  - soroban
+  - rust
+  - checked-math
+  - overflow
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/CalculatorTest.ts
+tests:
+  public_suite: evaluation/public/CalculatorTest.ts
+  hidden_suite: evaluation/hidden/CalculatorHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Checked methods return an Option"
+    content: "`a.checked_add(b)` gives `Some(sum)` when the sum fits in a `u32` and `None` when it does not. The same idea applies to `checked_sub` and `checked_mul`."
+  - order: 2
+    title: "Stop on None"
+    content: "Calling `.expect(\"some message\")` on an `Option` returns the inner value, or stops the contract with that message when the value is `None`."
+  - order: 3
+    title: "Order matters for subtraction"
+    content: "`a.checked_sub(b)` computes a minus b. For addition and multiplication the order does not change the result."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Rust Standard Library: u32 primitive type"
+    url: https://doc.rust-lang.org/std/primitive.u32.html
+    source: "Rust Documentation"
+    version: "stable"
+    verified_at: "2026-12-07"
+  - title: "Stellar Docs: Hello World Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/hello-world
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

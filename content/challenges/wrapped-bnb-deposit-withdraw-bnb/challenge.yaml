@@ -1,0 +1,76 @@
+id: wrapped-bnb-deposit-withdraw-bnb
+slug: wrapped-bnb-deposit-withdraw-bnb
+title: "Wrapped BNB: Deposit and Withdraw"
+description: "Build WBNB, the contract that turns native BNB into a BEP-20 style balance so swaps and liquidity pools can treat it like any other token. Implement deposit, a receive fallback, withdraw with a safe low-level call and a totalSupply backed one-to-one by the BNB held."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+estimated_minutes: 30
+learning_objectives:
+  - "Accept native BNB with a payable function and a receive() fallback"
+  - "Send BNB with a low-level call and check its success flag"
+  - "Apply checks-effects-interactions so a re-entrant withdraw cannot pay out twice"
+  - "Keep a token's supply backed one-to-one by the native coin it wraps"
+common_mistakes:
+  - "Sending BNB before reducing the balance, which opens the door to re-entrancy"
+  - "Ignoring the bool returned by the low-level call, so a failed payout still burns the balance"
+  - "Tracking totalSupply in a separate counter that can drift from the BNB the contract really holds"
+difficulty: easy
+category: ecosystem-integrations
+tags:
+  - bnb
+  - wbnb
+  - solidity
+  - payable
+  - receive
+  - low-level-call
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/WBNB.sol
+  editable_files:
+    - src/WBNB.sol
+  readonly_files:
+    - test/WBNB.t.sol
+tests:
+  public_suite: evaluation/public/WBNB.t.sol
+  hidden_suite: evaluation/hidden/WBNBHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: One place that credits
+    content: "Put the crediting logic in `deposit()` only. `receive()` can simply call `deposit()`, so both paths behave the same."
+  - order: 2
+    title: Burn before you send
+    content: "In `withdraw`, check the balance and reduce it before the BNB leaves the contract. Then send with `payable(msg.sender).call{value: amount}(\"\")` and revert if the returned bool is false."
+  - order: 3
+    title: The supply is already counted for you
+    content: "Every wrapped token is backed by exactly one unit of BNB inside the contract. Which built-in value already tells you how much BNB the contract holds?"
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Docs: Receive Ether function"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html#receive-ether-function
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity Docs: Security considerations (re-entrancy)"
+    url: https://docs.soliditylang.org/en/v0.8.28/security-considerations.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,71 @@
+id: daily-check-in-events-bnb
+slug: daily-check-in-events-bnb
+title: "Daily Check-In That Emits an Event"
+description: "Build the low-fee daily check-in contract common in BNB Chain apps: each check-in raises the caller's streak, stores the block timestamp and emits a CheckedIn event that front ends can listen to."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: programming-fundamentals
+estimated_minutes: 20
+learning_objectives:
+  - "Declare and emit an event with an indexed parameter."
+  - "Read the current block time with block.timestamp and store it per user."
+  - "Keep separate per-user state with mappings keyed by msg.sender."
+common_mistakes:
+  - "Emitting the old streak instead of the new one."
+  - "Forgetting to emit the event, so apps never learn about the check-in."
+  - "Writing to a shared variable instead of the caller's mapping entry."
+tags:
+  - beginner
+  - bnb
+  - solidity
+  - events
+  - engagement
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/DailyCheckIn.sol
+  editable_files:
+    - src/DailyCheckIn.sol
+  readonly_files:
+    - test/DailyCheckIn.t.sol
+tests:
+  public_suite: evaluation/public/DailyCheckIn.t.sol
+  hidden_suite: evaluation/hidden/DailyCheckInHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Update before you announce
+    content: "Raise the streak and store the time first, then emit the event using the values you just saved, so the event shows the new streak."
+  - order: 2
+    title: Emitting
+    content: "Events are fired with the emit keyword followed by the event name and its arguments in the declared order."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Events"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html#events
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity: Units and Globally Available Variables (block.timestamp)"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

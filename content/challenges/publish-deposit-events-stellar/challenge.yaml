@@ -1,0 +1,74 @@
+id: publish-deposit-events-stellar
+slug: publish-deposit-events-stellar
+title: "Publish Events from a Contract"
+description: "Complete a Soroban deposit counter that announces every deposit. You check the user's authorisation, update a running total in instance storage and publish an event with topics and data."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 20
+learning_objectives:
+  - "Publish a contract event with env.events().publish, using a topics tuple and a data value"
+  - "Build short topic symbols with symbol_short!"
+  - "Keep a running total in instance storage"
+  - "Validate input first so a failed call publishes nothing"
+common_mistakes:
+  - "Publishing the new total as the event data when listeners expect the deposited amount"
+  - "Publishing the event before validating the amount"
+  - "Leaving the user address out of the topics, so apps cannot filter deposits by user"
+difficulty: easy
+category: smart-contract-engineering
+tags:
+  - stellar
+  - soroban
+  - rust
+  - events
+  - symbol-short
+  - instance-storage
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/DepositEventsTest.ts
+tests:
+  public_suite: evaluation/public/DepositEventsTest.ts
+  hidden_suite: evaluation/hidden/DepositEventsHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: An event has two parts
+    content: "`env.events().publish(topics, data)` takes a tuple of topics and one data value. Topics are what apps search by. Data is the payload they read."
+  - order: 2
+    title: Topics go in a tuple
+    content: "Write the topics as a tuple in parentheses: the first item is `symbol_short!(\"deposit\")`, the second is the `user` address. The data argument is `amount`."
+  - order: 3
+    title: Publish last
+    content: "Do the auth check, the amount check and the storage update first. Publish the event as the final step, so the event always describes something that really happened."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Events example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/events
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "soroban-sdk: Events"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/events/struct.Events.html
+    source: docs.rs
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false
