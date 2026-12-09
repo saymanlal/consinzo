@@ -1,0 +1,81 @@
+id: reinitialize-admin-takeover-stellar
+slug: reinitialize-admin-takeover-stellar
+title: "Stop the Re-Initialize Admin Takeover"
+description: "Security mission: a Soroban treasury contract lets anyone call initialize a second time and replace the admin with their own address. Add the missing one-time guard so setup can never be repeated, without breaking the legitimate admin handover."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 25
+learning_objectives:
+  - "Recognise an initialize function that can be called more than once"
+  - "Guard one-time setup with a `has` check on instance storage"
+  - "Place the guard before every storage write in the function"
+  - "Tell the difference between a protected admin handover and an unprotected re-initialization"
+common_mistakes:
+  - "Adding the guard after the admin was already overwritten"
+  - "Reversing the condition, so the first call fails and every later call succeeds"
+  - "Guarding on the fee key instead of the admin key, which the attacker never needs to clear"
+  - "Deleting `set_admin` to be safe, which removes the legitimate way to hand over control"
+difficulty: easy
+category: security-engineering
+tags:
+  - stellar
+  - soroban
+  - rust
+  - security
+  - initialization
+  - access-control
+  - admin
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/TreasuryTest.ts
+tests:
+  public_suite: evaluation/public/TreasuryTest.ts
+  hidden_suite: evaluation/hidden/TreasuryHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 50
+    security_invariants: 35
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Which function has no protection at all?
+    content: "`set_admin` and `set_fee_bps` both load the admin from storage and call `require_auth()` on it. `initialize` writes the same admin key and checks nothing. What happens when a stranger calls it after launch?"
+  - order: 2
+    title: Ask storage whether setup already happened
+    content: "`env.storage().instance().has(&DataKey::Admin)` is `true` once an admin is stored. If it is `true`, stop the call with `panic!(\"already initialized\")`."
+  - order: 3
+    title: The guard goes above everything else
+    content: "Put the `if ... has ... { panic!(...) }` block at the very top of `initialize`, above the fee check and above both `set` calls. A guard that runs after a write is too late to be trusted."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Storing Data"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/storing-data
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "Stellar Docs: Auth example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/auth
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "soroban-sdk: storage Instance"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/storage/struct.Instance.html
+    source: "docs.rs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-security
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: true

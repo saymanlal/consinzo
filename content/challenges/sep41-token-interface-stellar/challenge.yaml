@@ -1,0 +1,83 @@
+id: sep41-token-interface-stellar
+slug: sep41-token-interface-stellar
+title: "Implement the SEP-41 Token Interface"
+description: "Build a fungible token that speaks SEP-41, the standard token interface on Stellar. You implement balances, transfers, allowances with an expiration ledger, delegated transfers, burning and the standard events."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 75
+learning_objectives:
+  - "Name the functions of the SEP-41 token interface and their exact signatures"
+  - "Authorise the right address in each function: the owner for direct actions and the spender for delegated ones"
+  - "Implement allowances that are spent down and expire at a ledger number"
+  - "Publish the standard transfer, approve and burn events so wallets and indexers can follow the token"
+common_mistakes:
+  - "Calling `from.require_auth()` in `transfer_from` or `burn_from`, where the spender is the one who acts"
+  - "Moving the balance in `transfer_from` without reducing the allowance, which turns any approval into an unlimited one"
+  - "Forgetting to reject negative amounts, which lets a transfer run backwards"
+  - "Resetting the expiration ledger when an allowance is partly spent"
+  - "Leaving out the events, so wallets and explorers never see the transfer"
+difficulty: intermediate
+category: token-standards
+tags:
+  - stellar
+  - soroban
+  - rust
+  - token
+  - sep-41
+  - allowance
+  - events
+  - require-auth
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/TokenTest.ts
+tests:
+  public_suite: evaluation/public/TokenTest.ts
+  hidden_suite: evaluation/hidden/TokenHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 250
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Every function follows the same four steps
+    content: "Authorise, validate, change balances, publish an event. For `transfer` that is `from.require_auth();`, `check_nonnegative(amount);`, `spend_balance(&env, &from, amount);` plus `receive_balance(&env, &to, amount);`, and then `env.events().publish((symbol_short!(\"transfer\"), from, to), amount);`."
+  - order: 2
+    title: Who signs a delegated call?
+    content: "In `transfer_from` and `burn_from` the `spender` is the one sending the transaction, so it is `spender.require_auth()`. The owner `from` already gave permission earlier by calling `approve`. That permission is checked by `spend_allowance(&env, &from, &spender, amount)`."
+  - order: 3
+    title: Writing spend_allowance
+    content: "Load the allowance with `let allowance = read_allowance(env, from, spender);`. Panic with `insufficient allowance` when `allowance.amount < amount`. Then write back `allowance.amount - amount` with the same `allowance.expiration_ledger` using `write_allowance`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "SEP-41: Soroban Token Interface"
+    url: https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md
+    source: "Stellar Ecosystem Proposals"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "Stellar Docs: Token Interface"
+    url: https://developers.stellar.org/docs/tokens/token-interface
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "Stellar Docs: Tokens example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/tokens
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

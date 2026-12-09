@@ -1,0 +1,81 @@
+id: missing-require-auth-vault-withdraw-stellar
+slug: missing-require-auth-vault-withdraw-stellar
+title: "Fix the Vault Anyone Can Drain"
+description: "Security mission: a Soroban token vault lets any caller withdraw another user's deposit because withdraw never asks the owner for a signature. Find the missing require_auth and close the hole without breaking honest withdrawals."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 25
+learning_objectives:
+  - "Spot a state-changing function that moves funds without calling require_auth"
+  - "Decide which address must sign: the owner of the balance, not the receiver of the tokens"
+  - "Place the authorisation check before any storage read, storage write or token transfer"
+  - "Fix a vulnerability without changing the public interface of the contract"
+common_mistakes:
+  - "Calling `to.require_auth()` instead of `owner.require_auth()`, which only proves the thief signed their own theft"
+  - "Putting the check after the balance was already written or the tokens were already sent"
+  - "Wrapping the check in an `if`, so some calls still skip it"
+  - "Adding require_auth to the read-only `balance` function, which protects nothing and breaks integrations"
+difficulty: easy
+category: security-engineering
+tags:
+  - stellar
+  - soroban
+  - rust
+  - security
+  - require-auth
+  - access-control
+  - vault
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/VaultTest.ts
+tests:
+  public_suite: evaluation/public/VaultTest.ts
+  hidden_suite: evaluation/hidden/VaultHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 50
+    security_invariants: 35
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Compare deposit and withdraw
+    content: "`deposit` starts with `from.require_auth()`. Read `withdraw` line by line and look for the matching line. Which address loses tokens when `withdraw` runs?"
+  - order: 2
+    title: The owner signs, not the receiver
+    content: "`withdraw` takes two addresses. `owner` is whose vault balance goes down and `to` is where the tokens land. Only `owner` gives something up, so `owner.require_auth()` is the check you need."
+  - order: 3
+    title: Put it on the first line
+    content: "Make `owner.require_auth();` the very first statement in `withdraw`, before the amount check, before `read_balance` and long before the token transfer. Leave every other line as it is."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Auth example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/auth
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "Stellar Docs: Authorization"
+    url: https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "soroban-sdk: Address"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/struct.Address.html
+    source: "docs.rs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-security
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: true

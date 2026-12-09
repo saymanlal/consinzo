@@ -1,0 +1,79 @@
+id: farm-reward-token-pool-inflation-bnb
+slug: farm-reward-token-pool-inflation-bnb
+title: "Fix a Farm Whose Reward Tokens Inflate the Staking Pool"
+description: "SyrupFarm lets users stake a BEP-20 token and earn more of the same token. It measures the pool with the farm's own token balance, so the reward tokens (and any donation) count as stake, rewards are diluted, and payouts the reserve cannot cover come out of other users' deposits. Patch the accounting so stakes and rewards are tracked separately."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: hard
+category: security-engineering
+tags:
+  - bnb
+  - bep20
+  - solidity
+  - patch
+  - yield-farming
+  - masterchef
+  - accounting
+  - defi
+estimated_minutes: 75
+learning_objectives:
+  - "Read a MasterChef-style farm: accRewardPerShare, rewardDebt and pending rewards"
+  - "Explain why balanceOf(address(this)) is not a safe measure of staked tokens"
+  - "Track stakes and the reward reserve in separate variables and cap emissions by the reserve"
+  - "Keep the invariant that the farm holds at least all stakes plus the unassigned reserve"
+common_mistakes:
+  - "Subtracting the reserve from the token balance instead of tracking stakes, which still counts donations"
+  - "Fixing totalStaked but still emitting rewards the reserve cannot pay"
+  - "Capping rewards in updatePool but not in the pendingReward view, so the two disagree"
+  - "Forgetting to update totalStaked in withdraw"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/SyrupFarm.sol
+  editable_files:
+    - src/SyrupFarm.sol
+  readonly_files:
+    - test/SyrupFarm.t.sol
+tests:
+  public_suite: evaluation/public/SyrupFarm.t.sol
+  hidden_suite: evaluation/hidden/SyrupFarmHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 50
+    security_invariants: 35
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: What does the balance contain?
+    content: "After `fund(10000)` and one deposit of 100, `token.balanceOf(farm)` is 10100. The farm divides rewards by that number, so the staker gets 100/10100 of what they earned. Replace the `totalStaked()` function with a `uint256 public totalStaked` variable that only `deposit` and `withdraw` change."
+  - order: 2
+    title: Rewards must come from somewhere
+    content: "In `_newRewards`, never return more than `rewardReserve`. In `updatePool`, subtract the rewards you hand out from `rewardReserve`. Then a reward can only ever be paid with tokens the owner funded."
+  - order: 3
+    title: One helper, two callers
+    content: "`updatePool` and `pendingReward` both call `_newRewards`. Put the cap inside `_newRewards` and the view and the real payout always agree."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Docs: Security Considerations"
+    url: https://docs.soliditylang.org/en/v0.8.28/security-considerations.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-security
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: true

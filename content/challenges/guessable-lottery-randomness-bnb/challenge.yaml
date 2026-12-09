@@ -1,0 +1,78 @@
+id: guessable-lottery-randomness-bnb
+slug: guessable-lottery-randomness-bnb
+title: "Fix a Lottery Whose Winner Can Be Predicted"
+description: "LuckyDraw is a BNB raffle that picks its winner from the block timestamp, the block number and the caller's address. Anyone can compute that number in advance and trigger the draw only when their own ticket wins. Patch the draw so the winner comes from a secret the operator committed to before sales started."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: intermediate
+category: security-engineering
+tags:
+  - bnb
+  - solidity
+  - patch
+  - randomness
+  - commit-reveal
+  - lottery
+  - keccak256
+estimated_minutes: 50
+learning_objectives:
+  - "Explain why block.timestamp, block.number and msg.sender are not a source of randomness"
+  - "Show how a contract can predict such a value and act only when it wins"
+  - "Verify a commit-reveal secret on chain and derive the winner from it"
+  - "Name the limits of commit-reveal and when to use a VRF oracle instead"
+common_mistakes:
+  - "Adding more block values (prevrandao, blockhash, gasleft) to the hash instead of removing them"
+  - "Checking the secret but still mixing block.timestamp or msg.sender into the winning index"
+  - "Comparing the secret itself with the commitment instead of its keccak256 hash"
+  - "Restricting draw to the operator without checking the secret, which lets the operator pick the block"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/LuckyDraw.sol
+  editable_files:
+    - src/LuckyDraw.sol
+  readonly_files:
+    - test/LuckyDraw.t.sol
+tests:
+  public_suite: evaluation/public/LuckyDraw.t.sol
+  hidden_suite: evaluation/hidden/LuckyDrawHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 50
+    security_invariants: 35
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Everyone sees the same block
+    content: "A contract that calls `draw` runs in the same block as the lottery, so it reads the same `block.timestamp` and `block.number`, and it knows its own address. It can compute the winning index first and call `draw` only when it likes the result."
+  - order: 2
+    title: Check the reveal
+    content: "The constructor stored `commitment = keccak256(abi.encodePacked(secret))`. In `draw`, hash the `secret` argument the same way and revert with `InvalidReveal()` if the result is not equal to `commitment`."
+  - order: 3
+    title: Only the secret decides
+    content: "Compute the index as `uint256(keccak256(abi.encodePacked(secret, count))) % count`, where `count` is the number of tickets. Nothing from `block` and nothing from `msg` may be part of it."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "SWC-120 Weak Sources of Randomness from Chain Attributes"
+    url: https://swcregistry.io/docs/SWC-120/
+    source: "SWC Registry"
+    version: "1.0"
+    verified_at: "2026-12-09"
+  - title: "Solidity Docs: Block and Transaction Properties"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html#block-and-transaction-properties
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-security
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: true

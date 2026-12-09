@@ -1,0 +1,78 @@
+id: pancake-style-swap-quotes-bnb
+slug: pancake-style-swap-quotes-bnb
+title: "PancakeSwap-Style Swap Quotes"
+description: "Write the price maths behind a PancakeSwap-style pool on BNB Chain: quote how many tokens a swap returns or costs under the constant product rule with a 0.25% fee, round in the pool's favour, and chain quotes across several pools."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: normal
+category: defi-engineering
+estimated_minutes: 45
+learning_objectives:
+  - "Derive swap output and input amounts from the constant product rule x * y = k"
+  - "Apply a percentage fee with integer maths by scaling instead of using decimals"
+  - "Choose the rounding direction that protects the pool: outputs down, inputs up"
+  - "Chain single-pool quotes forwards and backwards along a multi-hop route"
+common_mistakes:
+  - "Using the 0.30% fee constants of Uniswap v2 (997 / 1000) instead of 0.25% (9975 / 10000)"
+  - "Dividing before multiplying, which throws away precision"
+  - "Forgetting the + 1 in getAmountIn, so the quoted input buys one unit less than promised"
+  - "Walking the path forwards in getAmountsIn instead of from the last hop back to the first"
+tags:
+  - bnb
+  - solidity
+  - defi
+  - amm
+  - pancakeswap
+  - constant-product
+  - math
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/SwapQuoter.sol
+  editable_files:
+    - src/SwapQuoter.sol
+  readonly_files:
+    - test/SwapQuoter.t.sol
+tests:
+  public_suite: evaluation/public/SwapQuoter.t.sol
+  hidden_suite: evaluation/hidden/SwapQuoterHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Fee first, then the curve
+    content: "Only 99.75% of what you pay in takes part in the swap. Work with `amountInWithFee = amountIn * 9975` and keep everything else multiplied by 10000 so you never need a decimal number."
+  - order: 2
+    title: Round for the pool
+    content: "Solidity division rounds down. That is right for `getAmountOut` (the trader gets slightly less). For `getAmountIn` the trader must pay slightly more, so add 1 after the division."
+  - order: 3
+    title: Paths are just a loop
+    content: "`getAmountsOut` feeds the output of hop i into hop i + 1. `getAmountsIn` starts from the last element and walks backwards: the input needed for hop i is the output required from hop i - 1."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BNB Smart Chain Developer Quick Guide"
+    url: https://docs.bnbchain.org/bnb-smart-chain/developers/quick-guide/
+    source: BNB Chain Docs
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+  - title: "Solidity Docs: Division and rounding of integers"
+    url: https://docs.soliditylang.org/en/v0.8.28/types.html#division
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

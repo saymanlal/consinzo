@@ -1,0 +1,76 @@
+id: liquidity-token-locker-bnb
+slug: liquidity-token-locker-bnb
+title: "Liquidity Locker: Lock Pool Tokens Until a Date"
+description: "Build the liquidity locker BNB Chain projects use to prove their pool tokens cannot be pulled early: lock BEP-20 tokens until a date, extend or hand over the lock, and withdraw only after it expires, even for tokens that charge a transfer fee."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: normal
+category: defi-engineering
+estimated_minutes: 50
+learning_objectives:
+  - "Pull BEP-20 tokens into a contract with approve plus transferFrom, and send them back with transfer."
+  - "Record the amount actually received by comparing balances, so fee-on-transfer tokens cannot break accounting."
+  - "Enforce time locks with block.timestamp and allow them to move only in the safe direction (later)."
+  - "Keep many independent positions in one contract with per-lock ownership."
+common_mistakes:
+  - "Recording the requested amount instead of the received amount, so withdrawing a fee token fails or eats into other users' locks."
+  - "Allowing extendLock to set an earlier time, which turns a 'lock' into an instant unlock."
+  - "Forgetting to mark a lock as withdrawn before transferring, so it can be withdrawn again."
+tags:
+  - bnb
+  - solidity
+  - bep20
+  - liquidity
+  - timelock
+  - defi
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/LiquidityLocker.sol
+  editable_files:
+    - src/LiquidityLocker.sol
+  readonly_files:
+    - test/LiquidityLocker.t.sol
+tests:
+  public_suite: evaluation/public/LiquidityLocker.t.sol
+  hidden_suite: evaluation/hidden/LiquidityLockerHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 300000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Measure, do not trust
+    content: "Read IBEP20(token).balanceOf(address(this)) before and after pulling the tokens. The difference is what you really hold for this lock."
+  - order: 2
+    title: One helper for the common checks
+    content: "extendLock, transferLockOwnership and withdraw all need 'caller is the lock owner' and 'lock not withdrawn yet'. A small private view function returning `Lock storage` keeps these checks in one place."
+  - order: 3
+    title: Locks only move forward
+    content: "A new unlock time is only valid if it is strictly greater than the current one."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BNB Smart Chain Developer Quick Guide"
+    url: https://docs.bnbchain.org/bnb-smart-chain/developers/quick-guide/
+    source: BNB Chain Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity Security Considerations"
+    url: https://docs.soliditylang.org/en/latest/security-considerations.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false
