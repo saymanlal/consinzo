@@ -12,7 +12,7 @@ import {
 import { AbiCoder, Interface, SigningKey, keccak256, toUtf8Bytes } from "ethers";
 import type { PublicTestResult } from "@consinzo/execution-sdk";
 import type { ProjectFile } from "@consinzo/shared";
-import { compileSolidityProject, type CompiledContractArtifact } from "./compiler";
+import { compileSolidityProjectAsync, type CompiledContractArtifact } from "./compiler";
 
 // Foundry/HEVM cheatcode precompile: address(uint160(uint256(keccak256("hevm cheat code"))))
 const VM_PRECOMPILE_HEX = "0x7109709ecfa91a80626ff3989d68f67f5b1dd12d";
@@ -422,7 +422,7 @@ export async function runSolidityTestsInEvm(
 ) {
   const startedAt = Date.now();
   const timeoutMs = options.timeoutMs ?? 15_000;
-  const compilation = compileSolidityProject(files);
+  const compilation = await compileSolidityProjectAsync(files);
 
   if (!compilation.compiled) {
     return {

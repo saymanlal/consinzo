@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import solc from "solc";
 import type { CompilerDiagnostic } from "@consinzo/execution-sdk";
 import type { ProjectFile } from "@consinzo/shared";
+import { compileInPool, resolveProjectImport } from "./compile-pool";
 import { FORGE_STD_TEST_SOL, FORGE_STD_VM_SOL } from "./sol-stdlib";
 
 export interface CompiledContractArtifact {
@@ -61,7 +62,7 @@ function projectKey(fileMap: Map<string, string>): string {
   return hash.digest("hex");
 }
 
-export function compileSolidityProject(files: ProjectFile[]): SolcCompilationOutput {
+function toFileMap(files: ProjectFile[]): Map<string, string> {
   const fileMap = new Map<string, string>();
   for (const f of files) {
     const normalized = f.path.replaceAll("\\", "/").replace(/^\.\//, "");
@@ -69,25 +70,67 @@ export function compileSolidityProject(files: ProjectFile[]): SolcCompilationOut
       fileMap.set(normalized, f.content);
     }
   }
+  return fileMap;
+}
 
-  const key = projectKey(fileMap);
+function readCache(key: string): SolcCompilationOutput | null {
   const cached = compileCache.get(key);
-  if (cached) {
-    // Refresh its position so the most used projects stay cached.
-    compileCache.delete(key);
-    compileCache.set(key, cached);
-    return structuredClone(cached);
-  }
-  const output = compileSolidityFileMap(fileMap);
+  if (!cached) return null;
+  // Refresh its position so the most used projects stay cached.
+  compileCache.delete(key);
+  compileCache.set(key, cached);
+  return structuredClone(cached);
+}
+
+function writeCache(key: string, output: SolcCompilationOutput) {
   if (compileCache.size >= COMPILE_CACHE_MAX) {
     compileCache.delete(compileCache.keys().next().value as string);
   }
   compileCache.set(key, output);
+}
+
+/** Compiles on the calling thread. Kept for scripts and tests; servers use the async form. */
+export function compileSolidityProject(files: ProjectFile[]): SolcCompilationOutput {
+  const fileMap = toFileMap(files);
+  const key = projectKey(fileMap);
+  const cached = readCache(key);
+  if (cached) return cached;
+  const input = buildSolcInput(fileMap);
+  const output = parseSolcOutput(compileOnThisThread(input, fileMap), fileMap);
+  writeCache(key, output);
   return structuredClone(output);
 }
 
-function compileSolidityFileMap(fileMap: Map<string, string>): SolcCompilationOutput {
+/** Identical projects being compiled at the same moment share one compile. */
+const inFlight = new Map<string, Promise<SolcCompilationOutput>>();
 
+/**
+ * Compiles without blocking the server: the work runs on a worker thread when the pool is
+ * available, and on the calling thread otherwise. Results are cached either way.
+ */
+export async function compileSolidityProjectAsync(
+  files: ProjectFile[]
+): Promise<SolcCompilationOutput> {
+  const fileMap = toFileMap(files);
+  const key = projectKey(fileMap);
+  const cached = readCache(key);
+  if (cached) return cached;
+
+  let pending = inFlight.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const input = buildSolcInput(fileMap);
+      const raw = (await compileInPool(input, fileMap)) ?? compileOnThisThread(input, fileMap);
+      const output = parseSolcOutput(raw, fileMap);
+      writeCache(key, output);
+      return output;
+    })().finally(() => inFlight.delete(key));
+    inFlight.set(key, pending);
+  }
+  return structuredClone(await pending);
+}
+
+function buildSolcInput(fileMap: Map<string, string>): string {
   // Inject Foundry-compatible stdlib shims if not overridden
   if (!fileMap.has("forge-std/Vm.sol")) {
     fileMap.set("forge-std/Vm.sol", FORGE_STD_VM_SOL);
@@ -104,7 +147,7 @@ function compileSolidityFileMap(fileMap: Map<string, string>): SolcCompilationOu
     }
   }
 
-  const input = {
+  return JSON.stringify({
     language: "Solidity",
     sources,
     settings: {
@@ -116,33 +159,16 @@ function compileSolidityFileMap(fileMap: Map<string, string>): SolcCompilationOu
         },
       },
     },
-  };
-
-  const rawOutput = solc.compile(JSON.stringify(input), {
-    import: (importPath: string) => {
-      const normalized = importPath.replaceAll("\\", "/").replace(/^\.\//, "");
-      if (fileMap.has(normalized)) {
-        return { contents: fileMap.get(normalized)! };
-      }
-      // Resolve relative imports like "../src/Token.sol", "evaluation/src/Token.sol", or "./Vm.sol"
-      const srcSuffix = normalized.includes("/src/") ? `src/${normalized.split("/src/").pop()}` : "";
-      const testSuffix = normalized.includes("/test/") ? `test/${normalized.split("/test/").pop()}` : "";
-      for (const candidate of [
-        normalized.replace(/^(\.\.\/)+/, ""),
-        normalized.replace(/^\.\//, "forge-std/"),
-        srcSuffix,
-        testSuffix,
-        `src/${normalized}`,
-        `test/${normalized}`,
-      ]) {
-        if (candidate && fileMap.has(candidate)) {
-          return { contents: fileMap.get(candidate)! };
-        }
-      }
-      return { error: `File not found in project workspace: ${importPath}` };
-    },
   });
+}
 
+function compileOnThisThread(input: string, fileMap: Map<string, string>): string {
+  return solc.compile(input, {
+    import: (importPath: string) => resolveProjectImport(fileMap, importPath),
+  });
+}
+
+function parseSolcOutput(rawOutput: string, fileMap: Map<string, string>): SolcCompilationOutput {
   const parsed = JSON.parse(rawOutput) as {
     errors?: SolcRawError[];
     contracts?: Record<
