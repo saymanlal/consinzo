@@ -1,0 +1,69 @@
+id: ps-leap-year
+slug: ps-leap-year
+title: "Leap Year"
+description: "Combine three divisibility rules into one condition. A pure logic problem: no blockchain knowledge needed."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: universal
+canonical_id: ps-leap-year
+estimated_minutes: 10
+learning_objectives:
+  - "Combine three divisibility rules into one condition."
+  - "Practise Solidity syntax on a small, well-defined problem"
+prerequisites: []
+common_mistakes:
+  - "Passing the public examples but missing edge cases such as empty input, zero or a single element"
+language_variants:
+  - language: TypeScript
+    ecosystem: near
+    slug: ps-leap-year-near
+    label: "TypeScript (NEAR)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - "problem-solving"
+  - "beginner"
+  - "conditionals"
+  - "modulo"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/LeapYear.sol
+  editable_files:
+    - src/LeapYear.sol
+  readonly_files:
+    - test/LeapYear.t.sol
+tests:
+  public_suite: evaluation/public/LeapYear.t.sol
+  hidden_suite: evaluation/hidden/LeapYearHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 3000000
+  weights:
+    functional_correctness: 60
+    security_invariants: 30
+    efficiency: 5
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "Check the 400 rule first, then the 100 rule, then the 4 rule."
+  - order: 2
+    title: "Hint 2"
+    content: "In one line: divisible by 4 and (not divisible by 100 or divisible by 400)."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

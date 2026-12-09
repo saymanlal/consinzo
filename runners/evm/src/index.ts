@@ -4,11 +4,12 @@ import type {
 } from "@consinzo/execution-sdk";
 import { sanitizeLogs } from "@consinzo/runner-common";
 import type { ExecutionMode, ProjectFile } from "@consinzo/shared";
-import { compileSolidityProject } from "./compiler";
+import { compileSolidityProjectAsync } from "./compiler";
 import { runSolidityTestsInEvm } from "./evm-runner";
 import { detectFoundryToolchain, runWithNativeForge } from "./foundry-cli";
 
-export { compileSolidityProject } from "./compiler";
+export { compileSolidityProject, compileSolidityProjectAsync } from "./compiler";
+export { compilePoolStats, shutdownCompilePool } from "./compile-pool";
 export { runSolidityTestsInEvm } from "./evm-runner";
 export { detectFoundryToolchain, runWithNativeForge } from "./foundry-cli";
 
@@ -17,7 +18,7 @@ export class EvmRunner implements EcosystemRunner {
   public readonly supportedModes: ExecutionMode[] = ["browser-worker", "local-cli"];
 
   async compile(files: ProjectFile[]) {
-    const res = compileSolidityProject(files);
+    const res = await compileSolidityProjectAsync(files);
     return {
       compiled: res.compiled,
       compilerVersion: res.compilerVersion,

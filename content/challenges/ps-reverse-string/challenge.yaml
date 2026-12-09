@@ -1,0 +1,69 @@
+id: ps-reverse-string
+slug: ps-reverse-string
+title: "Reverse a String"
+description: "Return a piece of text written backwards. A pure logic problem: no blockchain knowledge needed."
+ecosystem: ethereum-evm
+language: Solidity
+challenge_model: universal
+canonical_id: ps-reverse-string
+estimated_minutes: 15
+learning_objectives:
+  - "Return a piece of text written backwards."
+  - "Practise Solidity syntax on a small, well-defined problem"
+prerequisites: []
+common_mistakes:
+  - "Passing the public examples but missing edge cases such as empty input, zero or a single element"
+language_variants:
+  - language: TypeScript
+    ecosystem: near
+    slug: ps-reverse-string-near
+    label: "TypeScript (NEAR)"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - "problem-solving"
+  - "beginner"
+  - "strings"
+  - "two-pointers"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/ReverseString.sol
+  editable_files:
+    - src/ReverseString.sol
+  readonly_files:
+    - test/ReverseString.t.sol
+tests:
+  public_suite: evaluation/public/ReverseString.t.sol
+  hidden_suite: evaluation/hidden/ReverseStringHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 3000000
+  weights:
+    functional_correctness: 60
+    security_invariants: 30
+    efficiency: 5
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Hint 1"
+    content: "The character at index i goes to index length - 1 - i."
+  - order: 2
+    title: "Hint 2"
+    content: "In Solidity work on `bytes(text)` and build a new `bytes` value of the same length, then convert it back with `string(...)`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity 0.8.28 Language Documentation"
+    url: "https://docs.soliditylang.org/en/v0.8.28/"
+    source: "Solidity Documentation"
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: false

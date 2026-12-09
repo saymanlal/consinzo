@@ -12,7 +12,7 @@ import {
 import { AbiCoder, Interface, SigningKey, keccak256, toUtf8Bytes } from "ethers";
 import type { PublicTestResult } from "@consinzo/execution-sdk";
 import type { ProjectFile } from "@consinzo/shared";
-import { compileSolidityProject, type CompiledContractArtifact } from "./compiler";
+import { compileSolidityProjectAsync, type CompiledContractArtifact } from "./compiler";
 
 // Foundry/HEVM cheatcode precompile: address(uint160(uint256(keccak256("hevm cheat code"))))
 const VM_PRECOMPILE_HEX = "0x7109709ecfa91a80626ff3989d68f67f5b1dd12d";
@@ -154,14 +154,24 @@ async function runSingleTestFunction(
         } else if (sel === SEL_STOP_PRANK) {
           state.persistentPrank = undefined;
           state.nextPrank = undefined;
-        } else if (sel === SEL_EXPECT_REVERT_0) {
-          state.expectRevert = { armed: true };
-        } else if (sel === SEL_EXPECT_REVERT_B4) {
-          const [b4] = abiCoder.decode(["bytes4"], argsHex);
-          state.expectRevert = { armed: true, expectedBytes: hexToBytes(b4 as `0x${string}`) };
-        } else if (sel === SEL_EXPECT_REVERT_BYTES) {
-          const [raw] = abiCoder.decode(["bytes"], argsHex);
-          state.expectRevert = { armed: true, expectedBytes: hexToBytes(raw as `0x${string}`) };
+        } else if (
+          sel === SEL_EXPECT_REVERT_0 ||
+          sel === SEL_EXPECT_REVERT_B4 ||
+          sel === SEL_EXPECT_REVERT_BYTES
+        ) {
+          // An earlier expectation that already failed stays failed: arming a new one must
+          // not erase it, or a test with two expectRevert calls could pass wrongly.
+          if (!state.expectRevert?.failedReason) {
+            if (sel === SEL_EXPECT_REVERT_0) {
+              state.expectRevert = { armed: true };
+            } else if (sel === SEL_EXPECT_REVERT_B4) {
+              const [b4] = abiCoder.decode(["bytes4"], argsHex);
+              state.expectRevert = { armed: true, expectedBytes: hexToBytes(b4 as `0x${string}`) };
+            } else {
+              const [raw] = abiCoder.decode(["bytes"], argsHex);
+              state.expectRevert = { armed: true, expectedBytes: hexToBytes(raw as `0x${string}`) };
+            }
+          }
         } else if (sel === SEL_ADDR) {
           const [pk] = abiCoder.decode(["uint256"], argsHex);
           const pkHex = `0x${BigInt(pk).toString(16).padStart(64, "0")}`;
@@ -412,7 +422,7 @@ export async function runSolidityTestsInEvm(
 ) {
   const startedAt = Date.now();
   const timeoutMs = options.timeoutMs ?? 15_000;
-  const compilation = compileSolidityProject(files);
+  const compilation = await compileSolidityProjectAsync(files);
 
   if (!compilation.compiled) {
     return {
