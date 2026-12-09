@@ -54,7 +54,7 @@ export function getServerEnv() {
     dataDir: process.env.CONSINZO_DATA_DIR || ".data",
     enableLocalEvmRunner: process.env.CONSINZO_ENABLE_LOCAL_EVM_RUNNER !== "false",
     enableRemoteActionsEval: process.env.CONSINZO_ENABLE_REMOTE_ACTIONS_EVAL === "true",
-    maxSubmissionsPerHour: Number(process.env.CONSINZO_MAX_SUBMISSIONS_PER_HOUR || 20),
+    maxSubmissionsPerHour: Number(process.env.CONSINZO_MAX_SUBMISSIONS_PER_HOUR || 60),
     executionTimeoutMs: Number(process.env.CONSINZO_EXECUTION_TIMEOUT_MS || 15000),
   };
 }
