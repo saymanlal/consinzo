@@ -1498,7 +1498,7 @@ export async function getUserDashboardState(userId: string): Promise<{
       await Promise.all([
         supabase
           .from("challenge_unlocks")
-          .select("solution_unlocked, unlocked_at, challenges(slug)")
+          .select("solution_unlocked, unlocked_reason, unlocked_at, challenges(slug)")
           .eq("user_id", userId),
         supabase
           .from("user_achievements")
@@ -1524,7 +1524,11 @@ export async function getUserDashboardState(userId: string): Promise<{
         return {
           userId,
           challengeSlug: chal?.slug ?? "",
-          passed: Boolean(r.solution_unlocked),
+          // A solution opened with a credit or after three tries is open, not solved.
+          passed:
+            Boolean(r.solution_unlocked) &&
+            r.unlocked_reason !== "credit" &&
+            r.unlocked_reason !== "after_3_attempts",
           attempts: 1,
           bestScore: 0,
           solutionUnlocked: Boolean(r.solution_unlocked),
