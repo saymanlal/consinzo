@@ -199,14 +199,32 @@ function executeNearTestSuite(
   for (const filePath of transpiledModules.keys()) {
     if (!filePath.startsWith(testFilePrefix)) continue;
     moduleCache.clear();
-    const testExports = loadModule(filePath, filePath);
     const contractName = filePath.split("/").pop()?.replace(/\.(t\.)?(ts|js)$/, "") ?? "NearTest";
+    let testExports: Record<string, unknown>;
+    try {
+      testExports = loadModule(filePath, filePath);
+    } catch (err) {
+      // Code that fails while it loads (a missing import, an error or an endless loop at the
+      // top of a file) is the author's mistake to fix, so it is reported as a failed test
+      // with the reason instead of crashing the whole run.
+      const message = err instanceof Error ? err.message : String(err);
+      results.push({
+        name: "load",
+        contract: contractName,
+        passed: false,
+        durationMs: 0,
+        reason: `The code could not be loaded: ${message}`,
+      });
+      continue;
+    }
 
     for (const [fnName, fn] of Object.entries(testExports)) {
       if (!fnName.startsWith("test") || typeof fn !== "function") continue;
       const started = Date.now();
       try {
-        (fn as () => void)();
+        // Called through the VM so the time limit also covers the test body: an endless loop
+        // inside a contract method is stopped instead of freezing the server.
+        new vm.Script("run()").runInNewContext({ run: fn }, { timeout: timeoutMs });
         results.push({
           name: fnName,
           contract: contractName,
