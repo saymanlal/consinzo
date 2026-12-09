@@ -1,0 +1,79 @@
+id: launchpad-overflow-sale-bnb
+slug: launchpad-overflow-sale-bnb
+title: "Launchpad Token Sale with the Overflow Method"
+description: "Build a launchpad sale for BNB Smart Chain where buyers commit BNB during a time window. When more BNB arrives than the project wants to raise, every buyer receives tokens in proportion to their commitment and gets the unused BNB back. You write the deposit, allocation, claim and owner withdrawal logic."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: intermediate
+category: defi-engineering
+tags:
+  - bnb
+  - bep20
+  - solidity
+  - launchpad
+  - ido
+  - token-sale
+  - pro-rata
+  - defi
+estimated_minutes: 60
+learning_objectives:
+  - "Run a sale in phases with block.timestamp: before, during and after the sale window"
+  - "Compute pro-rata token allocations and refunds with integer math"
+  - "Choose a rounding direction so the contract can always pay everyone"
+  - "Send tokens and BNB safely by updating state before external calls"
+common_mistakes:
+  - "Computing the refund as `committed - used` with a rounded-down `used`, which rounds refunds up and can leave the last claimer unpaid"
+  - "Dividing before multiplying, which throws away precision"
+  - "Marking a claim as done after sending BNB, which lets a contract claim again from its receive function"
+  - "Letting the owner withdraw every BNB in the contract, including the buyers' refunds"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/OverflowSale.sol
+  editable_files:
+    - src/OverflowSale.sol
+  readonly_files:
+    - test/OverflowSale.t.sol
+tests:
+  public_suite: evaluation/public/OverflowSale.t.sol
+  hidden_suite: evaluation/hidden/OverflowSaleHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Two cases, one question
+    content: "Ask whether `totalCommitted` is greater than `raiseTarget`. If not, every BNB is used at the fixed price `tokensForSale / raiseTarget` and nobody gets a refund. If it is, share `tokensForSale` by `committed[user] / totalCommitted`."
+  - order: 2
+    title: Round in favour of the contract
+    content: "Compute the refund directly as `committed[user] * (totalCommitted - raiseTarget) / totalCommitted`. Integer division rounds it down, so all refunds together are never more than the overflow, and the owner can safely take the full `raiseTarget`."
+  - order: 3
+    title: Mark first, pay second
+    content: "In `claim`, set `claimed[msg.sender] = true` before any transfer. The BNB refund runs code in the receiver. If the receiver calls `claim` again at that moment, it must already see `AlreadyClaimed()`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-09"
+  - title: "Solidity Docs: Security Considerations (Checks-Effects-Interactions)"
+    url: https://docs.soliditylang.org/en/v0.8.28/security-considerations.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

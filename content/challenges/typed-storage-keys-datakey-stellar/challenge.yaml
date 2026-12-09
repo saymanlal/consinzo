@@ -1,0 +1,74 @@
+id: typed-storage-keys-datakey-stellar
+slug: typed-storage-keys-datakey-stellar
+title: "Use a DataKey Enum for Storage Keys"
+description: "Define a DataKey enum with #[contracttype] and use its variants as storage keys for a small profile contract that saves a name and an age."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 20
+learning_objectives:
+  - "Define a custom storage key type with `#[contracttype]`"
+  - "Store two different values under two different enum keys"
+  - "Return a sensible default for each value when it has not been set"
+common_mistakes:
+  - "Leaving out `#[contracttype]`, so the enum cannot be used as a storage key"
+  - "Mixing the keys up, for example saving the name under `DataKey::Age`"
+  - "Building the default name with a plain Rust `&str` instead of `String::from_str(&env, ...)`"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - stellar
+  - soroban
+  - rust
+  - storage
+  - contracttype
+  - enum
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/ProfileTest.ts
+tests:
+  public_suite: evaluation/public/ProfileTest.ts
+  hidden_suite: evaluation/hidden/ProfileHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Shape of the enum"
+    content: "The enum has two variants with no data inside them. Put `#[contracttype]` on the line above `pub enum DataKey`."
+  - order: 2
+    title: "One write per value"
+    content: "`set_profile` makes two separate `set` calls. Each call uses its own variant, written as `&DataKey::Name` or `&DataKey::Age`."
+  - order: 3
+    title: "A default that needs env"
+    content: "A Soroban `String` is created with `String::from_str(&env, \"text\")`. Use that to build the fallback inside `unwrap_or` or `unwrap_or_else`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Custom Types Example Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/custom-types
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "soroban-sdk: contracttype attribute"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/attr.contracttype.html
+    source: "docs.rs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

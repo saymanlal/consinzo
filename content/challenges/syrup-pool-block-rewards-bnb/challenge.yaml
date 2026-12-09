@@ -1,0 +1,78 @@
+id: syrup-pool-block-rewards-bnb
+slug: syrup-pool-block-rewards-bnb
+title: "Syrup Pool: Stake One Token, Earn Another per Block"
+description: "Build a PancakeSwap-style syrup pool for BNB Chain: users stake one BEP-20 token and earn a second token that is released at a fixed rate every block and shared by stake, using the accumulated-reward-per-share pattern."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: intermediate
+category: defi-engineering
+tags:
+  - bnb
+  - solidity
+  - bep20
+  - staking
+  - yield-farming
+  - reward-accounting
+  - defi
+estimated_minutes: 80
+learning_objectives:
+  - "Share a per-block reward among stakers without looping over them"
+  - "Use accRewardPerShare and rewardDebt so that a late joiner earns nothing from the past"
+  - "Limit rewards to a start and end block and handle blocks with no stakers"
+  - "Offer an emergency exit that returns the stake without touching reward maths"
+common_mistakes:
+  - "Changing a user's stake before paying their pending rewards, which pays the old blocks at the new stake"
+  - "Forgetting to reset rewardDebt after a deposit or withdrawal, so rewards are paid twice"
+  - "Counting blocks after endBlock, which promises more tokens than the pool holds"
+  - "Dividing by totalStaked when it is zero"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/SyrupPool.sol
+  editable_files:
+    - src/SyrupPool.sol
+  readonly_files:
+    - test/SyrupPool.t.sol
+tests:
+  public_suite: evaluation/public/SyrupPool.t.sol
+  hidden_suite: evaluation/hidden/SyrupPoolHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 450000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: One number for the whole pool
+    content: "`accRewardPerShare` answers one question: how many reward tokens has a single staked token earned since the pool began? Each update adds `blocks * rewardPerBlock * PRECISION / totalStaked` to it. Skip the division when nobody is staked."
+  - order: 2
+    title: What rewardDebt means
+    content: "A user's total entitlement is `amount * accRewardPerShare / PRECISION`. `rewardDebt` is the part of that figure they must not be paid: rewards from before they joined, or rewards they already collected. Pending is the difference."
+  - order: 3
+    title: Always the same order
+    content: "In `deposit` and `withdraw`: update the pool, pay pending rewards using the old stake, change the stake, then set `rewardDebt` from the new stake. Mixing up that order is the usual source of wrong payouts."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-07"
+  - title: "Solidity Docs: Block and transaction properties"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html#block-and-transaction-properties
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

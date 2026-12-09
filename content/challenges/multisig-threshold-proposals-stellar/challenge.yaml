@@ -1,0 +1,82 @@
+id: multisig-threshold-proposals-stellar
+slug: multisig-threshold-proposals-stellar
+title: "Build a Threshold Multisig with Proposals"
+description: "Build the core of a multisig treasury on Soroban. Signers propose token payments, approve them one by one, and a payment can only be executed once the number of distinct approvals reaches the threshold."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 60
+learning_objectives:
+  - "Model a proposal as a `#[contracttype]` struct and store one per id in persistent storage"
+  - "Combine require_auth with a membership check so that only known signers can act"
+  - "Count distinct approvals and prevent one signer from approving twice"
+  - "Enforce a threshold and mark a proposal executed before sending tokens, so it can never be paid twice"
+common_mistakes:
+  - "Calling require_auth but never checking that the address is in the signer list, so any account can approve"
+  - "Letting one signer approve the same proposal several times until the threshold is reached"
+  - "Comparing approvals with `<=` so a proposal with exactly `threshold` approvals is rejected"
+  - "Sending the tokens before the proposal is marked executed and saved, or never marking it at all"
+difficulty: intermediate
+category: smart-contract-engineering
+tags:
+  - stellar
+  - soroban
+  - rust
+  - multisig
+  - governance
+  - require-auth
+  - persistent-storage
+  - access-control
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/MultisigTest.ts
+tests:
+  public_suite: evaluation/public/MultisigTest.ts
+  hidden_suite: evaluation/hidden/MultisigHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 250
+  weights:
+    functional_correctness: 55
+    security_invariants: 30
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Two checks for every signer action
+    content: "`propose` and `approve` both start the same way: `x.require_auth();` proves the address signed, then `require_signer(&env, &x);` proves the address is on the signer list. You need both, in that order."
+  - order: 2
+    title: Load, check, change, save
+    content: "In `approve`, load the proposal with `let mut proposal = read_proposal(&env, proposal_id);`. Panic if `proposal.executed`, panic if `proposal.approvals.contains(&signer)`, then `proposal.approvals.push_back(signer)` and save with `write_proposal`."
+  - order: 3
+    title: Execute in a safe order
+    content: "In `execute`: reject an executed proposal, compare `proposal.approvals.len() < threshold` and panic with `not enough approvals`, set `proposal.executed = true`, save it, and only then call `token_client(&env).transfer(&env.current_contract_address(), &proposal.to, &proposal.amount)`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Auth example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/auth
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "Stellar Docs: Custom types example contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/custom-types
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+  - title: "soroban-sdk: Vec"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/struct.Vec.html
+    source: "docs.rs"
+    version: "21.x"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,78 @@
+id: multi-pool-yield-farm-bnb
+slug: multi-pool-yield-farm-bnb
+title: "Multi-Pool Yield Farm with Allocation Points"
+description: "Build a MasterChef-style yield farm like the ones behind BNB Chain DEXes: several staking pools share one per-block stream of reward tokens by allocation points, and every staker earns in proportion to their stake without the contract ever looping over users."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: hard
+category: defi-engineering
+estimated_minutes: 90
+learning_objectives:
+  - "Distribute per-block rewards to any number of stakers in constant gas with an accumulated reward-per-share value"
+  - "Use a reward debt so users are paid only for the blocks they were staked"
+  - "Split one reward stream across several pools with allocation points"
+  - "Settle every pool before changing weights so past blocks are paid at the old rate"
+common_mistakes:
+  - "Changing totalAllocPoint without updating all pools first, which rewrites rewards for blocks that already passed"
+  - "Forgetting to reset rewardDebt after the staked amount changes, so rewards are paid twice or lost"
+  - "Dividing before multiplying by PRECISION, which rounds small rewards down to zero"
+  - "Paying rewards inside emergencyWithdraw, which traps stakes when the farm runs out of reward tokens"
+tags:
+  - bnb
+  - solidity
+  - bep20
+  - defi
+  - yield-farming
+  - staking
+  - masterchef
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/MultiPoolFarm.sol
+  editable_files:
+    - src/MultiPoolFarm.sol
+  readonly_files:
+    - test/MultiPoolFarm.t.sol
+tests:
+  public_suite: evaluation/public/MultiPoolFarm.t.sol
+  hidden_suite: evaluation/hidden/MultiPoolFarmHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 400000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: One number per pool
+    content: "Never loop over stakers. Keep `accRewardPerShare`: the total reward one staked token has earned since the pool started, scaled by PRECISION. In `updatePool` add `reward * PRECISION / totalStaked` for the blocks that passed."
+  - order: 2
+    title: Reward debt
+    content: "A user's pending reward is `amount * accRewardPerShare / PRECISION - rewardDebt`. Every time `amount` changes or a reward is paid, set `rewardDebt = amount * accRewardPerShare / PRECISION` using the new amount."
+  - order: 3
+    title: Settle before you change weights
+    content: "`addPool` and `setAllocPoint` change how future rewards are split. Call `updateAllPools()` before touching `totalAllocPoint`, otherwise the new weights are applied to blocks that are already in the past."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BNB Smart Chain Developer Quick Guide"
+    url: https://docs.bnbchain.org/bnb-smart-chain/developers/quick-guide/
+    source: BNB Chain Docs
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+  - title: "Solidity Docs: Block and Transaction Properties"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html#block-and-transaction-properties
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

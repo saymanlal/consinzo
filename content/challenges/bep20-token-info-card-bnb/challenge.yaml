@@ -1,0 +1,74 @@
+id: bep20-token-info-card-bnb
+slug: bep20-token-info-card-bnb
+title: "Token Info Card: Name, Symbol, Decimals and Owner"
+description: "Build the read-only metadata half of a BEP-20 token on BNB Smart Chain: name, symbol, decimals, total supply and the BEP-20 specific getOwner()."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: token-standards
+estimated_minutes: 20
+learning_objectives:
+  - "Store constructor arguments in state variables and return them from view functions."
+  - "Know the BEP-20 metadata functions, including the BNB Chain specific getOwner()."
+  - "Tell the difference between the deployer (msg.sender in the constructor) and the caller of a view function."
+common_mistakes:
+  - "Returning msg.sender from getOwner(), which gives whoever is asking instead of the deployer."
+  - "Returning decimals() as uint256 instead of uint8, which breaks the BEP-20 interface."
+  - "Forgetting to save the deployer in the constructor, so getOwner() returns the zero address."
+tags:
+  - beginner
+  - bnb
+  - bep20
+  - solidity
+  - token-metadata
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/TokenInfo.sol
+  editable_files:
+    - src/TokenInfo.sol
+  readonly_files:
+    - test/TokenInfo.t.sol
+tests:
+  public_suite: evaluation/public/TokenInfo.t.sol
+  hidden_suite: evaluation/hidden/TokenInfoHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Who is msg.sender in the constructor?
+    content: "Inside the constructor, msg.sender is the account that deploys the contract. Save it in `_owner` there, because later msg.sender will be whoever calls."
+  - order: 2
+    title: Decimals never change
+    content: "decimals() does not need storage at all. It can be a pure function that returns the number 18 as a uint8."
+  - order: 3
+    title: Views only read
+    content: "Each view function should simply return the matching private state variable that the constructor filled in."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-07"
+  - title: "Solidity: Contracts (constructors and view functions)"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

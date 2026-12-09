@@ -1,0 +1,76 @@
+id: tip-with-memo-forward-base
+slug: tip-with-memo-forward-base
+title: "Send a Tip with a Message"
+description: "Build a Base tipping contract that forwards ETH straight to a creator with a low-level call, keeps a running total per creator, and emits an event with the fan's message so social apps can index every tip."
+ecosystem: base
+language: Solidity
+language_variants: []
+estimated_minutes: 30
+learning_objectives:
+  - "Write a payable function and read the attached ETH with msg.value"
+  - "Forward ETH with a low-level call and handle a failed transfer"
+  - "Declare and emit an event with indexed fields for offchain indexers"
+  - "Update state before making an external call"
+common_mistakes:
+  - "Using transfer() or send(), whose 2300 gas stipend breaks creators that are smart contract wallets"
+  - "Ignoring the boolean returned by call, so a failed payment looks like a success"
+  - "Forgetting that the contract should hold no ETH after a tip is forwarded"
+difficulty: easy
+category: ecosystem-integrations
+tags:
+  - base
+  - solidity
+  - payable
+  - events
+  - tipping
+  - onchain-social
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/TipWithMemo.sol
+  editable_files:
+    - src/TipWithMemo.sol
+  readonly_files:
+    - test/TipWithMemo.t.sol
+tests:
+  public_suite: evaluation/public/TipWithMemo.t.sol
+  hidden_suite: evaluation/hidden/TipWithMemoHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Validate before you pay
+    content: "Check `msg.value` and the `creator` address at the top of `tip` and revert with the matching custom error. Nothing should be paid or recorded for a bad tip."
+  - order: 2
+    title: Forwarding ETH safely
+    content: "`(bool ok, ) = creator.call{value: msg.value}(\"\");` sends ETH and returns whether it worked. Always check `ok` and revert with `TransferFailed()` when it is false."
+  - order: 3
+    title: Record, then call
+    content: "Update `receivedBy` and emit `Tipped` before the external call. Keeping state changes ahead of calls to other contracts is a habit that prevents reentrancy bugs."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Sending and Receiving Ether"
+    url: https://docs.soliditylang.org/en/v0.8.28/security-considerations.html#sending-and-receiving-ether
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity: Events"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts/events.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

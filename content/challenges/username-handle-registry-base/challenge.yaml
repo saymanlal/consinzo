@@ -1,0 +1,76 @@
+id: username-handle-registry-base
+slug: username-handle-registry-base
+title: "Claim a Unique Username"
+description: "Build a first-come, first-served username registry in the spirit of onchain names on Base: each handle has one owner, each address can hold one handle, and handles must be 3 to 16 bytes long."
+ecosystem: base
+language: Solidity
+language_variants: []
+estimated_minutes: 30
+learning_objectives:
+  - "Use a string as a mapping key and store a string per address"
+  - "Measure a string's length in bytes with bytes(s).length"
+  - "Enforce two-way uniqueness: one owner per handle and one handle per owner"
+  - "Order validation checks and revert with specific custom errors"
+common_mistakes:
+  - "Checking only that the handle is free and forgetting that the caller may already own another handle"
+  - "Treating string length as a character count; Solidity measures bytes, so accented letters and emoji count as more than one"
+  - "Using >= or <= in the wrong place so that 3- or 16-byte handles are rejected"
+difficulty: easy
+category: smart-contract-engineering
+tags:
+  - base
+  - solidity
+  - strings
+  - registry
+  - onchain-names
+  - custom-errors
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/HandleRegistry.sol
+  editable_files:
+    - src/HandleRegistry.sol
+  readonly_files:
+    - test/HandleRegistry.t.sol
+tests:
+  public_suite: evaluation/public/HandleRegistry.t.sol
+  hidden_suite: evaluation/hidden/HandleRegistryHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Length is counted in bytes
+    content: "Convert the string with `bytes(handle).length` to get its size. Compare it with `MIN_LENGTH` and `MAX_LENGTH`; both ends are allowed."
+  - order: 2
+    title: Two questions before saving
+    content: "Is someone already the owner of this handle? Does the caller already have a handle? An unclaimed handle maps to `address(0)`, and an address with no handle maps to an empty string."
+  - order: 3
+    title: Save both directions
+    content: "A successful claim must update both lookups, so `ownerOf` and `handleOf` always agree with each other."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Mapping Types"
+    url: https://docs.soliditylang.org/en/v0.8.28/types.html#mapping-types
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity: Errors and the Revert Statement"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts/errors.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

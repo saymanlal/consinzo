@@ -1,0 +1,76 @@
+id: fee-token-staking-accounting-bug-bnb
+slug: fee-token-staking-accounting-bug-bnb
+title: "Fix a Staking Vault That Miscounts Fee-on-Transfer Tokens"
+description: "StakingVault credits each user with the amount they asked to stake. Many BEP-20 tokens on BNB Smart Chain take a fee on every transfer, so the vault receives less than it records and early leavers are paid with other users' tokens. Patch the vault so it only credits what actually arrived."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: normal
+category: security-engineering
+tags:
+  - bnb
+  - bep20
+  - solidity
+  - patch
+  - fee-on-transfer
+  - staking
+  - accounting
+estimated_minutes: 35
+learning_objectives:
+  - "Explain why the amount passed to transferFrom is not always the amount that arrives"
+  - "Measure a deposit with the balance before and after the transfer"
+  - "State and keep the solvency invariant: the vault holds at least the sum of all stakes"
+common_mistakes:
+  - "Hard-coding the token's fee rate in the vault instead of measuring the balance change"
+  - "Reading the balance after the transfer only, which counts tokens that were already in the vault"
+  - "Updating `stakedOf` with the received amount but `totalStaked` with the requested amount"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/StakingVault.sol
+  editable_files:
+    - src/StakingVault.sol
+  readonly_files:
+    - test/StakingVault.t.sol
+tests:
+  public_suite: evaluation/public/StakingVault.t.sol
+  hidden_suite: evaluation/hidden/StakingVaultHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 50
+    security_invariants: 35
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Two numbers that should match
+    content: "After a stake of 1000 with a 10% fee token, compare `stakedOf(user)` with `token.balanceOf(vault)`. The vault promises 1000 and holds 900. Find the line that creates that promise."
+  - order: 2
+    title: Measure, do not assume
+    content: "Read `token.balanceOf(address(this))` before `transferFrom` and again after it. The difference is what arrived. Credit that difference to the user and to `totalStaked`, and return it."
+  - order: 3
+    title: Nothing arrived
+    content: "If the difference is 0, the user gave the vault nothing. Revert with `ZeroAmount()` instead of recording an empty stake."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-09"
+  - title: "Solidity Docs: Security Considerations"
+    url: https://docs.soliditylang.org/en/v0.8.28/security-considerations.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-security
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: true

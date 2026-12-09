@@ -1,0 +1,71 @@
+id: profile-status-message-base
+slug: profile-status-message-base
+title: "Store a Profile Status Onchain"
+description: "Build a tiny onchain-social contract for Base where every wallet keeps one public status line, saved in a mapping and readable by anyone."
+ecosystem: base
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - mapping
+  - strings
+  - onchain-social
+  - base
+  - solidity
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+estimated_minutes: 15
+learning_objectives:
+  - "Store per-wallet data in a mapping(address => string)"
+  - "Use msg.sender to know who is calling a function"
+  - "Read a value back with a view function"
+common_mistakes:
+  - "Saving the status under a fixed key or the user argument instead of msg.sender, so anyone can overwrite another wallet's status"
+  - "Keeping a single shared string variable, so every new status replaces everyone else's"
+starter:
+  entry_file: src/ProfileStatus.sol
+  editable_files:
+    - src/ProfileStatus.sol
+  readonly_files:
+    - test/ProfileStatus.t.sol
+tests:
+  public_suite: evaluation/public/ProfileStatus.t.sol
+  hidden_suite: evaluation/hidden/ProfileStatusHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Who is calling?
+    content: "Inside a function, `msg.sender` is the address that called it. Use it as the key so each wallet can only write its own status."
+  - order: 2
+    title: Mappings start empty
+    content: "Reading a key that was never written returns the default value. For a string that is the empty string, so `statusOf` needs no special case."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Docs: Mapping Types"
+    url: https://docs.soliditylang.org/en/v0.8.28/types.html#mapping-types
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Base Documentation"
+    url: https://docs.base.org/
+    source: Base Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,70 @@
+id: chain-id-network-check-base
+slug: chain-id-network-check-base
+title: "Check Which Network You Are On"
+description: "Build a contract that reads block.chainid so an app can tell whether it is running on Base mainnet (8453), Base Sepolia testnet (84532) or some other network."
+ecosystem: base
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: blockchain-infrastructure
+tags:
+  - beginner
+  - chain-id
+  - networks
+  - base
+  - solidity
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+estimated_minutes: 15
+learning_objectives:
+  - "Read the current network's chain id with block.chainid"
+  - "Know the chain ids of Base mainnet (8453) and Base Sepolia (84532)"
+  - "Separate decision logic into pure functions so it can be tested for any input"
+common_mistakes:
+  - "Swapping the two ids, or using 84531 (an old, retired testnet id) instead of 84532"
+  - "Treating every non-mainnet chain as Base Sepolia instead of returning \"unknown\""
+starter:
+  entry_file: src/NetworkCheck.sol
+  editable_files:
+    - src/NetworkCheck.sol
+  readonly_files:
+    - test/NetworkCheck.t.sol
+tests:
+  public_suite: evaluation/public/NetworkCheck.t.sol
+  hidden_suite: evaluation/hidden/NetworkCheckHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Where is the chain id?
+    content: "Solidity exposes the current network's id as the global `block.chainid`. It is a `uint256`."
+  - order: 2
+    title: Write the logic once
+    content: "Put the comparisons in the `...For(uint256 id)` helpers, then make the live functions call those helpers with `block.chainid`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity Docs: Block and Transaction Properties"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Base Documentation"
+    url: https://docs.base.org/
+    source: Base Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

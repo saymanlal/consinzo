@@ -17,7 +17,7 @@ describe("compile worker pool", () => {
 
   it("gives the same result as compiling on the main thread", async () => {
     const viaPool = await compileSolidityProjectAsync([{ path: "src/Pooled.sol", content: source(7001) }]);
-    expect(compilePoolStats().workers).toBeGreaterThan(0);
+    expect(compilePoolStats().workers ?? 0).toBeGreaterThan(0);
     const direct = compileSolidityProject([{ path: "src/Pooled.sol", content: source(7001, "/* x */") }]);
     expect(viaPool.compiled).toBe(true);
     expect(viaPool.contracts[0]!.contractName).toBe("Pooled");
@@ -57,7 +57,7 @@ contract PooledTest is Test { function testV() public { assertEq(new Pooled().v(
     expect(results.every((r) => r.compiled)).toBe(true);
     expect(results[0]!.contracts[0]!.bytecode).toBe(results[6]!.contracts[0]!.bytecode);
     expect(results[0]!.contracts[0]!.bytecode).not.toBe(results[1]!.contracts[0]!.bytecode);
-    expect(compilePoolStats().workers).toBeLessThanOrEqual(2);
+    expect(compilePoolStats().workers ?? 0).toBeLessThanOrEqual(2);
   });
 
   it("still compiles when the workers have been stopped mid-flight", async () => {
@@ -73,7 +73,7 @@ contract PooledTest is Test { function testV() public { assertEq(new Pooled().v(
     process.env.CONSINZO_COMPILE_WORKERS = "0";
     const out = await compileSolidityProjectAsync([{ path: "src/Pooled.sol", content: source(7300) }]);
     expect(out.compiled).toBe(true);
-    expect(compilePoolStats().workers).toBe(0);
+    expect(compilePoolStats().enabled).toBe(false);
     process.env.CONSINZO_COMPILE_WORKERS = "2";
   });
 });

@@ -242,7 +242,10 @@ export function compileInPool(input: string, fileMap: Map<string, string>): Prom
 
 /** For tests and diagnostics. */
 export function compilePoolStats() {
+  // When the pool is off nothing is looked up, so there is nothing to be unhealthy about.
+  if (poolSize() === 0) return { enabled: false as const };
   return {
+    enabled: true as const,
     size: poolSize(),
     workers: workers.length,
     queued: queue.length,

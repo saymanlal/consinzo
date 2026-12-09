@@ -1,0 +1,74 @@
+id: bnb-tip-jar-ledger-bnb
+slug: bnb-tip-jar-ledger-bnb
+title: "BNB Tip Jar That Remembers Who Tipped"
+description: "Build a tip jar on BNB Smart Chain that accepts small BNB tips through a payable function, rejects empty tips with a custom error and keeps a ledger of how much each supporter gave."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: beginner
+category: programming-fundamentals
+estimated_minutes: 20
+learning_objectives:
+  - "Receive native BNB with a payable function and read the amount from msg.value."
+  - "Keep a per-sender ledger with a mapping and a running total."
+  - "Read a contract's own balance with address(this).balance."
+common_mistakes:
+  - "Forgetting the payable keyword, so any call that sends BNB reverts."
+  - "Setting tipsOf[msg.sender] = msg.value instead of adding to it, which erases earlier tips."
+  - "Accepting zero-value calls, which pollute the ledger with empty entries."
+tags:
+  - beginner
+  - bnb
+  - solidity
+  - payable
+  - payments
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/TipJar.sol
+  editable_files:
+    - src/TipJar.sol
+  readonly_files:
+    - test/TipJar.t.sol
+tests:
+  public_suite: evaluation/public/TipJar.t.sol
+  hidden_suite: evaluation/hidden/TipJarHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 100
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Where the amount lives
+    content: "Inside a payable function, the amount of BNB sent with the call is available in msg.value, measured in wei."
+  - order: 2
+    title: Add, do not overwrite
+    content: "A supporter can tip many times. Use += on both the supporter's entry and the total so earlier tips are kept."
+  - order: 3
+    title: The jar's own balance
+    content: "A contract can read how much BNB it holds through its own address. You do not need to track it yourself."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Units and Globally Available Variables (msg.value, address balance)"
+    url: https://docs.soliditylang.org/en/v0.8.28/units-and-global-variables.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Solidity: Contracts (payable functions and custom errors)"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

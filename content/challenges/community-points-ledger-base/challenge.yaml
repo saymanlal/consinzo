@@ -1,0 +1,76 @@
+id: community-points-ledger-base
+slug: community-points-ledger-base
+title: "A Simple Points Balance Ledger"
+description: "Build the balance ledger behind a Base consumer app's points programme: an issuer awards points, members transfer them to each other, and the total supply always stays correct."
+ecosystem: base
+language: Solidity
+language_variants: []
+estimated_minutes: 30
+learning_objectives:
+  - "Store per-address balances in a mapping and expose them with a public getter"
+  - "Keep a running total that matches the sum of all balances"
+  - "Check a balance before moving value so a transfer cannot overdraw"
+  - "Reject transfers to the zero address"
+common_mistakes:
+  - "Changing totalPoints inside transfer, even though points only move and are not created"
+  - "Writing the receiver's new balance from a value read before the sender was debited, which breaks transfers to yourself"
+  - "Forgetting the issuer check on award, so anyone can mint points"
+difficulty: easy
+category: token-standards
+tags:
+  - base
+  - solidity
+  - balances
+  - mapping
+  - points
+  - token-basics
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/CommunityPoints.sol
+  editable_files:
+    - src/CommunityPoints.sol
+  readonly_files:
+    - test/CommunityPoints.t.sol
+tests:
+  public_suite: evaluation/public/CommunityPoints.t.sol
+  hidden_suite: evaluation/hidden/CommunityPointsHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 200000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Awarding creates points
+    content: "`award` is the only place new points appear, so it is the only function that should raise `totalPoints`. Guard it with an issuer check first."
+  - order: 2
+    title: Check, then subtract, then add
+    content: "In `transfer`, reject the zero address and a balance that is too small before touching storage. Then lower the sender's balance and raise the receiver's balance as two separate updates."
+  - order: 3
+    title: Sending to yourself
+    content: "If you subtract from `balanceOf[msg.sender]` and then add to `balanceOf[to]` directly in storage, a transfer to yourself naturally ends where it started."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Solidity: Mapping Types"
+    url: https://docs.soliditylang.org/en/v0.8.28/types.html#mapping-types
+    source: Solidity Docs
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+  - title: "Base Documentation"
+    url: https://docs.base.org/
+    source: Base Docs
+    version: "current"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

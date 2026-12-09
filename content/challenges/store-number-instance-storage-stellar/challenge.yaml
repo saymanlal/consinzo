@@ -1,0 +1,73 @@
+id: store-number-instance-storage-stellar
+slug: store-number-instance-storage-stellar
+title: "Store and Read a Number in Instance Storage"
+description: "Complete a Soroban contract that saves one number in instance storage and reads it back, returning 0 when nothing has been saved yet."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 15
+learning_objectives:
+  - "Write a value to Soroban instance storage with `set`"
+  - "Read a value back with `get` and supply a default with `unwrap_or`"
+  - "Use a `symbol_short!` constant as a storage key"
+common_mistakes:
+  - "Calling `.unwrap()` in the getter, which makes the contract fail before any number has been saved"
+  - "Writing with one key and reading with a different key, so the getter never finds the value"
+  - "Forgetting the `&` in front of the key and the value when calling `set`"
+difficulty: beginner
+category: programming-fundamentals
+tags:
+  - beginner
+  - stellar
+  - soroban
+  - rust
+  - storage
+  - instance-storage
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/NumberTest.ts
+tests:
+  public_suite: evaluation/public/NumberTest.ts
+  hidden_suite: evaluation/hidden/NumberHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 100
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Storage is reached through env"
+    content: "Every storage call starts with `env.storage().instance()`. After that you call `set` to write or `get` to read."
+  - order: 2
+    title: "Pass references"
+    content: "`set` takes two references: the key first, then the value. The key is the `NUMBER_KEY` constant that is already in the file."
+  - order: 3
+    title: "Reading gives you an Option"
+    content: "`get` returns `Some(number)` when a number was saved and `None` when it was not. `unwrap_or` turns `None` into a default of your choice."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Storing Data"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/storing-data
+    source: "Stellar Docs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "soroban-sdk: storage Instance"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/storage/struct.Instance.html
+    source: "docs.rs"
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

@@ -1,0 +1,77 @@
+id: near-fake-token-deposit-receiver
+slug: near-fake-token-deposit-receiver
+title: "Patch a NEAR Token Receiver That Accepts Fake Deposits"
+description: "A NEAR deposit desk credits fungible-token deposits in ft_on_transfer without checking which contract is calling, credits the transaction signer instead of the real sender, mishandles the unused-amount return value and debits withdrawals only in the callback. Patch every hole so the ledger can never exceed the tokens actually received."
+ecosystem: near
+language: TypeScript
+difficulty: hard
+category: security-engineering
+tags:
+  - near
+  - patch
+  - nep-141
+  - ft-on-transfer
+  - cross-contract
+  - callbacks
+toolchain:
+  compiler: tsc
+  version: "5.9.3"
+  runner: near-ts-vm
+starter:
+  entry_file: src/TokenDesk.ts
+  editable_files:
+    - src/TokenDesk.ts
+  readonly_files:
+    - test/TokenDesk.t.ts
+tests:
+  public_suite: evaluation/public/TokenDesk.t.ts
+  hidden_suite: evaluation/hidden/TokenDeskHidden.t.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 250
+  weights:
+    functional_correctness: 45
+    security_invariants: 40
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: "Who is really calling ft_on_transfer?"
+    content: "ft_on_transfer is a public method. Only the token contract is supposed to call it, but nothing stops any other account from calling it with made-up arguments. Compare near.predecessorAccountId() with the token account the desk was configured with."
+  - order: 2
+    title: "The token tells you who paid"
+    content: "Once you know the caller is the real token contract, its sender_id argument is trustworthy. The transaction signer is not: the signer may be an attacker who merely triggered another contract into sending its own tokens."
+  - order: 3
+    title: "The return value is a refund"
+    content: "Whatever ft_on_transfer returns is sent back to the sender by the token contract. Credit exactly amount minus the value you return, never more."
+  - order: 4
+    title: "Debit before the promise, restore in the callback"
+    content: "Between requestWithdraw and its callback other calls can run. Subtract the balance when the withdrawal is requested, and in the callback (callable only by the contract itself, exactly once per withdrawal) give it back only if the transfer failed."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "NEP-141 Fungible Token Core Standard (ft_transfer_call and ft_on_transfer)"
+    url: https://nomicon.io/Standards/Tokens/FungibleToken/Core
+    source: NEAR Enhancement Proposals (Nomicon)
+    version: "nep-141 1.0.0"
+    verified_at: "2026-12-07"
+  - title: "NEAR Security: Cross-Contract Calls and Callbacks"
+    url: https://docs.near.org/smart-contracts/security/callbacks
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+  - title: "NEAR Security: Reentrancy Attacks"
+    url: https://docs.near.org/smart-contracts/security/reentrancy
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+  - title: "NEAR Contract Environment (predecessor and signer)"
+    url: https://docs.near.org/smart-contracts/anatomy/environment
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-security
+publication_status: published
+is_security_mission: true
+language_variants: []

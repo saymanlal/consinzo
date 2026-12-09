@@ -1,0 +1,6 @@
+max_points: 250
+weights:
+  functional_correctness: 45
+  security_invariants: 40
+  efficiency: 10
+  code_quality: 5

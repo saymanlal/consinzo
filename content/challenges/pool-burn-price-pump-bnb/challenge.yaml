@@ -1,0 +1,79 @@
+id: pool-burn-price-pump-bnb
+slug: pool-burn-price-pump-bnb
+title: "Fix a Pool Burn That Lets Anyone Pump the Price"
+description: "PoolBurnToken has a deflation feature that burns tokens straight out of its DEX pool, but anyone can call it for any amount. An attacker burns the pool's tokens, the price explodes and a handful of tokens buys all the BNB in the pool. Patch the burn so it is owner-only, capped and rate-limited."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: intermediate
+category: security-engineering
+estimated_minutes: 45
+learning_objectives:
+  - "Explain how a constant product pool derives its price from its reserves, and why changing one reserve changes the price"
+  - "Recognise unprotected functions that move or destroy tokens held by a liquidity pool"
+  - "Combine access control, a per-call limit and a cooldown to bound the effect of a privileged action"
+  - "Order checks so a rejected call leaves no state behind"
+common_mistakes:
+  - "Adding only the owner check and leaving the amount unlimited, so a leaked or malicious owner key can still drain the pool"
+  - "Adding only the 1% cap without a cooldown, so the cap is bypassed by calling the function many times in one transaction"
+  - "Computing the cap from totalSupply instead of the pool's current token balance"
+  - "Setting nextBurnTime before the checks, or forgetting to set it at all"
+tags:
+  - bnb
+  - solidity
+  - bep20
+  - patch
+  - access-control
+  - amm
+  - price-manipulation
+  - deflationary-token
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/PoolBurnToken.sol
+  editable_files:
+    - src/PoolBurnToken.sol
+  readonly_files:
+    - test/PoolBurnToken.t.sol
+tests:
+  public_suite: evaluation/public/PoolBurnToken.t.sol
+  hidden_suite: evaluation/hidden/PoolBurnTokenHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 300000
+  weights:
+    functional_correctness: 50
+    security_invariants: 35
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Who is allowed to call it
+    content: "Read `burnPoolTokens` and ask what stops a random wallet from calling it. Compare with `setPair`, which starts with an owner check."
+  - order: 2
+    title: How much, and how often
+    content: "`maxPoolBurn()` already returns 1% of the pool's token balance. Reject a larger `amount` with `BurnTooLarge()`. A cap per call is worthless if the call can be repeated at once, so also compare `block.timestamp` with `nextBurnTime` and revert with `BurnCooldown()`."
+  - order: 3
+    title: Remember the burn
+    content: "After all checks pass, set `nextBurnTime = block.timestamp + BURN_COOLDOWN` before you call the pair. A burn that was rejected must not start the cooldown."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BNB Smart Chain Developer Quick Guide"
+    url: https://docs.bnbchain.org/bnb-smart-chain/developers/quick-guide/
+    source: BNB Chain Docs
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+  - title: "Solidity Security Considerations"
+    url: https://docs.soliditylang.org/en/latest/security-considerations.html
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-security
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: true

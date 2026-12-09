@@ -1,0 +1,75 @@
+id: daily-check-in-ledger-timestamp-stellar
+slug: daily-check-in-ledger-timestamp-stellar
+title: "Daily Check-In Using the Ledger Timestamp"
+description: "Build a Soroban contract that lets each user check in once every 24 hours, using the ledger timestamp as the clock and per-user persistent storage for the count."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 25
+learning_objectives:
+  - "Read the current time on chain with env.ledger().timestamp()"
+  - "Store separate values for each user with an enum storage key that carries an Address"
+  - "Enforce a cooldown between two calls made by the same user"
+  - "Require the user's signature with require_auth before changing their data"
+common_mistakes:
+  - "Using <= instead of < in the cooldown check, which wrongly blocks a check-in made exactly 86,400 seconds later"
+  - "Saving one shared timestamp for everybody instead of one per user, so users block each other"
+  - "Forgetting user.require_auth(), which lets anyone check in on behalf of another address"
+difficulty: easy
+category: smart-contract-engineering
+tags:
+  - stellar
+  - soroban
+  - rust
+  - ledger-timestamp
+  - persistent-storage
+  - require-auth
+  - cooldown
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/CheckInTest.ts
+tests:
+  public_suite: evaluation/public/CheckInTest.ts
+  hidden_suite: evaluation/hidden/CheckInHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Two values per user
+    content: "You need to remember two things for every user: when they last checked in and how many times they have checked in. The starter already gives you `DataKey::LastCheckIn(Address)` and `DataKey::Count(Address)` for that."
+  - order: 2
+    title: The first visit has no timestamp
+    content: "Reading a key that was never written gives `None`. Only run the cooldown comparison when a previous timestamp exists, for example with `if let Some(last) = ...`."
+  - order: 3
+    title: Getting the boundary right
+    content: "A check-in is too early while `now < last + DAY_IN_SECONDS`. At exactly `last + DAY_IN_SECONDS` it must succeed, so do not use `<=`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "Stellar Docs: Storing Data in a Soroban Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/storing-data
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "Stellar Docs: Auth Example Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/example-contracts/auth
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

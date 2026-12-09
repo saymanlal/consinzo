@@ -1,0 +1,78 @@
+id: anti-whale-launch-limits-bnb
+slug: anti-whale-launch-limits-bnb
+title: "Anti-Whale Launch Limits for a BEP-20 Token"
+description: "Add launch protection to a BEP-20 token on BNB Smart Chain: a maximum transfer size and a maximum wallet size that stop one buyer from grabbing the supply, with exemptions for the owner and the liquidity pool, a safe floor for the limits and a one-way switch that removes them for good."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: normal
+category: token-standards
+tags:
+  - bnb
+  - bep20
+  - solidity
+  - anti-whale
+  - tokenomics
+  - access-control
+  - custom-errors
+estimated_minutes: 45
+learning_objectives:
+  - "Enforce a maximum transfer size and a maximum wallet size inside one internal transfer function"
+  - "Decide which accounts skip which rule: fully exempt accounts versus liquidity pools"
+  - "Protect holders from the owner with a minimum limit and a one-way switch that removes the limits"
+  - "Report failures with custom errors that carry the offending values"
+common_mistakes:
+  - "Checking the wallet limit against the amount alone instead of the recipient's balance plus the amount"
+  - "Applying the wallet limit to the liquidity pool, which blocks every sell"
+  - "Putting the checks in `transfer` only, so `transferFrom` walks straight past them"
+  - "Letting the owner set a limit of 0, which freezes all trading"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/AntiWhaleToken.sol
+  editable_files:
+    - src/AntiWhaleToken.sol
+  readonly_files:
+    - test/AntiWhaleToken.t.sol
+tests:
+  public_suite: evaluation/public/AntiWhaleToken.t.sol
+  hidden_suite: evaluation/hidden/AntiWhaleTokenHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: One place for the rules
+    content: "`transfer` and `transferFrom` both end in `_transfer`. Put the limit checks there, after the balance check and before any balance changes, and both paths are covered."
+  - order: 2
+    title: Who skips what
+    content: "If limits are off, or the sender or the recipient is limit-exempt, skip everything. Otherwise check the transfer size first. Then, only when the recipient is not a pool, check `balanceOf[to] + amount` against `maxWalletAmount`."
+  - order: 3
+    title: Guard the admin functions
+    content: "`setLimits` and `removeLimits` must both revert with `LimitsAlreadyRemoved()` once `limitsActive` is false. `setLimits` also compares each new value with `minLimit()` and reverts with `LimitTooLow()` if it is smaller."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-09"
+  - title: "Solidity Docs: Errors and the revert statement"
+    url: https://docs.soliditylang.org/en/v0.8.28/contracts.html#errors-and-the-revert-statement
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-09"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

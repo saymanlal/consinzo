@@ -1,0 +1,78 @@
+id: reflection-rewards-token-bnb
+slug: reflection-rewards-token-bnb
+title: "Reflection Token That Rewards Every Holder"
+description: "Build a BEP-20 style reflection token: every transfer pays a small fee that is shared among all holders at once, with no loop over holders, plus an exclusion list for pools that must not earn."
+ecosystem: bnb
+language: Solidity
+language_variants: []
+difficulty: hard
+category: token-standards
+tags:
+  - bnb
+  - solidity
+  - bep20
+  - reflection
+  - tokenomics
+  - fee-on-transfer
+  - accounting
+estimated_minutes: 120
+learning_objectives:
+  - "Explain how two unit systems (tokens and reflected units) let one storage write pay every holder"
+  - "Derive the conversion rate from the supply held by reward-earning accounts only"
+  - "Handle all four sender and recipient combinations of excluded and normal accounts in one transfer function"
+  - "Bring an excluded account back without handing it rewards it never earned"
+common_mistakes:
+  - "Reading the rate after changing balances, so the two halves of a transfer use different rates"
+  - "Forgetting to keep `_tOwned` in step for an excluded sender or recipient"
+  - "Counting excluded accounts in the rate, which lets pools soak up rewards meant for holders"
+  - "Re-including an account with its old reflected balance, which gives it every reward it missed"
+toolchain:
+  compiler: solc
+  version: "0.8.28"
+  runner: evm-foundry-solc
+  evm_version: paris
+starter:
+  entry_file: src/ReflectToken.sol
+  editable_files:
+    - src/ReflectToken.sol
+  readonly_files:
+    - test/ReflectToken.t.sol
+tests:
+  public_suite: evaluation/public/ReflectToken.t.sol
+  hidden_suite: evaluation/hidden/ReflectTokenHidden.t.sol
+  timeout_ms: 15000
+scoring:
+  max_points: 150
+  gas_budget: 250000
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Two units, one rate
+    content: "Normal holders are stored in reflected units (`_rOwned`). Their token balance is `_rOwned / rate`, where `rate = reflected supply / token supply`. Lowering `_rTotal` lowers the rate, so every stored reflected balance is suddenly worth more tokens."
+  - order: 2
+    title: Read the rate once
+    content: "In `_transfer`, call `_getRate()` one time before you change anything and multiply `tAmount` and `tFee` by it. Always move `_rOwned` for both sides. Move `_tOwned` as well only for the side that is excluded."
+  - order: 3
+    title: Coming back from exclusion
+    content: "An excluded account's `_rOwned` goes stale while it is excluded. In `includeInReward`, compute a fresh value `_tOwned[account] * rate`, then adjust `_rTotal` by the difference between the old and the fresh value so nobody else's balance moves."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "BEP-20 Token Standard"
+    url: https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP20.md
+    source: BNB Chain BEPs
+    version: "BEP-20"
+    verified_at: "2026-12-07"
+  - title: "Solidity Docs: Integer division and arithmetic"
+    url: https://docs.soliditylang.org/en/v0.8.28/types.html#integers
+    source: Solidity Documentation
+    version: "0.8.28"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

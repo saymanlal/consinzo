@@ -1,0 +1,74 @@
+id: guestbook-vec-messages-stellar
+slug: guestbook-vec-messages-stellar
+title: "A Guestbook Using Soroban Vec"
+description: "Complete a Soroban guestbook that keeps signed messages in a soroban_sdk::Vec<String> held in instance storage, with length checks and a cap of 50 entries."
+ecosystem: stellar
+language: Rust
+language_variants: []
+estimated_minutes: 20
+learning_objectives:
+  - "Use soroban_sdk::Vec instead of the Rust standard library vector inside a no_std contract"
+  - "Follow the load, change, save pattern for a collection kept in instance storage"
+  - "Validate user input and bound the size of on-chain data"
+common_mistakes:
+  - "Pushing to the Vec but forgetting to save it back to storage, so the new message is lost"
+  - "Checking the 50 entry cap with > instead of >=, which lets a 51st message in"
+  - "Reaching for std::vec::Vec, which is not available in a #![no_std] Soroban contract"
+difficulty: easy
+category: programming-fundamentals
+tags:
+  - stellar
+  - soroban
+  - rust
+  - vec
+  - instance-storage
+  - input-validation
+  - require-auth
+toolchain:
+  compiler: soroban-sdk
+  version: "21.x"
+  runner: stellar-contract-sim
+starter:
+  entry_file: src/lib.rs
+  editable_files:
+    - src/lib.rs
+  readonly_files:
+    - test/GuestbookTest.ts
+tests:
+  public_suite: evaluation/public/GuestbookTest.ts
+  hidden_suite: evaluation/hidden/GuestbookHiddenTest.ts
+  timeout_ms: 10000
+scoring:
+  max_points: 150
+  weights:
+    functional_correctness: 60
+    security_invariants: 25
+    efficiency: 10
+    code_quality: 5
+hints:
+  - order: 1
+    title: Load, change, save
+    content: "A Vec read from storage is a copy. Load it with `env.storage().instance().get(&MESSAGES).unwrap_or(Vec::new(&env))`, change it, then write it back with `.set(&MESSAGES, &messages)`."
+  - order: 2
+    title: Measuring a Soroban String
+    content: "`message.len()` returns the length in bytes as a `u32`. Compare it with 0 and with `MAX_MESSAGE_LEN`. A message of exactly 64 bytes is allowed."
+  - order: 3
+    title: Safe lookups
+    content: "`Vec::get(index)` already returns an `Option`. It gives `None` when the index is out of range, so `get` needs no manual bounds check and no `unwrap`."
+solution_unlock_policy: after_pass
+documentation_references:
+  - title: "soroban-sdk: Vec"
+    url: https://docs.rs/soroban-sdk/latest/soroban_sdk/struct.Vec.html
+    source: docs.rs
+    version: "21.x"
+    verified_at: "2026-12-07"
+  - title: "Stellar Docs: Storing Data in a Soroban Contract"
+    url: https://developers.stellar.org/docs/build/smart-contracts/getting-started/storing-data
+    source: Stellar Docs
+    version: "21.x"
+    verified_at: "2026-12-07"
+version: "1.0.0"
+maintainer: consinzo-core
+reviewer: consinzo-core
+publication_status: published
+is_security_mission: false

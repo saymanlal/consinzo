@@ -1,0 +1,21 @@
+references:
+  - title: "NEP-141 Fungible Token Core Standard (ft_transfer_call and ft_on_transfer)"
+    url: https://nomicon.io/Standards/Tokens/FungibleToken/Core
+    source: NEAR Enhancement Proposals (Nomicon)
+    version: "nep-141 1.0.0"
+    verified_at: "2026-12-07"
+  - title: "NEAR Security: Cross-Contract Calls and Callbacks"
+    url: https://docs.near.org/smart-contracts/security/callbacks
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+  - title: "NEAR Security: Reentrancy Attacks"
+    url: https://docs.near.org/smart-contracts/security/reentrancy
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
+  - title: "NEAR Contract Environment (predecessor and signer)"
+    url: https://docs.near.org/smart-contracts/anatomy/environment
+    source: NEAR Protocol Docs
+    version: "2026"
+    verified_at: "2026-12-07"
