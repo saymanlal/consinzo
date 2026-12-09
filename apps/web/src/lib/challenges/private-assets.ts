@@ -42,6 +42,52 @@ async function downloadBucketFolder(
 }
 
 /**
+ * Copies a challenge's private files into the private bucket when they are not there yet, so
+ * a newly published challenge reaches the bucket by itself the first time it is used. It is
+ * best effort and never delays or fails the request: the files were already read from disk.
+ * Files already in the bucket are left as they are.
+ */
+const backfilled = new Set<string>();
+let bucketEnsured: Promise<void> | null = null;
+
+export function backfillPrivateBucket(
+  prefix: string,
+  files: Array<{ name: string; content: string }>
+): Promise<void> {
+  const supabase = getSupabaseAdminClient();
+  if (!supabase || files.length === 0 || backfilled.has(prefix)) return Promise.resolve();
+  backfilled.add(prefix);
+  return (async () => {
+    try {
+      bucketEnsured ??= (async () => {
+        const { data: buckets } = await supabase.storage.listBuckets();
+        if (buckets && !buckets.some((b) => b.name === PRIVATE_BUCKET)) {
+          await supabase.storage.createBucket(PRIVATE_BUCKET, { public: false });
+        }
+      })();
+      await bucketEnsured;
+      const results = await Promise.all(
+        files.map((file) =>
+          supabase.storage
+            .from(PRIVATE_BUCKET)
+            .upload(`${prefix}/${file.name}`, file.content, {
+              contentType: "text/plain; charset=utf-8",
+              upsert: false,
+            })
+        )
+      );
+      // "Already exists" is fine. Anything else is retried the next time this is needed.
+      if (results.some((r) => r.error && !/exist|duplicate/i.test(r.error.message))) {
+        backfilled.delete(prefix);
+      }
+    } catch {
+      backfilled.delete(prefix);
+      bucketEnsured = null;
+    }
+  })();
+}
+
+/**
  * SERVER-ONLY: Loads private hidden evaluation tests.
  * Priority:
  *   1. Private Supabase Storage bucket (`consinzo-private/challenges/<slug>/evaluation/hidden`)
@@ -88,7 +134,14 @@ async function loadHiddenTestFilesUncached(slug: string): Promise<ProjectFile[]>
 
   try {
     const dir = path.join(getChallengesRootOrThrow(), slug, "evaluation", "hidden");
-    return readDirectoryFiles(dir, "evaluation/hidden/");
+    const local = readDirectoryFiles(dir, "evaluation/hidden/");
+    void backfillPrivateBucket(
+      `challenges/${slug}/evaluation/hidden`,
+      local
+        .map((f) => ({ name: f.path.slice("evaluation/hidden/".length), content: f.content }))
+        .filter((f) => !f.name.includes("/"))
+    );
+    return local;
   } catch {
     return [];
   }
@@ -132,10 +185,20 @@ export async function loadPrivateReferenceSolution(rawSlug: string): Promise<{
     const refDir = path.join(dir, "solution", "reference");
     if (!fs.existsSync(refDir)) return null;
     const expPath = path.join(dir, "solution", "explanation.md");
-    return {
-      files: readDirectoryFiles(refDir, "src/"),
-      explanationMarkdown: fs.existsSync(expPath) ? fs.readFileSync(expPath, "utf8") : "",
-    };
+    const files = readDirectoryFiles(refDir, "src/");
+    const explanationMarkdown = fs.existsSync(expPath) ? fs.readFileSync(expPath, "utf8") : "";
+    void backfillPrivateBucket(
+      `challenges/${slug}/solution/reference`,
+      files
+        .map((f) => ({ name: f.path.slice("src/".length), content: f.content }))
+        .filter((f) => !f.name.includes("/"))
+    );
+    if (explanationMarkdown) {
+      void backfillPrivateBucket(`challenges/${slug}/solution`, [
+        { name: "explanation.md", content: explanationMarkdown },
+      ]);
+    }
+    return { files, explanationMarkdown };
   } catch {
     return null;
   }
