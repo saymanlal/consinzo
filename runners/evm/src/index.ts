@@ -138,6 +138,8 @@ export class EvmRunner implements EcosystemRunner {
       // Strip user-submitted test/ files when running hidden suite so user cannot interfere
       const userSrcOnly = files.filter((f) => !f.path.startsWith("test/"));
       const hiddenFiles = [...userSrcOnly, ...options.includeHiddenFiles];
+      // Let waiting requests run before the second (blocking) compile starts.
+      await new Promise<void>((resolve) => setImmediate(resolve));
       const hiddenExec = await runSolidityTestsInEvm(hiddenFiles, {
         timeoutMs,
         targetTestFilePrefix: "evaluation/",

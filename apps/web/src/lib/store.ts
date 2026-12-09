@@ -173,6 +173,11 @@ export interface StoredContactMessage {
   email: string;
   topic: string;
   message: string;
+  rating?: number;
+  page?: string;
+  userId?: string;
+  handled?: boolean;
+  handledAt?: string;
   createdAt: string;
 }
 

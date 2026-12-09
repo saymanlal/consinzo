@@ -1,4 +1,5 @@
 /// <reference path="./solc.d.ts" />
+import crypto from "node:crypto";
 import solc from "solc";
 import type { CompilerDiagnostic } from "@consinzo/execution-sdk";
 import type { ProjectFile } from "@consinzo/shared";
@@ -41,6 +42,25 @@ function computeLineCol(content: string, offset: number): { line: number; column
   };
 }
 
+/**
+ * Compiling is by far the most expensive step of a run and it blocks the server while it
+ * works. The output depends only on the source files, so identical projects are compiled
+ * once: "Run tests" followed by "Submit" with unchanged code, a repeated run, or many people
+ * running the same starter all reuse the first result.
+ */
+const COMPILE_CACHE_MAX = 96;
+const compileCache = new Map<string, SolcCompilationOutput>();
+
+function projectKey(fileMap: Map<string, string>): string {
+  const hash = crypto.createHash("sha256");
+  for (const filePath of [...fileMap.keys()].sort()) {
+    const content = fileMap.get(filePath)!;
+    hash.update(`${filePath.length}:${filePath}:${content.length}:`);
+    hash.update(content);
+  }
+  return hash.digest("hex");
+}
+
 export function compileSolidityProject(files: ProjectFile[]): SolcCompilationOutput {
   const fileMap = new Map<string, string>();
   for (const f of files) {
@@ -49,6 +69,24 @@ export function compileSolidityProject(files: ProjectFile[]): SolcCompilationOut
       fileMap.set(normalized, f.content);
     }
   }
+
+  const key = projectKey(fileMap);
+  const cached = compileCache.get(key);
+  if (cached) {
+    // Refresh its position so the most used projects stay cached.
+    compileCache.delete(key);
+    compileCache.set(key, cached);
+    return structuredClone(cached);
+  }
+  const output = compileSolidityFileMap(fileMap);
+  if (compileCache.size >= COMPILE_CACHE_MAX) {
+    compileCache.delete(compileCache.keys().next().value as string);
+  }
+  compileCache.set(key, output);
+  return structuredClone(output);
+}
+
+function compileSolidityFileMap(fileMap: Map<string, string>): SolcCompilationOutput {
 
   // Inject Foundry-compatible stdlib shims if not overridden
   if (!fileMap.has("forge-std/Vm.sol")) {

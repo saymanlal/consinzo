@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Send } from "lucide-react";
 
 const TOPICS = [
   { id: "general", label: "General question" },
   { id: "support", label: "Help with my account or a challenge" },
+  { id: "organizer_access", label: "Request organizer access (run competitions)" },
   { id: "partnership", label: "Partnership or sponsorship" },
   { id: "security", label: "Security report" },
   { id: "press", label: "Press" },
@@ -14,7 +15,16 @@ const TOPICS = [
 const FIELD =
   "cz-focus w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-cyan-400/60";
 
+type TopicId = (typeof TOPICS)[number]["id"];
+
 export function ContactForm() {
+  const [topic, setTopic] = useState<TopicId>("general");
+  // Links such as /contact?topic=organizer_access preselect the topic. Read on the client so
+  // the page itself stays static.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("topic");
+    if (TOPICS.some((t) => t.id === wanted)) setTopic(wanted as TopicId);
+  }, []);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -78,7 +88,11 @@ export function ContactForm() {
       </div>
       <label className="block text-xs font-medium text-zinc-300">
         Topic
-        <select name="topic" defaultValue="general" className={`${FIELD} mt-1.5 appearance-none`}>
+        <select
+          name="topic"
+          value={topic}
+          onChange={(e) => setTopic(e.target.value as TopicId)}
+          className={`${FIELD} mt-1.5 appearance-none`}>
           {TOPICS.map((t) => (
             <option key={t.id} value={t.id} className="bg-zinc-900">
               {t.label}

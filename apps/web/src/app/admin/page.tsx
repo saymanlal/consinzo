@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Plus, RotateCcw, ShieldAlert } from "lucide-react";
 import { Badge, Button, Card, Input, Textarea } from "@consinzo/ui";
+import { AdminInbox } from "@/components/admin-inbox";
 
 interface AdminAuditReport {
   id: string;
@@ -179,6 +180,8 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
       </div>
+
+      <AdminInbox />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">

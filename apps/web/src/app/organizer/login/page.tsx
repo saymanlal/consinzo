@@ -94,7 +94,7 @@ export default function OrganizerLoginPage() {
           <Link href="/competitions" className="hover:text-zinc-900">
             Back to Competitions
           </Link>
-          <Link href="/contact" className="text-blue-700 hover:underline">
+          <Link href="/contact?topic=organizer_access" className="text-blue-700 hover:underline">
             Request Organizer Access
           </Link>
         </div>

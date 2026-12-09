@@ -215,12 +215,20 @@ describe("company-adapter persistence & health", () => {
       isSupabaseConfigured: true,
     });
 
+    // A select result that can be awaited directly or narrowed with .in(), like the real builder.
+    const selectResult = (result: { error: unknown }, evmChains = 4) =>
+      Object.assign(Promise.resolve(result), {
+        in: async () => ({ ...result, count: evmChains }),
+      });
+
     const degradedClient = makeMockSupabase({
       onFrom: (table) => ({
-        select: async () =>
-          table === "commercial_inquiries"
-            ? { error: { code: "42P01", message: "missing" } }
-            : { error: null },
+        select: () =>
+          selectResult(
+            table === "commercial_inquiries"
+              ? { error: { code: "42P01", message: "missing" } }
+              : { error: null }
+          ),
       }),
     });
     vi.spyOn(supabaseModule, "getSupabaseAdminClient").mockReturnValue(degradedClient);
@@ -234,7 +242,7 @@ describe("company-adapter persistence & health", () => {
 
     const healthyClient = makeMockSupabase({
       onFrom: () => ({
-        select: async () => ({ error: null }),
+        select: () => selectResult({ error: null }),
       }),
     });
     vi.spyOn(supabaseModule, "getSupabaseAdminClient").mockReturnValue(healthyClient);
@@ -244,10 +252,29 @@ describe("company-adapter persistence & health", () => {
     expect(healthy.tablesOk).toBe(CRITICAL_DATABASE_TABLES.length);
     expect(healthy.missingOrUnavailable).toEqual([]);
     expect(healthy.rateLimitRpcOk).toBe(true);
+    expect(healthy.pendingSchema).toEqual([]);
+
+    // A database that has every table but not the latest migration is reported, not hidden.
+    const staleClient = makeMockSupabase({
+      onFrom: (table) => ({
+        select: (columns: string) =>
+          selectResult(
+            table === "contact_messages" && columns.includes("rating")
+              ? { error: { code: "PGRST204", message: "column not found" } }
+              : { error: null },
+            0
+          ),
+      }),
+    });
+    vi.spyOn(supabaseModule, "getSupabaseAdminClient").mockReturnValue(staleClient);
+    const stale = await checkDatabaseHealth();
+    expect(stale.status).toBe("degraded");
+    expect(stale.missingOrUnavailable).toEqual([]);
+    expect(stale.pendingSchema).toHaveLength(2);
 
     const rpcMissingClient = makeMockSupabase({
       onFrom: () => ({
-        select: async () => ({ error: null }),
+        select: () => selectResult({ error: null }),
       }),
       onRpc: async () => ({
         data: null,

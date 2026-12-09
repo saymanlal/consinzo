@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { ExecutionMode, RoleName, SubmissionStatus } from "@consinzo/shared";
 import { ConsinzoError } from "@consinzo/shared";
+import { ECOSYSTEM_REGISTRY } from "@consinzo/ecosystem-registry";
 import { getAchievementMeta } from "./achievements";
 import { getPublicChallengeBySlug } from "./challenges";
 import { getServerEnv } from "./env";
@@ -173,32 +174,97 @@ export interface PublicProfileView {
   isPrivate: boolean;
 }
 
+/** Challenge ids never change, so one lookup per slug per server instance is enough. */
+const challengeIdCache = new Map<string, string>();
+
+function logChallengeSync(step: string, slug: string, error: { code?: string; message?: string }) {
+  console.error(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      service: "consinzo-web",
+      level: "error",
+      event: "challenge_sync_failed",
+      step,
+      slug,
+      errorCode: error.code,
+      errorMessage: error.message,
+    })
+  );
+}
+
+function humanizeCategoryId(id: string): string {
+  return id
+    .split("-")
+    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
+
+/**
+ * The database id of a challenge. When the row is missing it is created from the manifest,
+ * together with the ecosystem, category and language rows it points to, so a challenge that
+ * was published without running the sync script can still take submissions.
+ */
 async function resolveSupabaseChallengeId(slug: string): Promise<string | null> {
+  const cached = challengeIdCache.get(slug);
+  if (cached) return cached;
+
   const supabase = getSupabaseAdminClient();
   if (!supabase) return null;
 
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from("challenges")
     .select("id")
     .eq("slug", slug)
     .maybeSingle();
+  if (lookupError) logChallengeSync("lookup", slug, lookupError);
 
-  if (existing?.id) return existing.id as string;
+  if (existing?.id) {
+    challengeIdCache.set(slug, existing.id as string);
+    return existing.id as string;
+  }
 
-  // Auto-sync challenge row from manifest if database has not been seeded yet
   const challenge = getPublicChallengeBySlug(slug);
   if (!challenge) return null;
   const m = challenge.manifest;
+  const languageId = `${m.ecosystem}-${m.language.toLowerCase()}`;
 
-  await supabase.from("languages").upsert(
+  // Parents first: challenges has foreign keys to all three.
+  const eco = ECOSYSTEM_REGISTRY.find((e) => e.id === m.ecosystem);
+  const [ecoRes, catRes] = await Promise.all([
+    eco
+      ? supabase.from("ecosystems").upsert(
+          {
+            id: eco.id,
+            name: eco.name,
+            short_name: eco.shortName,
+            adapter_id: eco.adapterId,
+            support_level: eco.supportLevel,
+            architecture_notes: eco.architectureNotes,
+            official_docs_url: eco.officialDocsUrl,
+          },
+          { onConflict: "id", ignoreDuplicates: true }
+        )
+      : Promise.resolve({ error: null }),
+    supabase
+      .from("challenge_categories")
+      .upsert(
+        { id: m.category, label: humanizeCategoryId(m.category) },
+        { onConflict: "id", ignoreDuplicates: true }
+      ),
+  ]);
+  if (ecoRes.error) logChallengeSync("ecosystem", slug, ecoRes.error);
+  if (catRes.error) logChallengeSync("category", slug, catRes.error);
+
+  const { error: langError } = await supabase.from("languages").upsert(
     {
-      id: `${m.ecosystem}-${m.language.toLowerCase()}`,
+      id: languageId,
       name: m.language,
       monaco_language_id: m.language.toLowerCase() === "solidity" ? "sol" : m.language.toLowerCase(),
       ecosystem_id: m.ecosystem,
     },
     { onConflict: "id" }
   );
+  if (langError) logChallengeSync("language", slug, langError);
 
   const { data: inserted, error } = await supabase
     .from("challenges")
@@ -208,7 +274,7 @@ async function resolveSupabaseChallengeId(slug: string): Promise<string | null> 
         title: m.title,
         description: m.description,
         ecosystem_id: m.ecosystem,
-        language_id: `${m.ecosystem}-${m.language.toLowerCase()}`,
+        language_id: languageId,
         category_id: m.category,
         difficulty: m.difficulty,
         publication_status: m.publication_status,
@@ -220,7 +286,11 @@ async function resolveSupabaseChallengeId(slug: string): Promise<string | null> 
     .select("id")
     .single();
 
-  if (error || !inserted) return null;
+  if (error || !inserted) {
+    if (error) logChallengeSync("challenge", slug, error);
+    return null;
+  }
+  challengeIdCache.set(slug, inserted.id as string);
   return inserted.id as string;
 }
 
@@ -890,10 +960,15 @@ export async function saveEvaluatedSubmission(
   if (env.isSupabaseConfigured && supabase) {
     const challengeId = await resolveSupabaseChallengeId(submission.challengeSlug);
     if (!challengeId) {
-      throw new ConsinzoError("CHALLENGE_SYNC_ERROR", "Failed to resolve challenge record.", 500);
+      throw new ConsinzoError(
+        "CHALLENGE_SYNC_ERROR",
+        "Your solution was evaluated, but this challenge is not set up for saving results yet. The team has been notified. Please try again later.",
+        503
+      );
     }
 
-    await supabase.from("submissions").insert({
+    // The submission row comes first: every other row points at it.
+    const { error: submissionError } = await supabase.from("submissions").insert({
       id: submission.id,
       user_id: submission.userId,
       challenge_id: challengeId,
@@ -904,47 +979,75 @@ export async function saveEvaluatedSubmission(
       created_at: submission.createdAt,
       completed_at: submission.createdAt,
     });
-
-    await supabase.from("execution_results").insert({
-      submission_id: submission.id,
-      compiled: submission.compiled,
-      compiler_version: submission.compilerVersion,
-      duration_ms: submission.durationMs,
-      average_gas_used: submission.averageGasUsed ?? null,
-      scoring_breakdown: submission.scoringBreakdown,
-      hidden_evaluated: Boolean(submission.hiddenSummary?.evaluated),
-      hidden_passed_count: submission.hiddenSummary?.passed ?? 0,
-      hidden_total_count: submission.hiddenSummary?.total ?? 0,
-    });
-
-    if (submission.publicTests.length > 0) {
-      await supabase.from("test_results").insert(
-        submission.publicTests.map((t) => ({
-          submission_id: submission.id,
-          suite: "public",
-          test_name: t.name,
-          contract_name: t.contract,
-          passed: t.passed,
-          gas_used: t.gasUsed ?? null,
-          duration_ms: t.durationMs,
-          reason: t.reason ?? null,
-        }))
+    if (submissionError) {
+      logChallengeSync("submission_insert", submission.challengeSlug, submissionError);
+      throw new ConsinzoError(
+        "SUBMISSION_SAVE_FAILED",
+        "Your solution was evaluated, but the result could not be saved. Please submit again in a moment.",
+        503
       );
     }
 
-    await supabase.from("execution_logs").insert({
-      submission_id: submission.id,
-      sanitized_logs: submission.sanitizedLogs,
-      truncated: false,
-    });
-
-    // Update challenge_unlocks and profile aggregates server-side
-    const { data: prevPassedSubs } = await supabase
-      .from("submissions")
-      .select("id, score, passed")
-      .eq("user_id", submission.userId)
-      .eq("challenge_id", challengeId)
-      .neq("id", submission.id);
+    // Detail rows and the reads needed for scoring are independent: one round trip, not seven.
+    const [execInsert, testInsert, logInsert, prevRes, unlockRes, profileRes] = await Promise.all([
+      supabase.from("execution_results").insert({
+        submission_id: submission.id,
+        compiled: submission.compiled,
+        compiler_version: submission.compilerVersion,
+        duration_ms: submission.durationMs,
+        average_gas_used: submission.averageGasUsed ?? null,
+        scoring_breakdown: submission.scoringBreakdown,
+        hidden_evaluated: Boolean(submission.hiddenSummary?.evaluated),
+        hidden_passed_count: submission.hiddenSummary?.passed ?? 0,
+        hidden_total_count: submission.hiddenSummary?.total ?? 0,
+      }),
+      submission.publicTests.length > 0
+        ? supabase.from("test_results").insert(
+            submission.publicTests.map((t) => ({
+              submission_id: submission.id,
+              suite: "public",
+              test_name: t.name,
+              contract_name: t.contract,
+              passed: t.passed,
+              gas_used: t.gasUsed ?? null,
+              duration_ms: t.durationMs,
+              reason: t.reason ?? null,
+            }))
+          )
+        : Promise.resolve({ error: null }),
+      supabase.from("execution_logs").insert({
+        submission_id: submission.id,
+        sanitized_logs: submission.sanitizedLogs,
+        truncated: false,
+      }),
+      supabase
+        .from("submissions")
+        .select("id, score, passed")
+        .eq("user_id", submission.userId)
+        .eq("challenge_id", challengeId)
+        .neq("id", submission.id),
+      supabase
+        .from("challenge_unlocks")
+        .select("solution_unlocked, unlocked_reason")
+        .eq("user_id", submission.userId)
+        .eq("challenge_id", challengeId)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("total_points, challenges_completed, security_missions_completed")
+        .eq("id", submission.userId)
+        .maybeSingle(),
+    ]);
+    for (const [step, res] of [
+      ["execution_results_insert", execInsert],
+      ["test_results_insert", testInsert],
+      ["execution_logs_insert", logInsert],
+    ] as const) {
+      if (res.error) logChallengeSync(step, submission.challengeSlug, res.error);
+    }
+    const prevPassedSubs = prevRes.data;
+    const existingUnlock = unlockRes.data;
+    const profile = profileRes.data;
 
     const previouslyPassed = (prevPassedSubs ?? []).some((s) => s.passed);
     const previousBest = (prevPassedSubs ?? []).reduce(
@@ -956,13 +1059,6 @@ export async function saveEvaluatedSubmission(
     const shouldUnlock =
       submission.passed ||
       (options.unlockPolicy === "after_3_attempts" && totalAttempts >= 3);
-
-    const { data: existingUnlock } = await supabase
-      .from("challenge_unlocks")
-      .select("solution_unlocked, unlocked_reason")
-      .eq("user_id", submission.userId)
-      .eq("challenge_id", challengeId)
-      .maybeSingle();
 
     await supabase.from("challenge_unlocks").upsert(
       {
@@ -977,12 +1073,6 @@ export async function saveEvaluatedSubmission(
       },
       { onConflict: "user_id,challenge_id" }
     );
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("total_points, challenges_completed, security_missions_completed")
-      .eq("id", submission.userId)
-      .maybeSingle();
 
     let nextPoints = Number(profile?.total_points ?? 0);
     let nextCompleted = Number(profile?.challenges_completed ?? 0);
