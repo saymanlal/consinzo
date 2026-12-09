@@ -28,11 +28,12 @@ export default function ChallengesPage() {
             SolveDeck
           </div>
           <h1 className="cz-page-title mt-2">
-            Pick a challenge. <b>Write the code.</b>
+            Pick a problem. <b>Write the code.</b>
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-            Each challenge is one small task. You write a smart contract (a program that runs on
-            a blockchain) and we test it for real.
+            New to a language? Start with the problem solving basics at the top: pure logic, no
+            blockchain needed. Then move on to real smart contracts. Every answer is run and
+            tested for real.
           </p>
         </div>
 
@@ -56,6 +57,25 @@ export default function ChallengesPage() {
         </dl>
       </header>
 
+      <GuestNotice />
+
+      <ChallengeCatalogueClient
+        initialChallenges={challenges.map((c) => ({
+          slug: c.slug,
+          title: c.title,
+          description: c.description,
+          ecosystem: c.ecosystem,
+          language: c.language,
+          difficulty: c.difficulty,
+          category: c.category,
+          tags: c.tags,
+          is_security_mission: c.is_security_mission,
+          max_points: c.scoring.max_points,
+          estimated_minutes: c.estimated_minutes,
+          language_variants_count: c.language_variants?.length ?? 0,
+        }))}
+      />
+
       <LearnGuide
         steps={[
           {
@@ -76,24 +96,6 @@ export default function ChallengesPage() {
           { icon: Lightbulb, title: "Stuck? Use hints", text: HINTS_STEP_TEXT },
           { icon: KeyRound, title: "See the solution", text: SOLUTION_STEP_TEXT },
         ]}
-      />
-
-      <GuestNotice />
-
-      <ChallengeCatalogueClient
-        initialChallenges={challenges.map((c) => ({
-          slug: c.slug,
-          title: c.title,
-          description: c.description,
-          ecosystem: c.ecosystem,
-          language: c.language,
-          difficulty: c.difficulty,
-          category: c.category,
-          tags: c.tags,
-          is_security_mission: c.is_security_mission,
-          max_points: c.scoring.max_points,
-          language_variants_count: c.language_variants?.length ?? 0,
-        }))}
       />
     </div>
   );
