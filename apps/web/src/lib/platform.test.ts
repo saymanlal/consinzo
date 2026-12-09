@@ -26,6 +26,7 @@ vi.mock("next/headers", () => ({
 
 import { createUserAccount, signSessionToken } from "./auth";
 import { getPublicChallengeBySlug } from "./challenges";
+import { getServerEnv } from "./env";
 import {
   createContestTeam,
   getContestDetailsAndStandings,
@@ -239,7 +240,7 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
 
   it("6. Enforces hourly submission quota", async () => {
     const db = readDb();
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < getServerEnv().maxSubmissionsPerHour; i++) {
       db.submissions.push({
         id: `quota-${i}`,
         userId: bobId,
