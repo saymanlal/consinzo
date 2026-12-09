@@ -21,6 +21,13 @@ export async function GET() {
       ...(typeof dbHealth.rateLimitRpcOk === "boolean"
         ? { rateLimitRpcOk: dbHealth.rateLimitRpcOk }
         : {}),
+      // Names what is missing so a failed or skipped migration is visible from outside.
+      ...(dbHealth.missingOrUnavailable.length > 0
+        ? { missingTables: dbHealth.missingOrUnavailable }
+        : {}),
+      ...(dbHealth.pendingSchema && dbHealth.pendingSchema.length > 0
+        ? { pendingSchema: dbHealth.pendingSchema }
+        : {}),
     },
     execution: {
       localEvmRunner: env.enableLocalEvmRunner,

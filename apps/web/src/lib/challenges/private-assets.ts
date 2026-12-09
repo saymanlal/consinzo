@@ -22,19 +22,19 @@ async function downloadBucketFolder(
       return null;
     }
 
-    const files: Array<{ path: string; content: string }> = [];
-    for (const entry of entries) {
-      if (!entry.name || entry.id === null) continue; // skip folder placeholders
-      const objectPath = `${prefix}/${entry.name}`;
-      const { data: blob, error: dlErr } = await supabase.storage
-        .from(PRIVATE_BUCKET)
-        .download(objectPath);
-      if (dlErr || !blob) continue;
-      files.push({
-        path: `${mountPrefix}${entry.name}`,
-        content: await blob.text(),
-      });
-    }
+    // All files of a suite at once: one slow round trip instead of one per file.
+    const downloaded = await Promise.all(
+      entries
+        .filter((entry) => entry.name && entry.id !== null) // skip folder placeholders
+        .map(async (entry) => {
+          const { data: blob, error: dlErr } = await supabase.storage
+            .from(PRIVATE_BUCKET)
+            .download(`${prefix}/${entry.name}`);
+          if (dlErr || !blob) return null;
+          return { path: `${mountPrefix}${entry.name}`, content: await blob.text() };
+        })
+    );
+    const files = downloaded.filter((f): f is { path: string; content: string } => f !== null);
     return files.length > 0 ? files.sort((a, b) => a.path.localeCompare(b.path)) : null;
   } catch {
     return null;
@@ -51,6 +51,33 @@ export async function loadPrivateHiddenTestFiles(rawSlug: string): Promise<Proje
   const slug = normalizeSlug(rawSlug);
   if (!slug) return [];
 
+  const now = Date.now();
+  const cached = hiddenSuiteCache.get(slug);
+  if (cached && cached.expiresAt > now) return cached.files;
+
+  const files = await loadHiddenTestFilesUncached(slug);
+  // An empty result is not cached: it usually means storage was briefly unreachable.
+  if (files.length > 0) {
+    if (hiddenSuiteCache.size >= HIDDEN_SUITE_CACHE_MAX) {
+      for (const [key, entry] of hiddenSuiteCache) {
+        if (entry.expiresAt <= now) hiddenSuiteCache.delete(key);
+      }
+      if (hiddenSuiteCache.size >= HIDDEN_SUITE_CACHE_MAX) hiddenSuiteCache.clear();
+    }
+    hiddenSuiteCache.set(slug, { files, expiresAt: now + HIDDEN_SUITE_CACHE_TTL_MS });
+  }
+  return files;
+}
+
+/**
+ * Hidden suites change only when a challenge is republished, so each server instance keeps
+ * them for a few minutes. Without this every submission re-downloads the same files.
+ */
+const HIDDEN_SUITE_CACHE_TTL_MS = 5 * 60 * 1000;
+const HIDDEN_SUITE_CACHE_MAX = 300;
+const hiddenSuiteCache = new Map<string, { files: ProjectFile[]; expiresAt: number }>();
+
+async function loadHiddenTestFilesUncached(slug: string): Promise<ProjectFile[]> {
   const remote = await downloadBucketFolder(
     `challenges/${slug}/evaluation/hidden`,
     "evaluation/hidden/"

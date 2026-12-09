@@ -5,6 +5,9 @@ import { listUserSubmissions } from "@/lib/data-adapter";
 import { executeAndScoreSubmission } from "@/lib/evaluation-service";
 import { handleApiError } from "@/lib/http";
 
+// Compiling and running a test suite can take tens of seconds on a cold server instance.
+export const maxDuration = 60;
+
 export async function GET(req: Request) {
   try {
     const user = await requireSessionUser();

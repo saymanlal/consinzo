@@ -28,6 +28,11 @@ export const CRITICAL_DATABASE_TABLES = [
   "rate_limit_buckets",
   "profile_follows",
   "profile_reactions",
+  // Submissions and the team inbox: a missing table here breaks a user-facing form.
+  "ecosystems",
+  "challenges",
+  "submissions",
+  "contact_messages",
 ] as const;
 
 export interface DatabaseHealthReport {
@@ -37,6 +42,8 @@ export interface DatabaseHealthReport {
   tablesOk: number;
   missingOrUnavailable: string[];
   rateLimitRpcOk?: boolean;
+  /** Columns or rows a recent migration adds that this database does not have yet. */
+  pendingSchema?: string[];
 }
 
 function logDbEvent(
@@ -207,13 +214,54 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealthReport> {
     });
   }
 
+  // Things a migration adds to an existing table: a table check alone cannot see them.
+  const probe = async (
+    label: string,
+    run: () => PromiseLike<{ error: unknown; count?: number | null }>,
+    minCount = 0
+  ): Promise<string | null> => {
+    try {
+      const { error, count } = await run();
+      return error || (minCount > 0 && (count ?? 0) < minCount) ? label : null;
+    } catch {
+      return label;
+    }
+  };
+  const schemaProbes = await Promise.all([
+    probe("contact_messages report fields (migration 0015)", () =>
+      supabase
+        .from("contact_messages")
+        .select("rating, page, user_id, handled_at", { head: true, count: "exact" })
+    ),
+    probe("profiles sign-in identity columns (migration 0015)", () =>
+      supabase.from("profiles").select("wallet_address, phone", { head: true, count: "exact" })
+    ),
+    probe(
+      "ecosystems bnb, base, arbitrum and tron (migration 0015)",
+      () =>
+        supabase
+          .from("ecosystems")
+          .select("id", { head: true, count: "exact" })
+          .in("id", ["bnb", "base", "arbitrum", "tron"]),
+      4
+    ),
+  ]);
+  const pendingSchema = schemaProbes.filter((p): p is string => p !== null);
+  for (const item of pendingSchema) {
+    logDbEvent("warn", "db_health_schema_pending", { reason: item });
+  }
+
   return {
     mode: "supabase",
-    status: missingOrUnavailable.length === 0 && rateLimitRpcOk ? "ok" : "degraded",
+    status:
+      missingOrUnavailable.length === 0 && rateLimitRpcOk && pendingSchema.length === 0
+        ? "ok"
+        : "degraded",
     tablesChecked: results.length,
     tablesOk,
     missingOrUnavailable,
     rateLimitRpcOk,
+    pendingSchema,
   };
 }
 

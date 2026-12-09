@@ -17,6 +17,9 @@ const HOUR_MS = 60 * 60 * 1000;
  * per network address, the entry difficulty tiers, and a shorter timeout. Signed-in users
  * get a larger budget. Hidden tests are never run or exposed here.
  */
+// Compiling and running a test suite can take tens of seconds on a cold server instance.
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   try {
     const body = SnapshotSubmissionSchema.parse(await req.json());

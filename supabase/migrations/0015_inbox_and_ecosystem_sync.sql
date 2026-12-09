@@ -1,7 +1,13 @@
--- 0015: make bug reports, contact messages and organizer access requests reach the admin
--- inbox, and let every ecosystem in the registry exist in the database.
+-- 0015: repair what stops submissions and the team inbox from working.
 --
--- Safe to run more than once. Run it in the Supabase SQL editor (or `supabase db push`).
+--   1. Ecosystems: BNB, Base, Arbitrum and TRON could not be stored at all.
+--   2. Difficulty tiers: repeats 0003, which production appears never to have received.
+--      Without it 132 challenges (easy / normal / hard / legend) cannot be stored.
+--   3. Inbox: creates contact_messages if it is missing and adds report fields.
+--   4. Sign-in identity columns from 0003.
+--
+-- Safe to run more than once. Paste the whole file into the Supabase SQL editor and run it.
+-- The last statement prints one row per check; every row should say "ok".
 
 -- ── 1. Ecosystems ──────────────────────────────────────────────────────────────────────
 -- BNB, Base, Arbitrum and TRON all run on the same EVM adapter as Ethereum. The UNIQUE
@@ -39,9 +45,19 @@ ON CONFLICT (id) DO UPDATE SET
   official_docs_url = EXCLUDED.official_docs_url,
   updated_at = NOW();
 
--- ── 2. Inbox (contact_messages) ────────────────────────────────────────────────────────
--- Created here too in case 0003 was never applied: production returned 500 for every bug
--- report and contact message because inserts into this table failed.
+-- ── 2. Difficulty tiers (same statements as 0003) ──────────────────────────────────────
+-- Any challenge whose difficulty is easy, normal, hard or legend was rejected by the old
+-- constraint, so its row was never created and submitting to it failed.
+ALTER TABLE public.challenges DROP CONSTRAINT IF EXISTS challenges_difficulty_check;
+UPDATE public.challenges SET difficulty = 'hard' WHERE difficulty = 'advanced';
+UPDATE public.challenges SET difficulty = 'legend' WHERE difficulty = 'expert';
+ALTER TABLE public.challenges
+  ADD CONSTRAINT challenges_difficulty_check
+  CHECK (difficulty IN ('beginner', 'easy', 'normal', 'intermediate', 'hard', 'legend'));
+
+-- ── 3. Inbox (contact_messages) ────────────────────────────────────────────────────────
+-- Production returned 500 for every bug report and contact message because inserts into
+-- this table failed.
 CREATE TABLE IF NOT EXISTS public.contact_messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 80),
@@ -84,5 +100,38 @@ CREATE INDEX IF NOT EXISTS idx_contact_messages_topic
 
 GRANT ALL ON public.contact_messages TO service_role;
 
--- Ask PostgREST to pick up the new columns right away.
+-- ── 4. Sign-in identities on profiles (same statements as 0003) ────────────────────────
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS wallet_address TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS auth_provider TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS profiles_wallet_address_key
+  ON public.profiles (lower(wallet_address)) WHERE wallet_address IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS profiles_phone_key
+  ON public.profiles (phone) WHERE phone IS NOT NULL;
+
+-- Ask PostgREST to pick up the new tables and columns right away.
 NOTIFY pgrst, 'reload schema';
+
+-- ── Result ─────────────────────────────────────────────────────────────────────────────
+SELECT 'ecosystems: EVM chains present' AS "check",
+       CASE WHEN (SELECT count(*) FROM public.ecosystems
+                  WHERE id IN ('bnb', 'base', 'arbitrum', 'tron')) = 4
+            THEN 'ok' ELSE 'MISSING' END AS result
+UNION ALL
+SELECT 'challenges: six difficulty tiers',
+       CASE WHEN EXISTS (SELECT 1 FROM pg_constraint
+                         WHERE conname = 'challenges_difficulty_check'
+                           AND pg_get_constraintdef(oid) LIKE '%legend%')
+            THEN 'ok' ELSE 'MISSING' END
+UNION ALL
+SELECT 'inbox: contact_messages with report fields',
+       CASE WHEN (SELECT count(*) FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'contact_messages'
+                    AND column_name IN ('rating', 'page', 'user_id', 'handled_at')) = 4
+            THEN 'ok' ELSE 'MISSING' END
+UNION ALL
+SELECT 'profiles: wallet and phone columns',
+       CASE WHEN (SELECT count(*) FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'profiles'
+                    AND column_name IN ('wallet_address', 'phone', 'auth_provider')) = 3
+            THEN 'ok' ELSE 'MISSING' END;
