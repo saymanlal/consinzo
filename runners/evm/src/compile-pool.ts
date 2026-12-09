@@ -1,38 +1,37 @@
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 
 /**
- * Finds a file the Solidity compiler imports. It must not use anything outside its own
- * body: its text is also sent to the worker threads, which run the same lookup.
+ * Finds a file the Solidity compiler imports. The lookup is kept as plain JavaScript text
+ * because the worker threads need the very same code and are started from text: a bundler
+ * rewrites compiled functions, so their source cannot be handed to a worker.
  */
-export function resolveProjectImport(
-  fileMap: Map<string, string>,
-  importPath: string
-): { contents: string } | { error: string } {
+const RESOLVE_IMPORT_BODY = String.raw`
   const normalized = importPath.replaceAll("\\", "/").replace(/^\.\//, "");
-  if (fileMap.has(normalized)) {
-    return { contents: fileMap.get(normalized)! };
-  }
-  // Resolve relative imports like "../src/Token.sol", "evaluation/src/Token.sol", or "./Vm.sol"
-  const srcSuffix = normalized.includes("/src/") ? `src/${normalized.split("/src/").pop()}` : "";
-  const testSuffix = normalized.includes("/test/") ? `test/${normalized.split("/test/").pop()}` : "";
-  for (const candidate of [
+  if (fileMap.has(normalized)) return { contents: fileMap.get(normalized) };
+  // Relative imports like "../src/Token.sol", "evaluation/src/Token.sol" or "./Vm.sol"
+  const srcSuffix = normalized.includes("/src/") ? "src/" + normalized.split("/src/").pop() : "";
+  const testSuffix = normalized.includes("/test/") ? "test/" + normalized.split("/test/").pop() : "";
+  const candidates = [
     normalized.replace(/^(\.\.\/)+/, ""),
     normalized.replace(/^\.\//, "forge-std/"),
     srcSuffix,
     testSuffix,
-    `src/${normalized}`,
-    `test/${normalized}`,
-  ]) {
-    if (candidate && fileMap.has(candidate)) {
-      return { contents: fileMap.get(candidate)! };
-    }
+    "src/" + normalized,
+    "test/" + normalized,
+  ];
+  for (const candidate of candidates) {
+    if (candidate && fileMap.has(candidate)) return { contents: fileMap.get(candidate) };
   }
-  return { error: `File not found in project workspace: ${importPath}` };
-}
+  return { error: "File not found in project workspace: " + importPath };
+`;
+
+export const resolveProjectImport = new Function("fileMap", "importPath", RESOLVE_IMPORT_BODY) as (
+  fileMap: Map<string, string>,
+  importPath: string
+) => { contents: string } | { error: string };
 
 /**
  * Compiling Solidity takes a few hundred milliseconds of pure CPU. Done on the server's main
@@ -43,7 +42,9 @@ export function resolveProjectImport(
  * It is strictly an optimisation. If the workers cannot start, crash or take too long, the
  * caller gets `null` and compiles on the main thread exactly as before.
  *
- * CONSINZO_COMPILE_WORKERS sets the number of workers (0 turns the pool off).
+ * CONSINZO_COMPILE_WORKERS sets the number of workers (0 turns the pool off). Without it the
+ * pool uses up to two workers on an ordinary server and stays off on serverless hosts.
+ * /api/v1/health reports what the pool is doing under execution.compileWorkers.
  */
 
 const JOB_TIMEOUT_MS = 30_000;
@@ -64,7 +65,18 @@ interface PoolWorker {
 const workers: PoolWorker[] = [];
 const queue: Job[] = [];
 let disabledUntil = 0;
+const COMPILER_PACKAGE = ["so", "lc"];
 let solcPath: string | null | undefined;
+let lastProblem = "";
+let loggedProblem = "";
+function note(problem: string) {
+  lastProblem = problem.slice(0, 300);
+  if (lastProblem !== loggedProblem) {
+    loggedProblem = lastProblem;
+    console.warn(`[consinzo] compile workers: ${lastProblem}. Compiling on the main thread instead.`);
+  }
+}
+let completed = 0;
 
 function poolSize(): number {
   const raw = process.env.CONSINZO_COMPILE_WORKERS;
@@ -74,6 +86,9 @@ function poolSize(): number {
   }
   // Tests compile on the main thread unless they ask for workers.
   if (process.env.VITEST) return 0;
+  // Each worker holds its own copy of the compiler (about 140 MB). Serverless functions have
+  // a fixed memory limit, so there the pool is used only when the variable asks for it.
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return 0;
   return Math.max(1, Math.min(2, os.availableParallelism() - 1));
 }
 
@@ -88,14 +103,43 @@ function findSolc(): string | null {
     cwd,
   ];
   for (const base of bases) {
+    // Looked up on disk by hand, walking up like Node does: inside a bundled server the
+    // usual module lookup is replaced by the bundler's own and cannot give a file path.
     try {
-      const real = fs.realpathSync(base);
-      solcPath = createRequire(path.join(real, "noop.js")).resolve("solc");
-      return solcPath;
+      let dir = fs.realpathSync(base);
+      for (;;) {
+        const pkgDir = path.join(dir, "node_modules", COMPILER_PACKAGE.join(""));
+        const manifest = path.join(pkgDir, "package.json");
+        if (fs.existsSync(manifest)) {
+          const main = (JSON.parse(fs.readFileSync(manifest, "utf8")) as { main?: string }).main;
+          const entry = path.join(pkgDir, main ?? "index.js");
+          if (fs.existsSync(entry)) {
+            solcPath = fs.realpathSync(entry);
+            return solcPath;
+          }
+        }
+        // pnpm keeps every package under node_modules/.pnpm/<name>@<version>/node_modules.
+        const store = path.join(dir, "node_modules", ".pnpm");
+        if (fs.existsSync(store)) {
+          const prefix = `${COMPILER_PACKAGE.join("")}@`;
+          for (const name of fs.readdirSync(store)) {
+            if (!name.startsWith(prefix)) continue;
+            const entry = path.join(store, name, "node_modules", COMPILER_PACKAGE.join(""), "index.js");
+            if (fs.existsSync(entry)) {
+              solcPath = fs.realpathSync(entry);
+              return solcPath;
+            }
+          }
+        }
+        const parent = path.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
+      }
     } catch {
       // try the next place
     }
   }
+  note("the compiler package was not found on disk");
   solcPath = null;
   return null;
 }
@@ -104,7 +148,7 @@ function workerSource(): string {
   return `
 const { parentPort, workerData } = require("node:worker_threads");
 const solc = require(workerData.solcPath);
-const resolveProjectImport = ${resolveProjectImport.toString()};
+const resolveProjectImport = new Function("fileMap", "importPath", workerData.resolveBody);
 parentPort.on("message", (job) => {
   try {
     const fileMap = new Map(job.files);
@@ -140,13 +184,18 @@ function retire(slot: PoolWorker, pauseMs: number) {
 
 function spawn(file: string): PoolWorker | null {
   try {
-    const worker = new Worker(workerSource(), { eval: true, workerData: { solcPath: file } });
+    const worker = new Worker(workerSource(), { eval: true, workerData: { solcPath: file, resolveBody: RESOLVE_IMPORT_BODY } });
     const slot: PoolWorker = { worker, job: null };
     worker.on("message", (msg: { raw?: string; error?: string }) => {
+      if (typeof msg.raw === "string") completed += 1;
+      else note(`worker compile failed: ${msg.error ?? "unknown"}`);
       finish(slot, typeof msg.raw === "string" ? msg.raw : null);
       pump();
     });
-    worker.on("error", () => retire(slot, RETRY_AFTER_FAILURE_MS));
+    worker.on("error", (err) => {
+      note(`worker crashed: ${err.message}`);
+      retire(slot, RETRY_AFTER_FAILURE_MS);
+    });
     worker.on("exit", () => {
       retire(slot, 0);
       pump();
@@ -155,7 +204,8 @@ function spawn(file: string): PoolWorker | null {
     worker.unref();
     workers.push(slot);
     return slot;
-  } catch {
+  } catch (err) {
+    note(`worker could not start: ${err instanceof Error ? err.message : String(err)}`);
     disabledUntil = Date.now() + RETRY_AFTER_FAILURE_MS;
     return null;
   }
@@ -192,7 +242,15 @@ export function compileInPool(input: string, fileMap: Map<string, string>): Prom
 
 /** For tests and diagnostics. */
 export function compilePoolStats() {
-  return { workers: workers.length, queued: queue.length, size: poolSize(), solcFound: Boolean(findSolc()) };
+  return {
+    size: poolSize(),
+    workers: workers.length,
+    queued: queue.length,
+    completed,
+    compilerFound: Boolean(findSolc()),
+    paused: Date.now() < disabledUntil,
+    healthy: lastProblem === "",
+  };
 }
 
 export async function shutdownCompilePool() {

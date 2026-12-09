@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkDatabaseHealth } from "@/lib/company-adapter";
 import { getServerEnv } from "@/lib/env";
-import { detectFoundryToolchain } from "@consinzo/runner-evm";
+import { compilePoolStats, detectFoundryToolchain } from "@consinzo/runner-evm";
 
 export async function GET() {
   const env = getServerEnv();
@@ -31,6 +31,7 @@ export async function GET() {
     },
     execution: {
       localEvmRunner: env.enableLocalEvmRunner,
+      compileWorkers: compilePoolStats(),
       localNearRunner: true,
       remoteActionsEval: env.enableRemoteActionsEval,
       nativeForgeAvailable: toolchain.forgeAvailable,
