@@ -76,6 +76,9 @@ export interface AcademyCourseProgressSnapshot {
   totalProjectsCount: number;
   overallProgressPercent: number;
   courseCompletedVerified: boolean;
+  /** True when all lessons (and theory assessment if present) are done while coding challenges remain. */
+  theoryCompletedOnly: boolean;
+  completionMode: "verified_with_code" | "no_code" | "in_progress";
 }
 
 export function getCourseLessonIdsForModule(course: AcademyCourse, moduleId: string): string[] {
@@ -212,10 +215,26 @@ export function computeAcademyProgressSnapshot(params: {
 
   const courseCompletedVerified =
     signedIn &&
+    totalLessonsCount > 0 &&
     lessonsCompletedCount === totalLessonsCount &&
     theoryPassed &&
     challengesPassedCount === totalChallengesCount &&
     projectsCompletedCount === totalProjectsCount;
+
+  const theoryCompletedOnly =
+    signedIn &&
+    totalLessonsCount > 0 &&
+    lessonsCompletedCount === totalLessonsCount &&
+    theoryPassed &&
+    !courseCompletedVerified;
+
+  const completionMode: "verified_with_code" | "no_code" | "in_progress" = courseCompletedVerified
+    ? totalChallengesCount === 0
+      ? "no_code"
+      : "verified_with_code"
+    : theoryCompletedOnly
+      ? "no_code"
+      : "in_progress";
 
   return {
     courseSlug: course.slug,
@@ -242,6 +261,8 @@ export function computeAcademyProgressSnapshot(params: {
     totalProjectsCount,
     overallProgressPercent,
     courseCompletedVerified,
+    theoryCompletedOnly,
+    completionMode,
   };
 }
 
@@ -252,13 +273,16 @@ async function readUserCourseProgressRecord(
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("academy_course_progress")
       .select("user_id, course_slug, completed_lesson_ids, theory_answers, updated_at")
       .eq("user_id", userId)
       .eq("course_slug", courseSlug)
       .maybeSingle();
 
+    if (error) {
+      console.error("[academy-progress] Failed reading progress record:", error.message);
+    }
     if (!data) return undefined;
     return {
       userId: String(data.user_id),
@@ -284,7 +308,7 @@ async function writeUserCourseProgressRecord(record: StoredAcademyCourseProgress
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
-    await supabase.from("academy_course_progress").upsert(
+    const { error } = await supabase.from("academy_course_progress").upsert(
       {
         user_id: record.userId,
         course_slug: record.courseSlug,
@@ -294,6 +318,14 @@ async function writeUserCourseProgressRecord(record: StoredAcademyCourseProgress
       },
       { onConflict: "user_id,course_slug" }
     );
+    if (error) {
+      console.error("[academy-progress] Failed writing progress record:", error.message);
+      throw new ConsinzoError(
+        "INTERNAL_ERROR",
+        `Unable to save lesson progress: ${error.message}`,
+        500
+      );
+    }
     return;
   }
 
@@ -381,7 +413,7 @@ export async function toggleAcademyLessonCompletion(params: {
   await writeUserCourseProgressRecord(updated);
 
   const dashboard = await getUserDashboardState(params.userId);
-  return computeAcademyProgressSnapshot({
+  const snapshot = computeAcademyProgressSnapshot({
     course,
     signedIn: true,
     passedChallengeSlugs: new Set(
@@ -389,6 +421,12 @@ export async function toggleAcademyLessonCompletion(params: {
     ),
     record: updated,
   });
+
+  if (snapshot.courseCompletedVerified || snapshot.theoryCompletedOnly) {
+    await getUserCourseSummaries(params.userId).catch(() => undefined);
+  }
+
+  return snapshot;
 }
 
 export async function submitAcademyTheoryAnswer(params: {
@@ -448,6 +486,10 @@ export async function submitAcademyTheoryAnswer(params: {
     record: updated,
   });
 
+  if (snapshot.courseCompletedVerified || snapshot.theoryCompletedOnly) {
+    await getUserCourseSummaries(params.userId).catch(() => undefined);
+  }
+
   return { snapshot, graded };
 }
 
@@ -487,6 +529,7 @@ export interface CourseSummary {
   totalChallenges: number;
   started: boolean;
   completed: boolean;
+  completionMode: "verified_with_code" | "no_code" | "in_progress";
   /** When the last piece of the course was recorded; shown as the completion date. */
   completedAt: string | null;
   certificateId: string | null;
@@ -529,6 +572,7 @@ export async function getUserCourseSummaries(userId: string): Promise<CourseSumm
       passedChallengeSlugs: passed,
       record,
     });
+    const completed = snap.courseCompletedVerified || snap.theoryCompletedOnly;
     return {
       slug: course.slug,
       title: course.title,
@@ -540,17 +584,24 @@ export async function getUserCourseSummaries(userId: string): Promise<CourseSumm
       challengesPassed: snap.challengesPassedCount,
       totalChallenges: snap.totalChallengesCount,
       started: snap.lessonsCompletedCount > 0 || snap.challengesPassedCount > 0,
-      completed: snap.courseCompletedVerified,
-      completedAt: snap.courseCompletedVerified ? (record?.updatedAt ?? null) : null,
-      certificateId: snap.courseCompletedVerified ? certificateIdFor(userId, course.slug) : null,
+      completed,
+      completionMode: snap.completionMode,
+      completedAt: completed ? (record?.updatedAt ?? null) : null,
+      certificateId: completed ? certificateIdFor(userId, course.slug) : null,
     };
   });
 
-  const completedCount = summaries.filter((s) => s.completed).length;
+  const fullCompletedCount = summaries.filter(
+    (s) => s.completionMode === "verified_with_code"
+  ).length;
+  const anyCompletedCount = summaries.filter((s) => s.completed).length;
   const earned = new Set(dashboard.achievements.map((a) => a.achievementId));
-  const due = COURSE_BADGES.filter(([n, id]) => completedCount >= n && !earned.has(id)).map(
+  const due = COURSE_BADGES.filter(([n, id]) => fullCompletedCount >= n && !earned.has(id)).map(
     ([, id]) => id
   );
+  if (anyCompletedCount >= 1 && !earned.has("course-concepts")) {
+    due.push("course-concepts");
+  }
   if (due.length > 0) await awardAchievements(userId, due).catch(() => undefined);
 
   return summaries;
@@ -566,6 +617,8 @@ export interface CourseCertificate {
   estimatedHours: number;
   lessons: number;
   challenges: number;
+  challengesPassed: number;
+  completionMode: "with_code" | "no_code";
   completedAt: string;
 }
 
@@ -588,7 +641,8 @@ export async function getCourseCertificate(
     ),
     record,
   });
-  if (!snap.courseCompletedVerified) return null;
+  if (!snap.courseCompletedVerified && !snap.theoryCompletedOnly) return null;
+  const isNoCode = snap.completionMode === "no_code";
   return {
     certificateId: certificateIdFor(user.id, courseSlug),
     username: user.username,
@@ -599,6 +653,8 @@ export async function getCourseCertificate(
     estimatedHours: course.estimatedHours,
     lessons: snap.totalLessonsCount,
     challenges: snap.totalChallengesCount,
+    challengesPassed: snap.challengesPassedCount,
+    completionMode: isNoCode ? "no_code" : "with_code",
     completedAt: record?.updatedAt ?? new Date().toISOString(),
   };
 }

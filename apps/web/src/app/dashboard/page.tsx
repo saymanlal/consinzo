@@ -32,6 +32,7 @@ interface CourseSummary {
   totalChallenges: number;
   started: boolean;
   completed: boolean;
+  completionMode?: "verified_with_code" | "no_code" | "in_progress";
   completedAt: string | null;
   certificateId: string | null;
 }
@@ -228,18 +229,28 @@ export default function DashboardPage() {
           </div>
           {completedCourses.length === 0 ? (
             <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-              Finish every lesson and practice challenge of a course to earn a verified
-              certificate you can download, print or share.
+              Finish every lesson of a course to unlock your No Code certificate, or pass every
+              coding challenge too for full verified mastery.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-zinc-200">
               {completedCourses.map((c) => (
                 <li key={c.slug} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-zinc-900">{c.title}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium text-zinc-900">{c.title}</span>
+                      {c.completionMode === "no_code" && (
+                        <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-sky-800">
+                          No Code
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
                       {c.certificateId}
                       {c.completedAt ? ` · ${new Date(c.completedAt).toLocaleDateString()}` : ""}
+                      {c.completionMode === "no_code" && c.totalChallenges > 0
+                        ? ` · ${c.challengesPassed}/${c.totalChallenges} coding`
+                        : ""}
                     </div>
                   </div>
                   <Link

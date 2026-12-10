@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AlertTriangle, ArrowLeft, Download, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { PasswordInput } from "@/components/password-input";
 import { SecretPhrase } from "@/components/secret-phrase";
 import { generateWallet, signInWithMnemonic, WalletError } from "@/lib/wallet-client";
 import { downloadVault, encryptVault, saveVault, type WalletVault } from "@/lib/wallet-vault";
@@ -186,8 +187,7 @@ export function WalletCreateFlow({
             <div className="mt-4 space-y-3">
               <label className="block text-xs font-medium text-zinc-300">
                 Wallet password
-                <input
-                  type="password"
+                <PasswordInput
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => {
@@ -195,17 +195,19 @@ export function WalletCreateFlow({
                     setVault(null);
                   }}
                   placeholder="At least 10 characters"
-                  className={`${FIELD} mt-1.5`}
+                  inputClassName={FIELD}
+                  className="mt-1.5"
                 />
               </label>
               <label className="block text-xs font-medium text-zinc-300">
                 Confirm password
-                <input
-                  type="password"
+                <PasswordInput
                   autoComplete="new-password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  className={`${FIELD} mt-1.5`}
+                  placeholder="Re-enter wallet password"
+                  inputClassName={FIELD}
+                  className="mt-1.5"
                 />
               </label>
               <button type="button" onClick={backup} className="cz-btn cz-btn-ghost w-full text-xs">

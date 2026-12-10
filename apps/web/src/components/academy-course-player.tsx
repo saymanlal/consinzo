@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
   Bug,
@@ -88,6 +88,7 @@ export function AcademyCoursePlayer({
     [course.modules, practiceMeta]
   );
 
+  const queryClient = useQueryClient();
   const [done, setDone] = useState<Set<string>>(new Set());
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -118,13 +119,22 @@ export function AcademyCoursePlayer({
   // Signed-in readers keep their progress on the server too: that record is what a
   // certificate is issued from, and it follows them to any device.
   const { data: serverProgress, refetch: refetchProgress } = useQuery<{
-    progress?: { completedLessonIds: string[]; courseCompletedVerified: boolean };
+    progress?: {
+      completedLessonIds: string[];
+      courseCompletedVerified: boolean;
+      theoryCompletedOnly?: boolean;
+      completionMode?: "verified_with_code" | "no_code" | "in_progress";
+    };
   }>({
     queryKey: ["academy-progress", course.slug, username],
     queryFn: async () => (await fetch(`/api/v1/academy/${course.slug}/progress`)).json(),
     enabled: Boolean(username),
   });
   const certified = Boolean(serverProgress?.progress?.courseCompletedVerified);
+  const noCodeCompleted = Boolean(serverProgress?.progress?.theoryCompletedOnly);
+  const hasCertificate = certified || noCodeCompleted;
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [savingStep, setSavingStep] = useState(false);
 
   useEffect(() => {
     const serverIds = serverProgress?.progress?.completedLessonIds;
@@ -157,21 +167,40 @@ export function AcademyCoursePlayer({
     ).then(() => refetchProgress());
   }, [serverProgress, username]);
 
-  // Finishing a course can earn a badge; the summary call grants it.
+  // Finishing a course (either full code or No Code lessons track) can earn a badge; the summary call grants it.
   useEffect(() => {
-    if (certified) void fetch("/api/v1/academy/summary").catch(() => undefined);
-  }, [certified]);
+    if (hasCertificate) void fetch("/api/v1/academy/summary").catch(() => undefined);
+  }, [hasCertificate]);
 
-  function recordLesson(moduleIndex: number, lessonIndex: number) {
-    return fetch(`/api/v1/academy/${course.slug}/progress`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "toggle_lesson",
-        lessonId: serverLessonId(course.modules[moduleIndex]!.id, lessonIndex),
-        completed: true,
-      }),
-    }).catch(() => undefined);
+  async function recordLesson(moduleIndex: number, lessonIndex: number, completed = true) {
+    setSyncError(null);
+    setSavingStep(true);
+    try {
+      const res = await fetch(`/api/v1/academy/${course.slug}/progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_lesson",
+          lessonId: serverLessonId(course.modules[moduleIndex]!.id, lessonIndex),
+          completed,
+        }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setSyncError(json?.error?.message ?? "Could not save lesson completion to your account.");
+        return false;
+      }
+      await refetchProgress();
+      void queryClient.invalidateQueries({ queryKey: ["academy-summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-insights"] });
+      void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
+      return true;
+    } catch {
+      setSyncError("Network error while saving lesson progress.");
+      return false;
+    } finally {
+      setSavingStep(false);
+    }
   }
 
   const isDone = (step: Step) =>
@@ -192,15 +221,21 @@ export function AcademyCoursePlayer({
     );
   }
 
-  function markDone(step: Step) {
+  function markDone(step: Step, nextVal = true) {
     setDone((prev) => {
-      if (prev.has(step.key)) return prev;
-      const next = new Set(prev).add(step.key);
+      const next = new Set(prev);
+      if (nextVal) {
+        if (prev.has(step.key)) return prev;
+        next.add(step.key);
+      } else {
+        if (!prev.has(step.key)) return prev;
+        next.delete(step.key);
+      }
       saveCourseProgress(course.slug, next);
       return next;
     });
     if (step.kind === "lesson" && username) {
-      void recordLesson(step.moduleIndex, step.lessonIndex).then(() => refetchProgress());
+      void recordLesson(step.moduleIndex, step.lessonIndex, nextVal);
     }
   }
 
@@ -257,20 +292,29 @@ export function AcademyCoursePlayer({
             {doneCount}/{steps.length} · {pct}%
           </span>
         </div>
-        {certified && username ? (
+        {hasCertificate && username ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4">
-            <div className="flex items-center gap-2 text-sm text-zinc-800">
-              <Award className="h-4 w-4 text-emerald-600" />
-              You finished this course. Your verified certificate is ready.
+            <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-800">
+              <Award className={`h-4 w-4 ${noCodeCompleted ? "text-sky-600" : "text-emerald-600"}`} />
+              {noCodeCompleted ? (
+                <span>
+                  All modules &amp; lessons completed{" "}
+                  <strong className="font-mono text-xs uppercase text-sky-800">(No Code)</strong>.
+                  Your No Code certificate is ready — pass the coding challenges anytime to upgrade
+                  it.
+                </span>
+              ) : (
+                <span>You finished this course. Your verified certificate is ready.</span>
+              )}
             </div>
             <Link href={`/certificates/${username}/${course.slug}`} className="cz-mini cz-mini-solid">
-              View certificate
+              {noCodeCompleted ? "View Certificate (No Code)" : "View certificate"}
             </Link>
           </div>
         ) : (
           <p className="mt-3 text-xs text-zinc-500">
             {username
-              ? "Read every lesson and pass every practice challenge to earn a verified certificate."
+              ? "Finish every lesson for your No Code certificate, or pass every coding challenge too for full verified mastery."
               : "Sign in to save your progress and earn a verified certificate when you finish."}
           </p>
         )}
@@ -365,10 +409,37 @@ export function AcademyCoursePlayer({
                     ? activeModule.title
                     : `Module ${active.moduleIndex + 1} · ${activeModule.title}`}
                 </span>
-                <span>
-                  Step {activeIndex! + 1} of {steps.length}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span>
+                    Step {activeIndex! + 1} of {steps.length}
+                  </span>
+                  {active.kind === "lesson" && (
+                    <button
+                      type="button"
+                      disabled={savingStep}
+                      onClick={() => markDone(active, !isDone(active))}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-sans text-[11px] font-semibold normal-case tracking-normal cursor-pointer transition-colors disabled:opacity-60 ${
+                        isDone(active)
+                          ? "border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                          : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3 w-3" />
+                      {savingStep
+                        ? "Saving..."
+                        : isDone(active)
+                          ? "Completed"
+                          : "Mark as completed"}
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {syncError && (
+                <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {syncError}
+                </div>
+              )}
 
               {active.kind === "lesson" ? (
                 <LessonView title={active.title} body={lessonBody(active)} />
@@ -417,10 +488,34 @@ export function AcademyCoursePlayer({
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 ) : (
-                  <Link href="/academy" className="cz-mini cz-mini-solid">
-                    Finish and pick another course
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {active.kind === "lesson" && !isDone(active) && (
+                      <button
+                        type="button"
+                        disabled={savingStep}
+                        onClick={() => markDone(active, true)}
+                        className="cz-mini cz-mini-solid cursor-pointer"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Mark course completed
+                      </button>
+                    )}
+                    <Link
+                      href={
+                        hasCertificate && username
+                          ? `/certificates/${username}/${course.slug}`
+                          : "/academy"
+                      }
+                      className="cz-mini cz-mini-solid"
+                    >
+                      {hasCertificate && username
+                        ? noCodeCompleted
+                          ? "View Certificate (No Code)"
+                          : "View Certificate"
+                        : "Finish and pick another course"}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 )}
               </div>
             </Card>

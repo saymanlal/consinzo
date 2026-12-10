@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Button, Card, Input } from "@consinzo/ui";
 import { useI18n } from "@/components/i18n-provider";
+import { PasswordInput } from "@/components/password-input";
 import { ThemeSelector } from "@/components/theme-selector";
 import { SUPPORTED_LANGUAGES } from "@/lib/i18n-catalog";
 import { linkInjectedWalletToAccount, shortAddress } from "@/lib/wallet-client";
@@ -660,22 +661,23 @@ export default function SettingsPage() {
               }}
               className="space-y-2.5 text-xs"
             >
-              <Input
-                type="password"
+              <PasswordInput
+                surface="auto"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Current password (if already set)"
-                className="h-9 text-xs"
+                inputClassName="h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-slate-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               />
               <div className="flex flex-wrap gap-2">
-                <Input
-                  type="password"
+                <PasswordInput
+                  surface="auto"
                   required
                   minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="New password (min 8 chars)"
-                  className="h-9 flex-1 text-xs"
+                  className="flex-1"
+                  inputClassName="h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-slate-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                 />
                 <Button type="submit" size="sm" disabled={passwordSaving}>
                   {passwordSaving ? "Updating…" : "Update Password"}

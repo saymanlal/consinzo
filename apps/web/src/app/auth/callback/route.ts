@@ -28,7 +28,10 @@ export async function GET(req: Request) {
     const { data, error } = await authClient.auth.exchangeCodeForSession(code);
     if (error) return fail("callback_failed");
     user = data.user;
-  } else if (tokenHash && (type === "email" || type === "magiclink" || type === "signup")) {
+  } else if (
+    tokenHash &&
+    (type === "email" || type === "magiclink" || type === "signup" || type === "recovery")
+  ) {
     const { data, error } = await authClient.auth.verifyOtp({ token_hash: tokenHash, type });
     if (error) return fail("link_expired");
     user = data.user;

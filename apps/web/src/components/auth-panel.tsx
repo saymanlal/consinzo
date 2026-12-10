@@ -4,7 +4,17 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Github, KeyRound, Loader2, Mail, Smartphone, UserRound, Wallet } from "lucide-react";
+import {
+  CheckCircle2,
+  Github,
+  KeyRound,
+  Loader2,
+  Mail,
+  Smartphone,
+  UserRound,
+  Wallet,
+} from "lucide-react";
+import { PasswordInput } from "@/components/password-input";
 import { WalletCreateFlow } from "@/components/wallet-create-flow";
 import {
   getInjectedProvider,
@@ -27,7 +37,7 @@ interface Methods {
 }
 
 type Tab = "password" | "email-code" | "phone";
-type View = "methods" | "create-wallet" | "saved-wallet";
+type View = "methods" | "create-wallet" | "saved-wallet" | "forgot-password" | "reset-password";
 
 const FIELD =
   "cz-focus w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-cyan-400/60";
@@ -62,21 +72,33 @@ export function AuthPanel() {
 
   const rawNext = searchParams.get("next") ?? "";
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
+  const rawView = searchParams.get("view");
+  const initialView: View = rawView === "reset-password" ? "reset-password" : "methods";
   const [mode, setMode] = useState<"login" | "register">(
     searchParams.get("mode") === "register" ? "register" : "login"
   );
-  const [view, setView] = useState<View>("methods");
+  const [view, setView] = useState<View>(initialView);
   const [tab, setTab] = useState<Tab>("password");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(
     CALLBACK_ERRORS[searchParams.get("error") ?? ""] ?? null
   );
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // password
+  // password & confirm
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  // forgot / reset password
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetDevCode, setResetDevCode] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
+  const [resetCodeRequired, setResetCodeRequired] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   // one-time code
   const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
@@ -142,11 +164,65 @@ export function AuthPanel() {
 
   const submitPassword = (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === "register" && password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
     void run("password", async () => {
       await postJson(
         mode === "login" ? "/api/v1/auth/login" : "/api/v1/auth/register",
         mode === "login" ? { email, password } : { email, username, displayName, password }
       );
+      await completeSignIn();
+    });
+  };
+
+  const requestPasswordReset = (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    void run("forgot-password", async () => {
+      const json = (await postJson("/api/v1/auth/password/forgot", {
+        email: resetEmail,
+        next,
+      })) as { mode?: string; devCode?: string };
+      if (json.mode === "local") {
+        setResetCodeRequired(true);
+        setResetDevCode(json.devCode ?? null);
+        setView("reset-password");
+        setNotice(
+          json.devCode
+            ? "Development mode recovery code generated below."
+            : "If an account exists for that email, enter its 6-digit recovery code."
+        );
+      } else {
+        setResetSent(true);
+        setNotice(
+          `If an account exists for ${resetEmail.trim()}, a password reset link is on the way. Check your inbox and spam folder.`
+        );
+      }
+    });
+  };
+
+  const submitPasswordReset = (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    if (newPassword.length < 8) {
+      setError("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    void run("reset-password", async () => {
+      await postJson("/api/v1/auth/password/reset", {
+        password: newPassword,
+        ...(resetCodeRequired ? { email: resetEmail, code: resetCode } : {}),
+      });
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setResetCode("");
+      setResetDevCode(null);
       await completeSignIn();
     });
   };
@@ -224,15 +300,14 @@ export function AuthPanel() {
           {vaults.map((v) => (
             <form key={v.address} onSubmit={unlockSavedWallet(v)} className="mt-5 space-y-3">
               <p className="font-mono text-xs text-zinc-300">{shortAddress(v.address)}</p>
-              <input
-                type="password"
+              <PasswordInput
                 autoComplete="current-password"
                 required
                 value={vaultPassword}
                 onChange={(e) => setVaultPassword(e.target.value)}
                 placeholder="Wallet password"
                 aria-label="Wallet password"
-                className={FIELD}
+                inputClassName={FIELD}
               />
               <button type="submit" disabled={busy !== null} className="cz-btn cz-btn-primary w-full disabled:opacity-60">
                 {busy === "saved-wallet" && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -240,6 +315,156 @@ export function AuthPanel() {
               </button>
             </form>
           ))}
+        </div>
+      ) : view === "forgot-password" ? (
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              setView("methods");
+              setError(null);
+              setNotice(null);
+              setResetSent(false);
+            }}
+            className="cz-focus cursor-pointer rounded text-xs text-zinc-400 hover:text-white"
+          >
+            ← Back to sign in
+          </button>
+          <h2 className="mt-4 text-xl font-semibold text-white">Reset your password</h2>
+          <p className="mt-2 text-sm text-zinc-400">
+            Enter your account email and we will send password recovery instructions.
+          </p>
+
+          {resetSent ? (
+            <div className="mt-5 space-y-4">
+              <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-xs leading-relaxed text-emerald-100">
+                <div className="flex items-center gap-2 font-semibold">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  Recovery email requested
+                </div>
+                <p className="mt-1.5">{notice}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setResetSent(false);
+                  setNotice(null);
+                }}
+                className="cz-btn cz-btn-ghost w-full text-xs"
+              >
+                Send to a different email
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={requestPasswordReset} className="mt-5 space-y-3.5">
+              <label className="block text-xs font-medium text-zinc-300">
+                Account email
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className={`${FIELD} mt-1.5`}
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={busy !== null}
+                className="cz-btn cz-btn-primary w-full disabled:opacity-60"
+              >
+                {busy === "forgot-password" && <Loader2 className="h-4 w-4 animate-spin" />}
+                Send reset instructions
+              </button>
+            </form>
+          )}
+        </div>
+      ) : view === "reset-password" ? (
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              setView("methods");
+              setError(null);
+              setNotice(null);
+              setResetCodeRequired(false);
+            }}
+            className="cz-focus cursor-pointer rounded text-xs text-zinc-400 hover:text-white"
+          >
+            ← Back to sign in
+          </button>
+          <h2 className="mt-4 text-xl font-semibold text-white">Choose a new password</h2>
+          <p className="mt-2 text-sm text-zinc-400">
+            Use at least 8 characters. Avoid reusing passwords from other sites.
+          </p>
+
+          {notice && (
+            <p className="mt-4 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-2.5 text-xs text-cyan-100">
+              {notice}
+            </p>
+          )}
+          {resetDevCode && (
+            <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100">
+              Development mode: recovery code is{" "}
+              <span className="font-mono text-sm font-semibold">{resetDevCode}</span>.
+            </p>
+          )}
+
+          <form onSubmit={submitPasswordReset} className="mt-5 space-y-3.5">
+            {resetCodeRequired && (
+              <label className="block text-xs font-medium text-zinc-300">
+                6-digit recovery code
+                <input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  pattern="\d{6}"
+                  maxLength={6}
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  className={`${FIELD} mt-1.5 text-center font-mono text-base tracking-[0.4em]`}
+                />
+              </label>
+            )}
+            <label className="block text-xs font-medium text-zinc-300">
+              New password
+              <PasswordInput
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                inputClassName={FIELD}
+                className="mt-1.5"
+              />
+            </label>
+            <label className="block text-xs font-medium text-zinc-300">
+              Confirm new password
+              <PasswordInput
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                placeholder="Re-enter your new password"
+                inputClassName={FIELD}
+                className="mt-1.5"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy !== null}
+              className="cz-btn cz-btn-primary w-full disabled:opacity-60"
+            >
+              {busy === "reset-password" && <Loader2 className="h-4 w-4 animate-spin" />}
+              Update password &amp; sign in
+            </button>
+          </form>
         </div>
       ) : (
         <>
@@ -358,10 +583,69 @@ export function AuthPanel() {
                   </label>
                 </div>
               )}
-              <label className="block text-xs font-medium text-zinc-300">
-                Password
-                <input type="password" required minLength={mode === "register" ? 8 : 1} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === "register" ? "At least 8 characters" : ""} className={`${FIELD} mt-1.5`} />
-              </label>
+              <div className="block text-xs font-medium text-zinc-300">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="auth-password-input">Password</label>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetEmail(email);
+                        setError(null);
+                        setNotice(null);
+                        setResetSent(false);
+                        setView("forgot-password");
+                      }}
+                      className="cz-focus cursor-pointer rounded text-[11px] font-medium text-cyan-300 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <PasswordInput
+                  id="auth-password-input"
+                  required
+                  minLength={mode === "register" ? 8 : 1}
+                  maxLength={128}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === "register" ? "At least 8 characters" : "Enter password"}
+                  inputClassName={FIELD}
+                  className="mt-1.5"
+                />
+              </div>
+              {mode === "register" && (
+                <>
+                  <label className="block text-xs font-medium text-zinc-300">
+                    Confirm password
+                    <PasswordInput
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter your password"
+                      inputClassName={FIELD}
+                      className="mt-1.5"
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
+                    <span className={password.length >= 8 ? "text-emerald-300" : ""}>
+                      • 8+ chars
+                    </span>
+                    <span className={/\d/.test(password) || /[^A-Za-z0-9]/.test(password) ? "text-emerald-300" : ""}>
+                      • Number or symbol recommended
+                    </span>
+                    {confirmPassword.length > 0 && (
+                      <span className={password === confirmPassword ? "text-emerald-300" : "text-rose-300"}>
+                        • {password === confirmPassword ? "Passwords match" : "Passwords do not match"}
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
               <button type="submit" disabled={busy !== null} className="cz-btn cz-btn-primary w-full disabled:opacity-60">
                 {busy === "password" && <Loader2 className="h-4 w-4 animate-spin" />}
                 {mode === "login" ? "Sign in" : "Create account"}

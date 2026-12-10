@@ -65,7 +65,7 @@ export async function GET(
                 letterSpacing: 2,
               }}
             >
-              VERIFIED
+              {cert.completionMode === "no_code" ? "VERIFIED · NO CODE" : "VERIFIED"}
             </div>
           </div>
 
@@ -77,7 +77,9 @@ export async function GET(
             {cert.displayName}
           </div>
           <div style={{ marginTop: 18, fontSize: 22, color: "#52525b" }}>
-            has completed every lesson and practice challenge of
+            {cert.completionMode === "no_code"
+              ? "has completed every module and lesson (No Code track) of"
+              : "has completed every lesson and practice challenge of"}
           </div>
           <div style={{ marginTop: 10, fontSize: 40, fontWeight: 600, color: "#18181b" }}>
             {cert.courseTitle}
@@ -101,7 +103,11 @@ export async function GET(
             <div style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ color: "#a1a1aa", fontSize: 14, letterSpacing: 2 }}>COURSE WORK</div>
               <div style={{ marginTop: 4, color: "#18181b" }}>
-                {`${cert.lessons} lessons · ${cert.challenges} ${cert.challenges === 1 ? "challenge" : "challenges"}`}
+                {cert.completionMode === "no_code"
+                  ? cert.challenges > 0
+                    ? `${cert.lessons} lessons · No Code (${cert.challengesPassed}/${cert.challenges} coding)`
+                    : `${cert.lessons} lessons · No Code`
+                  : `${cert.lessons} lessons · ${cert.challenges} ${cert.challenges === 1 ? "challenge" : "challenges"}`}
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>

@@ -85,3 +85,13 @@ export function consumeLocalOtp(target: OtpTarget, code: string): void {
   db.otpChallenges = challenges.filter((c) => c !== challenge);
   writeDb(db);
 }
+
+const recoveryIdentifier = (email: string) => `recovery:${email.trim().toLowerCase()}`;
+
+export function createLocalRecoveryOtp(email: string): string {
+  return createLocalOtp({ channel: "email", identifier: recoveryIdentifier(email) });
+}
+
+export function consumeLocalRecoveryOtp(email: string, code: string): void {
+  consumeLocalOtp({ channel: "email", identifier: recoveryIdentifier(email) }, code);
+}

@@ -176,6 +176,67 @@ describe("One-time codes (local development mode)", () => {
     for (let i = 0; i < 5; i++) await verify(post("/x", { ...target, code: wrong }));
     expect((await verify(post("/x", { ...target, code: devCode }))).status).toBe(401);
   });
+
+  it("completes forgot-password recovery flow without accepting login OTP cross-use", async () => {
+    jar.clear();
+    const { POST: register } = await import("@/app/api/v1/auth/register/route");
+    const { POST: login } = await import("@/app/api/v1/auth/login/route");
+    const { POST: otpStart } = await import("@/app/api/v1/auth/otp/start/route");
+    const { POST: forgot } = await import("@/app/api/v1/auth/password/forgot/route");
+    const { POST: reset } = await import("@/app/api/v1/auth/password/reset/route");
+
+    const email = "reset-user@consinzo.test";
+    const oldPassword = "OldPassword_123";
+    const newPassword = "NewPassword_456";
+
+    const regRes = await register(
+      post("/api/v1/auth/register", {
+        email,
+        username: "reset_tester",
+        displayName: "Reset Tester",
+        password: oldPassword,
+      })
+    );
+    expect(regRes.status).toBe(201);
+
+    // Unknown email still returns 200 without devCode or user enumeration leak
+    const unknownRes = await forgot(post("/api/v1/auth/password/forgot", { email: "nope@consinzo.test" }));
+    expect(unknownRes.status).toBe(200);
+    const unknownJson = (await unknownRes.json()) as { sent: boolean; devCode?: string };
+    expect(unknownJson.sent).toBe(true);
+    expect(unknownJson.devCode).toBeUndefined();
+
+    // A normal email-login OTP must NOT work for password recovery
+    const loginOtpRes = await otpStart(post("/api/v1/auth/otp/start", { channel: "email", identifier: email }));
+    const { devCode: loginOtp } = (await loginOtpRes.json()) as { devCode: string };
+
+    const forgotRes = await forgot(post("/api/v1/auth/password/forgot", { email }));
+    expect(forgotRes.status).toBe(200);
+    const { devCode: resetCode } = (await forgotRes.json()) as { devCode?: string };
+    expect(resetCode).toMatch(/^\d{6}$/);
+
+    if (loginOtp !== resetCode) {
+      const crossAttempt = await reset(
+        post("/api/v1/auth/password/reset", { email, code: loginOtp, password: newPassword })
+      );
+      expect(crossAttempt.status).toBe(401);
+    }
+
+    // Valid recovery code updates password cleanly and sets session cookie
+    jar.clear();
+    const okReset = await reset(
+      post("/api/v1/auth/password/reset", { email, code: resetCode, password: newPassword })
+    );
+    expect(okReset.status).toBe(200);
+    absorbCookies(okReset);
+    expect(jar.has("consinzo_session")).toBe(true);
+
+    // Old password fails, new password succeeds
+    const oldLogin = await login(post("/api/v1/auth/login", { email, password: oldPassword }));
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await login(post("/api/v1/auth/login", { email, password: newPassword }));
+    expect(newLogin.status).toBe(200);
+  });
 });
 
 describe("Method availability", () => {

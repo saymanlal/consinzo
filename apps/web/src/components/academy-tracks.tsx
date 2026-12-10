@@ -3,20 +3,47 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Clock, Play } from "lucide-react";
+import { CheckCircle2, Clock, Play } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import { readAllCourseProgress } from "@/lib/course-progress";
 import { ACADEMY_TRACK_LABELS, type AcademyCourse, type AcademyTrackType } from "@/lib/academy";
+
+interface CourseSummaryItem {
+  slug: string;
+  progressPercent: number;
+  lessonsCompleted: number;
+  totalLessons: number;
+  challengesPassed: number;
+  totalChallenges: number;
+  started: boolean;
+  completed: boolean;
+  completionMode?: "verified_with_code" | "no_code" | "in_progress";
+}
 
 export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }) {
   const [trackFilter, setTrackFilter] = useState<"all" | AcademyTrackType>("all");
 
   const { data: meData } = useQuery<{
+    user?: { username: string } | null;
     unlocks?: Array<{ challengeSlug: string; passed: boolean }>;
   }>({
     queryKey: ["auth-me"],
     queryFn: async () => (await fetch("/api/v1/auth/me")).json(),
   });
+
+  const { data: summaryData } = useQuery<{ courses?: CourseSummaryItem[] }>({
+    queryKey: ["academy-summary", meData?.user?.username],
+    queryFn: async () => (await fetch("/api/v1/academy/summary")).json(),
+    enabled: Boolean(meData?.user),
+  });
+
+  const summaryBySlug = useMemo(() => {
+    const map = new Map<string, CourseSummaryItem>();
+    for (const c of summaryData?.courses ?? []) {
+      map.set(c.slug, c);
+    }
+    return map;
+  }, [summaryData?.courses]);
 
   // Lessons already read on this device, so a started course says "Continue".
   const [lessonsRead, setLessonsRead] = useState<Record<string, number>>({});
@@ -67,17 +94,42 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filtered.map((course) => {
           const allSlugs = course.modules.flatMap((m) => m.challengeSlugs);
-          const completedCount = allSlugs.filter((s) => passedSlugs.has(s)).length;
+          const summary = summaryBySlug.get(course.slug);
+          const completedCount =
+            summary?.challengesPassed ?? allSlugs.filter((s) => passedSlugs.has(s)).length;
+          const totalChallenges = summary?.totalChallenges ?? allSlugs.length;
+          const lessonCount =
+            summary?.totalLessons ?? course.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+          const lessonsDone = summary?.lessonsCompleted ?? lessonsRead[course.slug] ?? 0;
+          const isNoCodeDone = summary?.completionMode === "no_code";
+          const isFullDone =
+            summary?.completionMode === "verified_with_code" ||
+            (!summary &&
+              totalChallenges > 0 &&
+              completedCount === totalChallenges &&
+              lessonsDone >= lessonCount);
           const pct =
-            allSlugs.length > 0 ? Math.round((completedCount / allSlugs.length) * 100) : 0;
-          const lessonCount = course.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+            summary?.progressPercent ??
+            (totalChallenges > 0
+              ? Math.round((completedCount / totalChallenges) * 100)
+              : lessonCount > 0
+                ? Math.min(100, Math.round((lessonsDone / lessonCount) * 100))
+                : 0);
 
           return (
             <Card key={course.slug} className="flex flex-col p-5">
               <div className="flex items-center justify-between gap-2">
                 <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
-                {pct === 100 && allSlugs.length > 0 ? (
-                  <Badge tone="green">Completed</Badge>
+                {isFullDone ? (
+                  <Badge tone="green">
+                    <CheckCircle2 className="mr-1 h-3 w-3" />
+                    Completed
+                  </Badge>
+                ) : isNoCodeDone ? (
+                  <Badge tone="blue">
+                    <CheckCircle2 className="mr-1 h-3 w-3" />
+                    Completed · No Code
+                  </Badge>
                 ) : (
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
                     <Clock className="h-3 w-3" />
@@ -115,35 +167,46 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
               </p>
 
               <div className="mt-auto pt-4">
-                {allSlugs.length > 0 ? (
-                  <>
-                    <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
-                      <span>
-                        {completedCount}/{allSlugs.length} passed
-                      </span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-[11px] leading-relaxed text-zinc-500">
-                    {lessonCount} lessons to read, with a quiz after each module.
-                  </p>
-                )}
-                <Link
-                  href={`/academy/${course.slug}`}
-                  className="cz-mini cz-mini-solid mt-4 w-full justify-center"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  {(completedCount > 0 && pct < 100) || (lessonsRead[course.slug] ?? 0) > 0
-                    ? "Continue course"
-                    : "Start course"}
-                </Link>
+                <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                  <span>
+                    {lessonsDone}/{lessonCount} lessons
+                    {totalChallenges > 0 ? ` · ${completedCount}/${totalChallenges} coding` : ""}
+                  </span>
+                  <span>{pct}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      isFullDone
+                        ? "bg-emerald-500"
+                        : isNoCodeDone
+                          ? "bg-sky-500"
+                          : "bg-gradient-to-r from-violet-500 to-cyan-400"
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Link
+                    href={`/academy/${course.slug}`}
+                    className="cz-mini cz-mini-solid flex-1 justify-center"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {isFullDone || isNoCodeDone
+                      ? "Review course"
+                      : lessonsDone > 0 || completedCount > 0
+                        ? "Continue course"
+                        : "Start course"}
+                  </Link>
+                  {(isFullDone || isNoCodeDone) && meData?.user?.username && (
+                    <Link
+                      href={`/certificates/${meData.user.username}/${course.slug}`}
+                      className="cz-mini cz-mini-ghost shrink-0"
+                    >
+                      Certificate
+                    </Link>
+                  )}
+                </div>
               </div>
             </Card>
           );

@@ -3,10 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ACADEMY_COURSES, getAcademyCourseBySlug } from "./academy";
+import { getAcademyCourseWithPractice } from "./academy-practice";
 import {
   THEORY_PASS_THRESHOLD,
   collectCourseValidLessonIds,
   computeAcademyProgressSnapshot,
+  getCourseCertificate,
+  getUserCourseSummaries,
   submitAcademyTheoryAnswer,
   toggleAcademyLessonCompletion,
 } from "./academy-progress";
@@ -288,5 +291,78 @@ describe("Complete Solidity - 1 Academy Course Integration", () => {
     expect(graded.correct).toBe(true);
     expect(afterTheory.theoryCorrectCount).toBe(1);
     expect(afterTheory.theoryFeedback["cs1-q09"]?.explanation).toContain("msg.sender");
+  });
+
+  it("marks No Code completion and issues a No Code certificate + badge when all lessons pass while coding challenges remain", async () => {
+    const userId = "nocode-user-1";
+    setupTempUserDb(userId);
+    const baseCourse = getAcademyCourseWithPractice("complete-base")!;
+    const lessonIds = Array.from(collectCourseValidLessonIds(baseCourse));
+    expect(lessonIds.length).toBeGreaterThan(0);
+
+    for (const id of lessonIds) {
+      await toggleAcademyLessonCompletion({
+        userId,
+        courseSlug: "complete-base",
+        lessonId: id,
+        completed: true,
+      });
+    }
+
+    const dbBeforeCode = readDb();
+    const summariesBeforeCode = await getUserCourseSummaries(userId);
+    const baseSummary = summariesBeforeCode.find((s) => s.slug === "complete-base");
+    expect(baseSummary).toBeDefined();
+    expect(baseSummary?.completed).toBe(true);
+    expect(baseSummary?.completionMode).toBe("no_code");
+    expect(baseSummary?.certificateId).toMatch(/^CZ-/);
+
+    const certNoCode = await getCourseCertificate(
+      { id: userId, username: "tester_sol", displayName: "Solidity Tester" },
+      "complete-base"
+    );
+    expect(certNoCode).not.toBeNull();
+    expect(certNoCode?.completionMode).toBe("no_code");
+    expect(certNoCode?.challengesPassed).toBe(0);
+
+    const dbWithBadge = readDb();
+    const earnedIds = dbWithBadge.achievements
+      .filter((a) => a.userId === userId)
+      .map((a) => a.achievementId);
+    expect(earnedIds).toContain("course-concepts");
+    expect(earnedIds).not.toContain("course-graduate");
+
+    // Passing all attached coding challenges upgrades the completion & certificate from No Code -> With Code
+    const challengeSlugs = Array.from(
+      new Set(baseCourse.modules.flatMap((m) => m.challengeSlugs))
+    );
+    if (challengeSlugs.length > 0) {
+      for (const slug of challengeSlugs) {
+        dbBeforeCode.unlocks.push({
+          userId,
+          challengeSlug: slug,
+          passed: true,
+          attempts: 1,
+          bestScore: 100,
+          solutionUnlocked: true,
+          unlockedAt: new Date().toISOString(),
+        });
+      }
+      writeDb({
+        ...readDb(),
+        unlocks: dbBeforeCode.unlocks,
+      });
+
+      const summariesAfterCode = await getUserCourseSummaries(userId);
+      const upgradedSummary = summariesAfterCode.find((s) => s.slug === "complete-base");
+      expect(upgradedSummary?.completionMode).toBe("verified_with_code");
+
+      const certWithCode = await getCourseCertificate(
+        { id: userId, username: "tester_sol", displayName: "Solidity Tester" },
+        "complete-base"
+      );
+      expect(certWithCode?.completionMode).toBe("with_code");
+      expect(certWithCode?.challengesPassed).toBe(challengeSlugs.length);
+    }
   });
 });

@@ -21,7 +21,7 @@ function errorToNextResponse(error: unknown) {
 const ActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("toggle_lesson"),
-    lessonId: z.string().min(1).max(80),
+    lessonId: z.string().min(1).max(160),
     completed: z.boolean().optional(),
   }),
   z.object({
@@ -39,7 +39,13 @@ export async function GET(
     const { slug } = await context.params;
     const session = await getSessionUser();
     const progress = await getAcademyCourseProgressSnapshot(slug, session?.id ?? null);
-    return NextResponse.json({ progress }, { status: 200 });
+    return NextResponse.json(
+      { progress },
+      {
+        status: 200,
+        headers: { "Cache-Control": "private, no-store" },
+      }
+    );
   } catch (error) {
     return errorToNextResponse(error);
   }

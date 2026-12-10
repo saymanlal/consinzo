@@ -45,7 +45,8 @@ export default async function CertificatePage({ params }: { params: Params }) {
         <h1 className="mt-4 text-xl font-semibold text-zinc-950">No certificate found</h1>
         <p className="mt-2 text-sm text-zinc-600">
           There is no verified certificate for this developer and course. A certificate appears
-          here only after every lesson and practice challenge of the course is complete.
+          here after every lesson of the course is completed (No Code track) or once all lessons
+          and coding challenges pass.
         </p>
         <Link href="/academy" className="cz-mini cz-mini-solid mt-6">
           Browse courses
@@ -91,7 +92,7 @@ export default async function CertificatePage({ params }: { params: Params }) {
             </div>
             <span className="cz-cert-verified">
               <BadgeCheck className="h-4 w-4" />
-              Verified
+              {cert.completionMode === "no_code" ? "Verified · No Code" : "Verified"}
             </span>
           </header>
 
@@ -99,7 +100,9 @@ export default async function CertificatePage({ params }: { params: Params }) {
           <p className="mt-5 text-sm text-zinc-600">This certifies that</p>
           <h1 className="cz-cert-name">{cert.displayName}</h1>
           <p className="mt-3 text-sm text-zinc-600">
-            has completed every lesson and practice challenge of
+            {cert.completionMode === "no_code"
+              ? "has completed every module and lesson (No Code track) of"
+              : "has completed every lesson and practice challenge of"}
           </p>
           <p className="cz-cert-course">{cert.courseTitle}</p>
 
@@ -111,8 +114,11 @@ export default async function CertificatePage({ params }: { params: Params }) {
             <div>
               <dt>Course work</dt>
               <dd>
-                {cert.lessons} lessons · {cert.challenges}{" "}
-                {cert.challenges === 1 ? "challenge" : "challenges"} · {cert.language}
+                {cert.completionMode === "no_code"
+                  ? cert.challenges > 0
+                    ? `${cert.lessons} lessons · ${cert.challengesPassed}/${cert.challenges} coding (No Code) · ${cert.language}`
+                    : `${cert.lessons} lessons · No Code · ${cert.language}`
+                  : `${cert.lessons} lessons · ${cert.challenges} ${cert.challenges === 1 ? "challenge" : "challenges"} · ${cert.language}`}
               </dd>
             </div>
             <div>

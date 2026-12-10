@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Download, KeyRound, Lock, ShieldCheck, Trash2, Wallet } from "lucide-react";
+import { PasswordInput } from "@/components/password-input";
 import { SecretPhrase } from "@/components/secret-phrase";
 import { shortAddress } from "@/lib/wallet-client";
 import {
@@ -119,8 +120,8 @@ export function WalletCard({ address }: { address: string }) {
             </p>
             {unlocking ? (
               <form onSubmit={unlock} className="mt-3 flex flex-wrap gap-2">
-                <input
-                  type="password"
+                <PasswordInput
+                  surface="auto"
                   required
                   autoFocus
                   autoComplete="current-password"
@@ -128,7 +129,8 @@ export function WalletCard({ address }: { address: string }) {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Wallet password"
                   aria-label="Wallet password"
-                  className="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 px-3 text-sm focus:border-slate-900 focus:outline-none"
+                  className="min-w-0 flex-1"
+                  inputClassName="h-9 w-full rounded-md border border-zinc-300 px-3 text-sm focus:border-slate-900 focus:outline-none"
                 />
                 <button type="submit" className="inline-flex h-9 cursor-pointer items-center rounded-md bg-slate-900 px-4 text-xs font-medium text-white hover:bg-slate-800">
                   Unlock
