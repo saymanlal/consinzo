@@ -8,11 +8,14 @@ import {
   THEORY_PASS_THRESHOLD,
   collectCourseValidLessonIds,
   computeAcademyProgressSnapshot,
+  getCertificateByCredentialId,
   getCourseCertificate,
   getUserCourseSummaries,
   submitAcademyTheoryAnswer,
   toggleAcademyLessonCompletion,
 } from "./academy-progress";
+import { getAchievementMeta } from "./achievements";
+import { getCertificateTheme } from "./certificate-themes";
 import { getPublishedChallenges } from "./challenges";
 import {
   COMPLETE_SOLIDITY_1_CHALLENGE_SLUGS,
@@ -324,12 +327,29 @@ describe("Complete Solidity - 1 Academy Course Integration", () => {
     expect(certNoCode).not.toBeNull();
     expect(certNoCode?.completionMode).toBe("no_code");
     expect(certNoCode?.challengesPassed).toBe(0);
+    expect(certNoCode?.badgeId).toBe("cert-nc:complete-base");
+
+    // Credential lookup resolves directly by credential ID without username or slug in URL
+    const byCredId = await getCertificateByCredentialId(certNoCode!.certificateId);
+    expect(byCredId?.courseSlug).toBe("complete-base");
+    expect(byCredId?.userId).toBe(userId);
+    expect(byCredId?.badgeId).toBe("cert-nc:complete-base");
+
+    const baseTheme = getCertificateTheme("complete-base");
+    expect(baseTheme.trackLabel).toBe("BASE ECOSYSTEM");
+    expect(baseTheme.logoDataUri).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(baseTheme.signatureDataUri).toMatch(/^data:image\/png;base64,/);
+
+    const uniqueBadgeMeta = getAchievementMeta("cert-nc:complete-base");
+    expect(uniqueBadgeMeta.code).toBe("CZ-BASE-NC");
+    expect(uniqueBadgeMeta.title).toContain("Complete Base");
 
     const dbWithBadge = readDb();
     const earnedIds = dbWithBadge.achievements
       .filter((a) => a.userId === userId)
       .map((a) => a.achievementId);
     expect(earnedIds).toContain("course-concepts");
+    expect(earnedIds).toContain("cert-nc:complete-base");
     expect(earnedIds).not.toContain("course-graduate");
 
     // Passing all attached coding challenges upgrades the completion & certificate from No Code -> With Code
@@ -363,6 +383,12 @@ describe("Complete Solidity - 1 Academy Course Integration", () => {
       );
       expect(certWithCode?.completionMode).toBe("with_code");
       expect(certWithCode?.challengesPassed).toBe(challengeSlugs.length);
+      expect(certWithCode?.badgeId).toBe("cert:complete-base");
+      const earnedUpgraded = readDb()
+        .achievements.filter((a) => a.userId === userId)
+        .map((a) => a.achievementId);
+      expect(earnedUpgraded).toContain("cert:complete-base");
+      expect(earnedUpgraded).toContain("course-graduate");
     }
   });
 });

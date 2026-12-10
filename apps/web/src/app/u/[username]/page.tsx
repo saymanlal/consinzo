@@ -19,7 +19,8 @@ import { DarkBand } from "@/components/marketing/blocks";
 import { PortfolioOwnerActions } from "@/components/portfolio-owner-bar";
 import { ProfileSocialActions } from "@/components/profile-social-actions";
 import { getAchievementMeta } from "@/lib/achievements";
-import { getProfileSocialGraph, getPublicDeveloperPortfolio } from "@/lib/data-adapter";
+import { getUserCourseSummaries } from "@/lib/academy-progress";
+import { findUserByUsername, getProfileSocialGraph, getPublicDeveloperPortfolio } from "@/lib/data-adapter";
 import { getHandleExtensionMeta } from "@/lib/handle-extensions";
 import { safeWebUrl } from "@/lib/safe-url";
 import { SITE } from "@/lib/site";
@@ -86,6 +87,10 @@ export default async function PublicDeveloperProfilePage({ params, searchParams 
   const { username } = await params;
   const { badge } = await searchParams;
   const viewer = await resolveSocialViewer();
+  const basicUser = await findUserByUsername(username);
+  if (basicUser) {
+    await getUserCourseSummaries(basicUser.id).catch(() => undefined);
+  }
   const portfolio = await getPublicDeveloperPortfolio(username, viewer.session?.id);
   if (!portfolio) notFound();
 

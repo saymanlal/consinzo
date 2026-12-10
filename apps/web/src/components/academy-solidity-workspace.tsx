@@ -51,92 +51,92 @@ const CHALLENGE_TIER_MAP: Array<{
   tone: "green" | "blue" | "amber" | "red";
   slugs: readonly string[];
 }> = [
-  {
-    title: "1–10: Solidity Basics",
-    difficultyLabel: "Easy",
-    tone: "green",
-    slugs: [
-      "cs1-hello-solidity",
-      "cs1-store-your-name",
-      "cs1-store-your-age",
-      "cs1-favorite-number",
-      "cs1-return-a-number",
-      "cs1-addition",
-      "cs1-subtraction",
-      "cs1-even-or-odd",
-      "cs1-compare-two-numbers",
-      "cs1-simple-calculator",
-    ],
-  },
-  {
-    title: "11–20: Variables & Functions",
-    difficultyLabel: "Easy + Advanced Beginner",
-    tone: "blue",
-    slugs: [
-      "cs1-student-information",
-      "cs1-public-private-variables",
-      "cs1-owner-constructor",
-      "cs1-require-validation",
-      "cs1-update-stored-value",
-      "cs1-voting-eligibility",
-      "cs1-view-function",
-      "cs1-pure-function",
-      "cs1-enum-order-status",
-      "cs1-emit-an-event",
-    ],
-  },
-  {
-    title: "21–30: Data Structures",
-    difficultyLabel: "Medium",
-    tone: "amber",
-    slugs: [
-      "cs1-student-marks-array",
-      "cs1-dynamic-array-insertion",
-      "cs1-array-retrieval",
-      "cs1-student-id-mapping",
-      "cs1-student-struct",
-      "cs1-wallet-balance-mapping",
-      "cs1-attendance-manager",
-      "cs1-product-inventory",
-      "cs1-library-management",
-      "cs1-employee-records",
-    ],
-  },
-  {
-    title: "31–40: Intermediate Development",
-    difficultyLabel: "Medium",
-    tone: "amber",
-    slugs: [
-      "cs1-basic-bank-account",
-      "cs1-deposit-ether",
-      "cs1-withdrawal",
-      "cs1-owner-only-modifier",
-      "cs1-inheritance",
-      "cs1-interface-implementation",
-      "cs1-receive-ether",
-      "cs1-safe-ether-transfer",
-      "cs1-crowdfunding",
-      "cs1-voting-contract",
-    ],
-  },
-  {
-    title: "41–50: Real-World Web3 Development",
-    difficultyLabel: "Hard",
-    tone: "red",
-    slugs: [
-      "cs1-basic-erc20-token",
-      "cs1-basic-erc721-nft",
-      "cs1-certificate-verification",
-      "cs1-decentralized-student-records",
-      "cs1-donation-manager",
-      "cs1-expense-tracker",
-      "cs1-crowdfunding-platform",
-      "cs1-product-ownership-registry",
-      "cs1-civic-complaint-registration",
-      "cs1-mini-web3-backend",
-    ],
-  },
-];
+    {
+      title: "1–10: Solidity Basics",
+      difficultyLabel: "Easy",
+      tone: "green",
+      slugs: [
+        "cs1-hello-solidity",
+        "cs1-store-your-name",
+        "cs1-store-your-age",
+        "cs1-favorite-number",
+        "cs1-return-a-number",
+        "cs1-addition",
+        "cs1-subtraction",
+        "cs1-even-or-odd",
+        "cs1-compare-two-numbers",
+        "cs1-simple-calculator",
+      ],
+    },
+    {
+      title: "11–20: Variables & Functions",
+      difficultyLabel: "Easy + Advanced Beginner",
+      tone: "blue",
+      slugs: [
+        "cs1-student-information",
+        "cs1-public-private-variables",
+        "cs1-owner-constructor",
+        "cs1-require-validation",
+        "cs1-update-stored-value",
+        "cs1-voting-eligibility",
+        "cs1-view-function",
+        "cs1-pure-function",
+        "cs1-enum-order-status",
+        "cs1-emit-an-event",
+      ],
+    },
+    {
+      title: "21–30: Data Structures",
+      difficultyLabel: "Medium",
+      tone: "amber",
+      slugs: [
+        "cs1-student-marks-array",
+        "cs1-dynamic-array-insertion",
+        "cs1-array-retrieval",
+        "cs1-student-id-mapping",
+        "cs1-student-struct",
+        "cs1-wallet-balance-mapping",
+        "cs1-attendance-manager",
+        "cs1-product-inventory",
+        "cs1-library-management",
+        "cs1-employee-records",
+      ],
+    },
+    {
+      title: "31–40: Intermediate Development",
+      difficultyLabel: "Medium",
+      tone: "amber",
+      slugs: [
+        "cs1-basic-bank-account",
+        "cs1-deposit-ether",
+        "cs1-withdrawal",
+        "cs1-owner-only-modifier",
+        "cs1-inheritance",
+        "cs1-interface-implementation",
+        "cs1-receive-ether",
+        "cs1-safe-ether-transfer",
+        "cs1-crowdfunding",
+        "cs1-voting-contract",
+      ],
+    },
+    {
+      title: "41–50: Real-World Web3 Development",
+      difficultyLabel: "Hard",
+      tone: "red",
+      slugs: [
+        "cs1-basic-erc20-token",
+        "cs1-basic-erc721-nft",
+        "cs1-certificate-verification",
+        "cs1-decentralized-student-records",
+        "cs1-donation-manager",
+        "cs1-expense-tracker",
+        "cs1-crowdfunding-platform",
+        "cs1-product-ownership-registry",
+        "cs1-civic-complaint-registration",
+        "cs1-mini-web3-backend",
+      ],
+    },
+  ];
 
 export function AcademySolidityWorkspace({
   course,
@@ -344,7 +344,11 @@ export function AcademySolidityWorkspace({
             )}
             {(progress?.courseCompletedVerified || progress?.theoryCompletedOnly) && username && (
               <Link
-                href={`/certificates/${username}/${course.slug}`}
+                href={
+                  progress.certificateId
+                    ? `/credentials/${progress.certificateId}`
+                    : `/certificates/${username}/${course.slug}`
+                }
                 className="inline-flex items-center gap-1.5 rounded-md border border-zinc-900 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
               >
                 <Award className="h-3.5 w-3.5" />
@@ -410,11 +414,10 @@ export function AcademySolidityWorkspace({
         <button
           type="button"
           onClick={() => setActiveTab("curriculum")}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
-            activeTab === "curriculum"
-              ? "border-slate-900 bg-slate-900 text-white"
-              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${activeTab === "curriculum"
+            ? "border-slate-900 bg-slate-900 text-white"
+            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+            }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
           Modules &amp; Tutor Lessons ({lessonsTotal})
@@ -422,11 +425,10 @@ export function AcademySolidityWorkspace({
         <button
           type="button"
           onClick={() => setActiveTab("theory")}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
-            activeTab === "theory"
-              ? "border-slate-900 bg-slate-900 text-white"
-              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${activeTab === "theory"
+            ? "border-slate-900 bg-slate-900 text-white"
+            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+            }`}
         >
           <HelpCircle className="h-3.5 w-3.5" />
           Theory Assessment ({theoryTotal})
@@ -434,11 +436,10 @@ export function AcademySolidityWorkspace({
         <button
           type="button"
           onClick={() => setActiveTab("challenges")}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
-            activeTab === "challenges"
-              ? "border-slate-900 bg-slate-900 text-white"
-              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${activeTab === "challenges"
+            ? "border-slate-900 bg-slate-900 text-white"
+            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+            }`}
         >
           <Terminal className="h-3.5 w-3.5" />
           SolveDeck Coding Challenges ({challengesTotal})
@@ -446,11 +447,10 @@ export function AcademySolidityWorkspace({
         <button
           type="button"
           onClick={() => setActiveTab("projects")}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
-            activeTab === "projects"
-              ? "border-slate-900 bg-slate-900 text-white"
-              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${activeTab === "projects"
+            ? "border-slate-900 bg-slate-900 text-white"
+            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+            }`}
         >
           <FolderGit2 className="h-3.5 w-3.5" />
           Guided Mini Projects ({projectsTotal})
@@ -482,11 +482,10 @@ export function AcademySolidityWorkspace({
                         setSelectedModuleId(mod.id);
                         setSelectedLessonId(mod.detailedLessons?.[0]?.id ?? "");
                       }}
-                      className={`w-full text-left rounded-md border px-3 py-2.5 text-xs transition-colors cursor-pointer ${
-                        isSelected
-                          ? "border-blue-600 bg-blue-50/70 text-zinc-950"
-                          : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                      }`}
+                      className={`w-full text-left rounded-md border px-3 py-2.5 text-xs transition-colors cursor-pointer ${isSelected
+                        ? "border-blue-600 bg-blue-50/70 text-zinc-950"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold">
@@ -523,20 +522,18 @@ export function AcademySolidityWorkspace({
                       key={lesson.id}
                       type="button"
                       onClick={() => setSelectedLessonId(lesson.id)}
-                      className={`w-full flex items-center justify-between gap-2 rounded border px-2.5 py-2 text-left text-xs cursor-pointer ${
-                        isCurrent
-                          ? "border-slate-900 bg-slate-900 text-white"
-                          : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                      }`}
+                      className={`w-full flex items-center justify-between gap-2 rounded border px-2.5 py-2 text-left text-xs cursor-pointer ${isCurrent
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                        }`}
                     >
                       <span className="truncate">
                         {lesson.order}. {lesson.title}
                       </span>
                       {done && (
                         <CheckCircle2
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            isCurrent ? "text-emerald-300" : "text-emerald-700"
-                          }`}
+                          className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? "text-emerald-300" : "text-emerald-700"
+                            }`}
                         />
                       )}
                     </button>
@@ -600,11 +597,10 @@ export function AcademySolidityWorkspace({
                         completed: !completedLessonSet.has(activeLesson.id),
                       });
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 ${
-                      completedLessonSet.has(activeLesson.id)
-                        ? "border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                        : "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
-                    }`}
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 ${completedLessonSet.has(activeLesson.id)
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                      : "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
+                      }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {toggleLessonMutation.isPending
@@ -759,13 +755,12 @@ export function AcademySolidityWorkspace({
                                       [checkKey]: optIdx,
                                     }))
                                   }
-                                  className={`text-left rounded border px-2.5 py-2 cursor-pointer transition-colors ${
-                                    isSelected
-                                      ? optIdx === check.correctIndex
-                                        ? "border-emerald-600 bg-emerald-50 text-emerald-900 font-medium"
-                                        : "border-red-500 bg-red-50 text-red-900"
-                                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                                  }`}
+                                  className={`text-left rounded border px-2.5 py-2 cursor-pointer transition-colors ${isSelected
+                                    ? optIdx === check.correctIndex
+                                      ? "border-emerald-600 bg-emerald-50 text-emerald-900 font-medium"
+                                      : "border-red-500 bg-red-50 text-red-900"
+                                    : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                                    }`}
                                 >
                                   {opt}
                                 </button>
@@ -774,9 +769,8 @@ export function AcademySolidityWorkspace({
                           </div>
                           {picked !== undefined && (
                             <p
-                              className={`text-[11px] pt-1 ${
-                                correct ? "text-emerald-800" : "text-red-800"
-                              }`}
+                              className={`text-[11px] pt-1 ${correct ? "text-emerald-800" : "text-red-800"
+                                }`}
                             >
                               <strong>{correct ? "Correct:" : "Review:"}</strong>{" "}
                               {check.explanation}
@@ -883,11 +877,10 @@ export function AcademySolidityWorkspace({
                   key={tier}
                   type="button"
                   onClick={() => setTheoryDifficultyFilter(tier)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-medium capitalize cursor-pointer ${
-                    theoryDifficultyFilter === tier
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                  }`}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-medium capitalize cursor-pointer ${theoryDifficultyFilter === tier
+                    ? "border-slate-900 bg-slate-900 text-white"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                    }`}
                 >
                   {tier === "all"
                     ? `All (${publicTheoryQuestions.length})`
@@ -964,11 +957,10 @@ export function AcademySolidityWorkspace({
                             onClick={() =>
                               setTheoryDrafts((prev) => ({ ...prev, [q.id]: opt }))
                             }
-                            className={`text-left rounded-md border px-3 py-2.5 text-xs cursor-pointer transition-colors ${
-                              selected
-                                ? "border-blue-600 bg-blue-50 text-blue-950 font-medium"
-                                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                            }`}
+                            className={`text-left rounded-md border px-3 py-2.5 text-xs cursor-pointer transition-colors ${selected
+                              ? "border-blue-600 bg-blue-50 text-blue-950 font-medium"
+                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                              }`}
                           >
                             {opt}
                           </button>
@@ -1015,11 +1007,10 @@ export function AcademySolidityWorkspace({
 
                   {submittedFeedback && (
                     <div
-                      className={`rounded-lg border p-4 space-y-2 text-xs ${
-                        submittedFeedback.correct
-                          ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-                          : "border-red-200 bg-red-50/70 text-red-950"
-                      }`}
+                      className={`rounded-lg border p-4 space-y-2 text-xs ${submittedFeedback.correct
+                        ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                        : "border-red-200 bg-red-50/70 text-red-950"
+                        }`}
                     >
                       <div className="flex items-center gap-1.5 font-semibold">
                         {submittedFeedback.correct ? (
@@ -1088,11 +1079,10 @@ export function AcademySolidityWorkspace({
                         <Link
                           key={slug}
                           href={`/workspace/${slug}`}
-                          className={`flex items-center justify-between rounded-md border px-3 py-2.5 text-xs transition-colors ${
-                            passed
-                              ? "border-emerald-300 bg-emerald-50/70 text-emerald-950"
-                              : "border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50"
-                          }`}
+                          className={`flex items-center justify-between rounded-md border px-3 py-2.5 text-xs transition-colors ${passed
+                            ? "border-emerald-300 bg-emerald-50/70 text-emerald-950"
+                            : "border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50"
+                            }`}
                         >
                           <span className="flex items-center gap-2 font-mono truncate">
                             {passed ? (
@@ -1126,11 +1116,10 @@ export function AcademySolidityWorkspace({
                   key={proj.id}
                   type="button"
                   onClick={() => setSelectedProjectId(proj.id)}
-                  className={`text-left rounded-lg border p-3.5 text-xs cursor-pointer transition-colors ${
-                    selected
-                      ? "border-blue-600 bg-blue-50/70 text-zinc-950"
-                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                  }`}
+                  className={`text-left rounded-lg border p-3.5 text-xs cursor-pointer transition-colors ${selected
+                    ? "border-blue-600 bg-blue-50/70 text-zinc-950"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-blue-700">
@@ -1173,11 +1162,10 @@ export function AcademySolidityWorkspace({
                     <Link
                       key={slug}
                       href={`/workspace/${slug}`}
-                      className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] ${
-                        passedChallengeSet.has(slug)
-                          ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                          : "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
-                      }`}
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] ${passedChallengeSet.has(slug)
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                        : "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
+                        }`}
                     >
                       {passedChallengeSet.has(slug) && <CheckCircle2 className="h-3 w-3" />}
                       {slug}

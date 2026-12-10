@@ -10,12 +10,14 @@ export function CertificateActions({
   fileName,
   title,
   text,
+  showCopyLink = true,
 }: {
   url: string;
   imageUrl: string;
   fileName: string;
   title: string;
   text: string;
+  showCopyLink?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -55,10 +57,12 @@ export function CertificateActions({
         <Download className="h-3.5 w-3.5" />
         Download image
       </a>
-      <button type="button" onClick={copyLink} className="cz-mini cz-mini-ghost cursor-pointer">
-        {copied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-        {copied ? "Link copied" : "Copy link"}
-      </button>
+      {showCopyLink && (
+        <button type="button" onClick={copyLink} className="cz-mini cz-mini-ghost cursor-pointer">
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+          {copied ? "Link copied" : "Copy link"}
+        </button>
+      )}
       <button type="button" onClick={share} className="cz-mini cz-mini-ghost cursor-pointer">
         <Share2 className="h-3.5 w-3.5" />
         Share

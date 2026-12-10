@@ -254,7 +254,11 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <Link
-                    href={`/certificates/${user.username}/${c.slug}`}
+                    href={
+                      c.certificateId
+                        ? `/credentials/${c.certificateId}`
+                        : `/certificates/${user.username}/${c.slug}`
+                    }
                     className="cz-mini cz-mini-ghost shrink-0"
                   >
                     View
@@ -325,11 +329,10 @@ export default function DashboardPage() {
               key={id}
               type="button"
               onClick={() => setFeedTab(id)}
-              className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-3 text-xs font-medium transition ${
-                feedTab === id
-                  ? "text-zinc-950 after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-zinc-900"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
+              className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-3 text-xs font-medium transition ${feedTab === id
+                ? "text-zinc-950 after:absolute after:bottom-0 after:left-1/4 after:right-1/4 after:h-0.5 after:rounded-full after:bg-zinc-900"
+                : "text-zinc-500 hover:text-zinc-900"
+                }`}
             >
               <Icon className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{label}</span>
@@ -351,11 +354,10 @@ export default function DashboardPage() {
                       key={f}
                       type="button"
                       onClick={() => setSubFilter(f)}
-                      className={`cursor-pointer rounded-full px-2.5 py-0.5 capitalize ${
-                        subFilter === f
-                          ? "bg-zinc-900 font-medium text-white"
-                          : "text-zinc-600 hover:bg-zinc-100"
-                      }`}
+                      className={`cursor-pointer rounded-full px-2.5 py-0.5 capitalize ${subFilter === f
+                        ? "bg-zinc-900 font-medium text-white"
+                        : "text-zinc-600 hover:bg-zinc-100"
+                        }`}
                     >
                       {f}
                     </button>

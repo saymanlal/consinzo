@@ -1,3 +1,6 @@
+import { getAcademyCourseBySlug } from "./academy";
+import { resolveCourseCredentialBadgeMeta } from "./certificate-themes";
+
 export type AchievementIcon =
   | "check"
   | "coins"
@@ -412,19 +415,27 @@ export const ACHIEVEMENT_CATALOG: Record<string, AchievementMeta> = {
 export const ACHIEVEMENT_ORDER = Object.keys(ACHIEVEMENT_CATALOG);
 
 export function getAchievementMeta(id: string): AchievementMeta {
-  return (
-    ACHIEVEMENT_CATALOG[id] ?? {
-      id,
-      title: id,
-      description: "Server-verified CONSINZO engineering milestone.",
-      feat: "earned a server-verified engineering milestone",
-      criteria: "Verified challenge evaluation",
-      icon: "star",
-      colors: ["#a1a1aa", "#52525b"],
-      foilColor: "#e4e4e7",
-      rarity: "Core",
-      track: "Milestone",
-      code: "CZ-VER",
-    }
-  );
+  if (ACHIEVEMENT_CATALOG[id]) {
+    return ACHIEVEMENT_CATALOG[id];
+  }
+  const courseBadge = resolveCourseCredentialBadgeMeta(id, (slug) => {
+    const course = getAcademyCourseBySlug(slug);
+    return course ? { title: course.title, language: course.language } : undefined;
+  });
+  if (courseBadge) {
+    return courseBadge;
+  }
+  return {
+    id,
+    title: id,
+    description: "Server-verified CONSINZO engineering milestone.",
+    feat: "earned a server-verified engineering milestone",
+    criteria: "Verified challenge evaluation",
+    icon: "star",
+    colors: ["#a1a1aa", "#52525b"],
+    foilColor: "#e4e4e7",
+    rarity: "Core",
+    track: "Milestone",
+    code: "CZ-VER",
+  };
 }

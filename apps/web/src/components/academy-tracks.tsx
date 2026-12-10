@@ -18,6 +18,7 @@ interface CourseSummaryItem {
   started: boolean;
   completed: boolean;
   completionMode?: "verified_with_code" | "no_code" | "in_progress";
+  certificateId?: string | null;
 }
 
 export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }) {
@@ -65,11 +66,10 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
         <button
           type="button"
           onClick={() => setTrackFilter("all")}
-          className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
-            trackFilter === "all"
-              ? "border-slate-900 bg-slate-900 text-white"
-              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
+          className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${trackFilter === "all"
+            ? "border-slate-900 bg-slate-900 text-white"
+            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+            }`}
         >
           All Courses ({courses.length})
         </button>
@@ -79,11 +79,10 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
               key={key}
               type="button"
               onClick={() => setTrackFilter(key)}
-              className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
-                trackFilter === key
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-              }`}
+              className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${trackFilter === key
+                ? "border-slate-900 bg-slate-900 text-white"
+                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                }`}
             >
               {label}
             </button>
@@ -176,13 +175,12 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
                   <div
-                    className={`h-full rounded-full transition-all ${
-                      isFullDone
-                        ? "bg-emerald-500"
-                        : isNoCodeDone
-                          ? "bg-sky-500"
-                          : "bg-gradient-to-r from-violet-500 to-cyan-400"
-                    }`}
+                    className={`h-full rounded-full transition-all ${isFullDone
+                      ? "bg-emerald-500"
+                      : isNoCodeDone
+                        ? "bg-sky-500"
+                        : "bg-gradient-to-r from-violet-500 to-cyan-400"
+                      }`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -200,7 +198,11 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                   </Link>
                   {(isFullDone || isNoCodeDone) && meData?.user?.username && (
                     <Link
-                      href={`/certificates/${meData.user.username}/${course.slug}`}
+                      href={
+                        summary?.certificateId
+                          ? `/credentials/${summary.certificateId}`
+                          : `/certificates/${meData.user.username}/${course.slug}`
+                      }
                       className="cz-mini cz-mini-ghost shrink-0"
                     >
                       Certificate

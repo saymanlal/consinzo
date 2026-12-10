@@ -1,6 +1,8 @@
 import { ConsinzoError } from "@consinzo/shared";
 import crypto from "node:crypto";
+import { getAcademyCourseBySlug as getStaticAcademyCourseBySlug } from "./academy";
 import type { AcademyCourse } from "./academy";
+import { courseCredentialBadgeId } from "./certificate-themes";
 import {
   getAcademyCoursesWithPractice,
   getAcademyCourseWithPractice as getAcademyCourseBySlug,
@@ -79,6 +81,7 @@ export interface AcademyCourseProgressSnapshot {
   /** True when all lessons (and theory assessment if present) are done while coding challenges remain. */
   theoryCompletedOnly: boolean;
   completionMode: "verified_with_code" | "no_code" | "in_progress";
+  certificateId?: string | null;
 }
 
 export function getCourseLessonIdsForModule(course: AcademyCourse, moduleId: string): string[] {
@@ -363,7 +366,7 @@ export async function getAcademyCourseProgressSnapshot(
     readUserCourseProgressRecord(userId, courseSlug),
   ]);
 
-  return computeAcademyProgressSnapshot({
+  const snap = computeAcademyProgressSnapshot({
     course,
     signedIn: true,
     passedChallengeSlugs: new Set(
@@ -371,6 +374,13 @@ export async function getAcademyCourseProgressSnapshot(
     ),
     record,
   });
+  return {
+    ...snap,
+    certificateId:
+      snap.courseCompletedVerified || snap.theoryCompletedOnly
+        ? certificateIdFor(userId, courseSlug)
+        : null,
+  };
 }
 
 export async function toggleAcademyLessonCompletion(params: {
@@ -424,6 +434,7 @@ export async function toggleAcademyLessonCompletion(params: {
 
   if (snapshot.courseCompletedVerified || snapshot.theoryCompletedOnly) {
     await getUserCourseSummaries(params.userId).catch(() => undefined);
+    snapshot.certificateId = certificateIdFor(params.userId, params.courseSlug);
   }
 
   return snapshot;
@@ -488,6 +499,7 @@ export async function submitAcademyTheoryAnswer(params: {
 
   if (snapshot.courseCompletedVerified || snapshot.theoryCompletedOnly) {
     await getUserCourseSummaries(params.userId).catch(() => undefined);
+    snapshot.certificateId = certificateIdFor(params.userId, params.courseSlug);
   }
 
   return { snapshot, graded };
@@ -602,6 +614,14 @@ export async function getUserCourseSummaries(userId: string): Promise<CourseSumm
   if (anyCompletedCount >= 1 && !earned.has("course-concepts")) {
     due.push("course-concepts");
   }
+  for (const s of summaries) {
+    if (!s.completed) continue;
+    const mode = s.completionMode === "no_code" ? "no_code" : "with_code";
+    const uniqueBadge = courseCredentialBadgeId(s.slug, mode);
+    if (!earned.has(uniqueBadge)) {
+      due.push(uniqueBadge);
+    }
+  }
   if (due.length > 0) await awardAchievements(userId, due).catch(() => undefined);
 
   return summaries;
@@ -609,6 +629,8 @@ export async function getUserCourseSummaries(userId: string): Promise<CourseSumm
 
 export interface CourseCertificate {
   certificateId: string;
+  userId: string;
+  badgeId: string;
   username: string;
   displayName: string;
   courseSlug: string;
@@ -643,8 +665,11 @@ export async function getCourseCertificate(
   });
   if (!snap.courseCompletedVerified && !snap.theoryCompletedOnly) return null;
   const isNoCode = snap.completionMode === "no_code";
+  const completionMode = isNoCode ? "no_code" : "with_code";
   return {
     certificateId: certificateIdFor(user.id, courseSlug),
+    userId: user.id,
+    badgeId: courseCredentialBadgeId(courseSlug, completionMode),
     username: user.username,
     displayName: user.displayName,
     courseSlug,
@@ -654,7 +679,59 @@ export async function getCourseCertificate(
     lessons: snap.totalLessonsCount,
     challenges: snap.totalChallengesCount,
     challengesPassed: snap.challengesPassedCount,
-    completionMode: isNoCode ? "no_code" : "with_code",
+    completionMode,
     completedAt: record?.updatedAt ?? new Date().toISOString(),
   };
+}
+
+const CREDENTIAL_ID_RE = /^CZ-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+
+/** Looks up a verified certificate directly from its public credential ID (`CZ-XXXX-XXXX-XXXX`). */
+export async function getCertificateByCredentialId(
+  credentialId: string
+): Promise<CourseCertificate | null> {
+  const norm = credentialId.trim().toUpperCase();
+  if (!CREDENTIAL_ID_RE.test(norm)) return null;
+
+  const env = getServerEnv();
+  const supabase = getSupabaseAdminClient();
+  if (env.isSupabaseConfigured && supabase) {
+    const { data: rows } = await supabase
+      .from("academy_course_progress")
+      .select("user_id, course_slug");
+    const match = (rows ?? []).find(
+      (r) => certificateIdFor(String(r.user_id), String(r.course_slug)) === norm
+    );
+    if (!match) return null;
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("id, username, display_name")
+      .eq("id", String(match.user_id))
+      .maybeSingle();
+    if (!prof) return null;
+    return getCourseCertificate(
+      {
+        id: String(prof.id),
+        username: String(prof.username),
+        displayName: String(prof.display_name ?? prof.username),
+      },
+      String(match.course_slug)
+    );
+  }
+
+  const db = readDb();
+  for (const entry of db.academyProgress) {
+    if (
+      certificateIdFor(entry.userId, entry.courseSlug) === norm &&
+      getStaticAcademyCourseBySlug(entry.courseSlug)
+    ) {
+      const user = db.users.find((u) => u.id === entry.userId);
+      if (!user) continue;
+      return getCourseCertificate(
+        { id: user.id, username: user.username, displayName: user.displayName },
+        entry.courseSlug
+      );
+    }
+  }
+  return null;
 }

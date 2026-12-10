@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getUserCourseSummaries } from "@/lib/academy-progress";
 import { getProfileForIdentity, getSessionIdentity, maskPhone, SYNTHETIC_EMAIL_DOMAIN } from "@/lib/auth";
 import { getProfileSocialGraph, getUserDashboardState } from "@/lib/data-adapter";
 
@@ -9,6 +10,7 @@ export async function GET() {
   if (!identity) {
     return NextResponse.json({ user: null }, { status: 200 });
   }
+  await getUserCourseSummaries(identity.id).catch(() => undefined);
   const [profile, state, social] = await Promise.all([
     getProfileForIdentity(identity),
     getUserDashboardState(identity.id),

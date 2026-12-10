@@ -74,15 +74,15 @@ export function AcademyCoursePlayer({
         { kind: "quiz", key: lessonKey(mod.id, "quiz"), moduleIndex, title: "Module quiz" } as Step,
         ...(mod.challengeSlugs.length > 0
           ? [
-              {
-                kind: "practice",
-                key: `${mod.id}:practice`,
-                moduleIndex,
-                title: mod.challengeSlugs.some((slug) => practiceMeta[slug]?.isSecurityMission)
-                  ? "Code it: challenges and a bug hunt"
-                  : "Code it: practice challenges",
-              } as Step,
-            ]
+            {
+              kind: "practice",
+              key: `${mod.id}:practice`,
+              moduleIndex,
+              title: mod.challengeSlugs.some((slug) => practiceMeta[slug]?.isSecurityMission)
+                ? "Code it: challenges and a bug hunt"
+                : "Code it: practice challenges",
+            } as Step,
+          ]
           : []),
       ]),
     [course.modules, practiceMeta]
@@ -124,6 +124,7 @@ export function AcademyCoursePlayer({
       courseCompletedVerified: boolean;
       theoryCompletedOnly?: boolean;
       completionMode?: "verified_with_code" | "no_code" | "in_progress";
+      certificateId?: string | null;
     };
   }>({
     queryKey: ["academy-progress", course.slug, username],
@@ -307,7 +308,14 @@ export function AcademyCoursePlayer({
                 <span>You finished this course. Your verified certificate is ready.</span>
               )}
             </div>
-            <Link href={`/certificates/${username}/${course.slug}`} className="cz-mini cz-mini-solid">
+            <Link
+              href={
+                serverProgress?.progress?.certificateId
+                  ? `/credentials/${serverProgress.progress.certificateId}`
+                  : `/certificates/${username}/${course.slug}`
+              }
+              className="cz-mini cz-mini-solid"
+            >
               {noCodeCompleted ? "View Certificate (No Code)" : "View certificate"}
             </Link>
           </div>
@@ -347,11 +355,10 @@ export function AcademyCoursePlayer({
                           type="button"
                           onClick={() => open(index)}
                           aria-current={isActive ? "step" : undefined}
-                          className={`flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
-                            isActive
-                              ? "bg-violet-50 font-medium text-violet-900"
-                              : "text-zinc-700 hover:bg-zinc-50"
-                          }`}
+                          className={`flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${isActive
+                            ? "bg-violet-50 font-medium text-violet-900"
+                            : "text-zinc-700 hover:bg-zinc-50"
+                            }`}
                         >
                           {stepDone ? (
                             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
@@ -418,11 +425,10 @@ export function AcademyCoursePlayer({
                       type="button"
                       disabled={savingStep}
                       onClick={() => markDone(active, !isDone(active))}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-sans text-[11px] font-semibold normal-case tracking-normal cursor-pointer transition-colors disabled:opacity-60 ${
-                        isDone(active)
-                          ? "border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                          : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"
-                      }`}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-sans text-[11px] font-semibold normal-case tracking-normal cursor-pointer transition-colors disabled:opacity-60 ${isDone(active)
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"
+                        }`}
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       {savingStep
@@ -503,7 +509,9 @@ export function AcademyCoursePlayer({
                     <Link
                       href={
                         hasCertificate && username
-                          ? `/certificates/${username}/${course.slug}`
+                          ? serverProgress?.progress?.certificateId
+                            ? `/credentials/${serverProgress.progress.certificateId}`
+                            : `/certificates/${username}/${course.slug}`
                           : "/academy"
                       }
                       className="cz-mini cz-mini-solid"
@@ -591,13 +599,12 @@ function QuizView({
               key={opt}
               type="button"
               onClick={() => onPick(idx)}
-              className={`w-full cursor-pointer rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors ${
-                selected
-                  ? idx === mod.quiz.correctIndex
-                    ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-900"
-                    : "border-red-500 bg-red-50 text-red-900"
-                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-              }`}
+              className={`w-full cursor-pointer rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors ${selected
+                ? idx === mod.quiz.correctIndex
+                  ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-900"
+                  : "border-red-500 bg-red-50 text-red-900"
+                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                }`}
             >
               {opt}
             </button>
@@ -606,11 +613,10 @@ function QuizView({
       </div>
       {picked !== undefined && (
         <div
-          className={`mt-3 rounded-lg border p-3 text-sm ${
-            isCorrect
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-red-200 bg-red-50 text-red-900"
-          }`}
+          className={`mt-3 rounded-lg border p-3 text-sm ${isCorrect
+            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+            : "border-red-200 bg-red-50 text-red-900"
+            }`}
         >
           <div className="flex items-center gap-1.5 font-semibold">
             {isCorrect ? (
