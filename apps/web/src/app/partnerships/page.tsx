@@ -7,9 +7,9 @@ import { Container, DarkBand, PageHero, SectionHeading } from "@/components/mark
 import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Ecosystem Programs & Partnerships",
+  title: "Ecosystem Grants & Sponsored Sprints",
   description:
-    "Partner with CONSINZO for ecosystem developer onboarding, custom security labs, sponsored engineering competitions, and university cohorts.",
+    "Partner with Consinzo for Layer-1 and Layer-2 developer onboarding, custom security labs, anti-plagiarism hackathons, and university cohorts.",
   path: "/partnerships",
 });
 

@@ -6,9 +6,9 @@ import { listSubscriptionPlans } from "@/lib/company-adapter";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Pricing",
+  title: "Plans & Pricing",
   description:
-    "Configurable plans for individual developers, engineering teams, enterprises, and universities.",
+    "Community free access alongside Professional, Teams, Enterprise, and Institutional plans for smart contract engineering and security teams.",
   path: "/pricing",
 });
 

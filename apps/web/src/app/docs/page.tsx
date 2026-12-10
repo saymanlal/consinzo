@@ -9,9 +9,9 @@ import { GUEST_LIMITS } from "@/lib/guest-limits";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Documentation",
+  title: "Platform Documentation",
   description:
-    "CONSINZO technical documentation: execution modes, the local CLI, guest and account limits, difficulty tiers and scoring.",
+    "Consinzo technical documentation: execution runners, local CLI mode, guest limits, difficulty tiers, scoring rules, and credential verification.",
   path: "/docs",
 });
 

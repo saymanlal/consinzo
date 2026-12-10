@@ -3,24 +3,29 @@
  * manifest, robots, sitemap, llms.txt).
  */
 export const SITE = {
-  name: "CONSINZO",
+  name: "Consinzo",
+  brandUpper: "CONSINZO",
   tagline: "The Engineering Platform",
   statement: "Build. Test. Break. Master.",
   title: "CONSINZO — The Engineering Platform",
   description:
-    "Build. Test. Break. Master. Multi-ecosystem blockchain smart-contract engineering, native compilation, automated testing, and security training.",
+    "Write, compile, break, and verify smart contracts across Ethereum, Base, Solana, NEAR, and 15+ blockchains with server-graded tests, anti-plagiarism competitions, and verified credentials.",
   keywords: [
+    "Consinzo",
     "CONSINZO",
-    "smart contract engineering",
+    "smart contract engineering platform",
     "blockchain engineering platform",
     "Solidity challenges",
-    "EVM",
+    "Base blockchain developer course",
+    "Ethereum EVM",
     "NEAR smart contracts",
+    "Solana Rust smart contracts",
     "smart contract security training",
     "smart contract auditing practice",
+    "anti-plagiarism coding competitions",
     "DeFi protocol engineering",
     "Foundry tests",
-    "web3 developer training",
+    "verified Web3 credentials",
   ],
   themeColor: "#09090B",
   backgroundColor: "#FAFAFA",
@@ -56,24 +61,36 @@ export function pageMetadata(input: {
   title: string;
   description: string;
   path: string;
+  keywords?: string[];
   noIndex?: boolean;
 }) {
+  const fullTitle = `${input.title} | ${SITE.brandUpper}`;
   return {
     title: input.title,
     description: input.description,
+    ...(input.keywords ? { keywords: input.keywords } : {}),
     alternates: { canonical: input.path },
     openGraph: {
       type: "website" as const,
       siteName: SITE.name,
-      title: `${input.title} | ${SITE.name}`,
+      title: fullTitle,
       description: input.description,
       url: input.path,
       locale: SITE.locale,
+      images: [
+        {
+          url: "/opengraph-image.png",
+          width: 1200,
+          height: 630,
+          alt: fullTitle,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image" as const,
-      title: `${input.title} | ${SITE.name}`,
+      title: fullTitle,
       description: input.description,
+      images: ["/twitter-image.png"],
     },
     ...(input.noIndex ? { robots: { index: false, follow: false } } : {}),
   };
@@ -162,9 +179,10 @@ export const PUBLIC_ROUTES = [
   { path: "/feedback", label: "Report a bug", summary: "Report a bug, suggest an improvement, and rate the platform." },
 ] as const;
 
-/** schema.org graph describing the organisation, the site and the application. */
+/** schema.org graph describing the organization and developer application. */
 export function buildSiteJsonLd() {
   const url = getSiteUrl();
+  const sameAs = CONTACT.socials.map((s) => s.url);
   const logo = {
     "@type": "ImageObject",
     "@id": `${url}/#logo`,
@@ -181,32 +199,31 @@ export function buildSiteJsonLd() {
         "@type": "Organization",
         "@id": `${url}/#organization`,
         name: SITE.name,
+        alternateName: [SITE.brandUpper, SITE.title],
         url,
         slogan: SITE.statement,
         description: SITE.description,
         logo,
         image: { "@id": `${url}/#logo` },
+        ...(sameAs.length > 0 ? { sameAs } : {}),
       },
       {
-        "@type": "WebSite",
-        "@id": `${url}/#website`,
-        name: SITE.name,
-        alternateName: SITE.title,
-        url,
-        description: SITE.description,
-        inLanguage: "en",
-        publisher: { "@id": `${url}/#organization` },
-      },
-      {
-        "@type": "WebApplication",
+        "@type": "SoftwareApplication",
         "@id": `${url}/#application`,
         name: SITE.name,
+        alternateName: SITE.brandUpper,
         url,
         description: SITE.description,
         applicationCategory: "DeveloperApplication",
         operatingSystem: "Any (web browser)",
         browserRequirements: "Requires JavaScript",
         image: `${url}/opengraph-image.png`,
+        featureList: [
+          "Server-verified smart contract coding challenges (SolveDeck)",
+          "Exploit and patch Security Arena missions",
+          "Multi-chain Developer Academy with No Code and Verified credentials",
+          "Anti-plagiarism and copy-paste proctored developer competitions",
+        ],
         publisher: { "@id": `${url}/#organization` },
       },
     ],

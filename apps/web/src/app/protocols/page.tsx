@@ -19,9 +19,9 @@ import { ProtocolInternalsLab } from "@/components/protocol-internals-lab";
 import { PROTOCOL_LABS } from "@/lib/knowledge";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Protocol Lab",
+  title: "Protocol Labs & DeFi Invariants",
   description:
-    "Interactive simulators and invariants for core DeFi protocols: constant-product AMMs, ERC-4626 vaults, Dutch auctions and EIP-3156 flash loans.",
+    "Interactive simulators and invariant verification labs for constant-product AMMs, ERC-4626 vaults, Dutch auctions, and EIP-3156 flash loans.",
   path: "/protocols",
 });
 

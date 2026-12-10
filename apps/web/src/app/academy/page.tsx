@@ -5,10 +5,17 @@ import { AcademyTracks } from "@/components/academy-tracks";
 import { getAcademyCoursesWithPractice } from "@/lib/academy-practice";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Academy Learning Tracks",
+  title: "Developer Academy — Solidity, Rust, Move & Ecosystem Tracks",
   description:
-    "Structured engineering courses from programming foundations to Solidity, NEAR, cross-language architecture, DeFi protocols, and smart-contract security.",
+    "Structured engineering courses from zero to production across Solidity, Rust, Move, Vyper, Cairo, NEAR, Base, Ethereum, Solana, and security defense.",
   path: "/academy",
+  keywords: [
+    "Solidity course",
+    "Base blockchain developer course",
+    "Rust smart contract course",
+    "Move smart contract academy",
+    "Web3 developer certification",
+  ],
 });
 
 export default function AcademyPage() {

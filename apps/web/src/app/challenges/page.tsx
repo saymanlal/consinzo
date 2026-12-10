@@ -7,10 +7,11 @@ import { GuestNotice } from "@/components/guest-notice";
 import { HINTS_STEP_TEXT, LearnGuide, SOLUTION_STEP_TEXT } from "@/components/learn-guide";
 
 export const metadata: Metadata = pageMetadata({
-  title: "SolveDeck — Coding Challenges",
+  title: "SolveDeck — Smart Contract Coding Challenges",
   description:
-    "Browse validated smart-contract and protocol engineering challenges across Solidity, TypeScript, Rust, Move, and more. Filter by difficulty, ecosystem, language, and category, then solve in SolveDeck.",
+    "Practice smart-contract engineering across Solidity, Rust, Move, TypeScript, and Cairo with real compiler execution and server-verified hidden test suites.",
   path: "/challenges",
+  keywords: ["SolveDeck", "Solidity challenges", "Foundry coding challenges", "Web3 coding practice"],
 });
 
 export default function ChallengesPage() {

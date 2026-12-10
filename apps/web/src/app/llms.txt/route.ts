@@ -1,10 +1,14 @@
-import { ECOSYSTEM_REGISTRY, SUPPORT_LEVEL_LABELS } from "@consinzo/ecosystem-registry";
+import {
+  ECOSYSTEM_REGISTRY,
+  LANGUAGE_REGISTRY,
+  SUPPORT_LEVEL_LABELS,
+} from "@consinzo/ecosystem-registry";
+import { ACADEMY_COURSES } from "@/lib/academy";
 import { listPublishedChallenges } from "@/lib/challenges";
 import { KNOWLEDGE_ENTRIES } from "@/lib/knowledge";
 import { PUBLIC_ROUTES, SITE, getSiteUrl } from "@/lib/site";
 
-// llms.txt (https://llmstxt.org): a plain-markdown index of the public site for answer
-// engines. Built from the same registries as the UI so it never drifts from real content.
+// llms.txt (https://llmstxt.org): plain-markdown index of Consinzo for AEO & GEO answer engines.
 export const dynamic = "force-static";
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -13,21 +17,42 @@ export function GET() {
   const baseUrl = getSiteUrl();
   const challenges = listPublishedChallenges();
   const lines: string[] = [
-    `# ${SITE.name}`,
+    `# ${SITE.brandUpper} (${SITE.name})`,
     "",
     `> ${SITE.tagline}. ${SITE.description}`,
     "",
-    `Logo: ${baseUrl}${SITE.logo.svg} (SVG), ${baseUrl}${SITE.logo.png} (PNG)`,
+    `- Canonical Origin: ${baseUrl}`,
+    `- Logo: ${baseUrl}${SITE.logo.svg} (SVG), ${baseUrl}${SITE.logo.png} (PNG)`,
+    `- Full Reference Index: ${baseUrl}/llms-full.txt`,
     "",
-    "## Sections",
+    "## Core Platform Surfaces",
     "",
     ...PUBLIC_ROUTES.map((r) => `- [${r.label}](${baseUrl}${r.path || "/"}): ${r.summary}`),
     "",
-    "## Ecosystems",
+    "## Verification, Competitions & Credentials",
+    "",
+    "- SolveDeck Execution: Real compilers (`solc`, Foundry/EthereumJS EVM, NEAR VM, Contract Sim) run public + hidden server-side test suites with gas and security invariant checks.",
+    "- Anti-Plagiarism Competitions: Winnowing k-gram AST-normalized fingerprinting (`k=10, w=4`), pre-contest score isolation, best-per-challenge team scoring, ICPC penalty tiebreaks, live solution locks, and proctored copy/paste & bulk-paste blocking.",
+    "- Credentials & Badges: Verified course certificates live at canonical `/credentials/CZ-XXXX-XXXX-XXXX` URLs with ecosystem-specific themes, Executive Director signature, No Code vs Full Verified distinctions, and paired profile achievement badges.",
+    "",
+    `## Academy Courses (${ACADEMY_COURSES.length})`,
+    "",
+    ...ACADEMY_COURSES.map(
+      (c) =>
+        `- [${c.title}](${baseUrl}/academy/${c.slug}): ${oneLine(c.description)} (${c.language}, ${c.ecosystemId}, ${c.difficulty}, ~${c.estimatedHours}h)`
+    ),
+    "",
+    `## Ecosystems (${ECOSYSTEM_REGISTRY.length})`,
     "",
     ...ECOSYSTEM_REGISTRY.map(
       (e) =>
-        `- ${e.name} (${e.primaryLanguages.join(", ")}): support level ${e.supportLevel} — ${SUPPORT_LEVEL_LABELS[e.supportLevel].name}`
+        `- [${e.name}](${baseUrl}/ecosystems/${e.id}) (${e.primaryLanguages.join(", ")}): support level ${e.supportLevel} — ${SUPPORT_LEVEL_LABELS[e.supportLevel].name}`
+    ),
+    "",
+    `## Languages (${LANGUAGE_REGISTRY.length})`,
+    "",
+    ...LANGUAGE_REGISTRY.map(
+      (l) => `- [${l.name}](${baseUrl}/languages/${l.id}): ${oneLine(l.summary)}`
     ),
     "",
     `## Challenges (${challenges.length})`,
@@ -45,8 +70,8 @@ export function GET() {
     "",
     "## Notes",
     "",
-    "- CONSINZO is proprietary software. Hidden evaluation suites and reference solutions are not public.",
-    "- Account, dashboard, admin, and API routes are not intended for indexing.",
+    "- CONSINZO is proprietary software. Hidden evaluation suites and reference solutions are protected.",
+    "- Account, dashboard, settings, organizer, founder, admin, and API routes are excluded from search indexing.",
     "",
   ];
 

@@ -10,8 +10,9 @@ import {
 } from "@/lib/academy-practice";
 import { getPublicTheoryQuestions } from "@/lib/courses/complete-solidity-1/theory-bank";
 import { AcademyCourseDetail } from "@/components/academy-course-detail";
+import { JsonLd } from "@/components/json-ld";
 import { loadCourseLessonContent } from "@/lib/courses/catalog/content";
-import { pageMetadata } from "@/lib/site";
+import { SITE, getSiteUrl, pageMetadata } from "@/lib/site";
 
 export async function generateStaticParams() {
   return ACADEMY_COURSES.map((c) => ({ slug: c.slug }));
@@ -25,9 +26,14 @@ export async function generateMetadata({
   const { slug } = await params;
   const course = getAcademyCourseBySlug(slug);
   return pageMetadata({
-    title: course ? course.title : "Academy Course",
-    description: course?.description ?? "Structured blockchain engineering course.",
+    title: course ? `${course.title} (${course.language})` : "Academy Course",
+    description:
+      course?.description ??
+      "Structured multi-chain smart contract course with verified coding challenges and certificates.",
     path: `/academy/${slug}`,
+    keywords: course
+      ? [course.title, course.language, course.ecosystemId, "Consinzo Academy", "Web3 certificate"]
+      : undefined,
   });
 }
 
@@ -43,6 +49,24 @@ export default async function AcademyCoursePage({
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6 space-y-6">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Course",
+          name: course.title,
+          description: course.description,
+          courseCode: course.slug,
+          educationalLevel: course.difficulty,
+          programmingLanguage: course.language,
+          timeRequired: `PT${course.estimatedHours}H`,
+          url: `${getSiteUrl()}/academy/${course.slug}`,
+          provider: {
+            "@type": "Organization",
+            name: SITE.name,
+            sameAs: getSiteUrl(),
+          },
+        }}
+      />
       <div className="border-b border-zinc-200 pb-5">
         <Link
           href="/academy"

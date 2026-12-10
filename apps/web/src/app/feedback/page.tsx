@@ -4,9 +4,9 @@ import { FeedbackForm } from "@/components/feedback-form";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Report a bug or suggest an improvement",
+  title: "Feedback & Bug Reports",
   description:
-    "Tell the CONSINZO team about a bug, suggest an improvement, and rate the platform.",
+    "Report a platform issue, suggest an engineering feature, or share feedback directly with the Consinzo team.",
   path: "/feedback",
 });
 

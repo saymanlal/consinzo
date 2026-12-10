@@ -39,8 +39,27 @@ import { listPublishedChallenges } from "@/lib/challenges";
 import { ECOSYSTEM_OFFICIAL_SITES, ecosystemLogoPath } from "@/lib/ecosystem-links";
 import { GUEST_LIMITS } from "@/lib/guest-limits";
 import { DIFFICULTY_META } from "@/lib/difficulty";
+import { SITE, getSiteUrl } from "@/lib/site";
 
-export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } };
+export const metadata: Metadata = {
+  title: { absolute: SITE.title },
+  description: SITE.description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE.name,
+    title: SITE.title,
+    description: SITE.description,
+    url: "/",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: SITE.title }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE.title,
+    description: SITE.description,
+    images: ["/twitter-image.png"],
+  },
+};
 
 const PILLARS = [
   {
@@ -520,6 +539,24 @@ export default function OverviewPage() {
             </Reveal>
           ))}
         </div>
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "@id": `${getSiteUrl()}/#website`,
+            name: SITE.name,
+            alternateName: [SITE.brandUpper, SITE.title],
+            url: getSiteUrl(),
+            description: SITE.description,
+            inLanguage: "en",
+            publisher: { "@id": `${getSiteUrl()}/#organization` },
+            potentialAction: {
+              "@type": "SearchAction",
+              target: `${getSiteUrl()}/challenges?q={search_term_string}`,
+              "query-input": "required name=search_term_string",
+            },
+          }}
+        />
         <JsonLd
           data={{
             "@context": "https://schema.org",

@@ -6,9 +6,9 @@ import { Container, DarkBand, PageHero, SectionHeading } from "@/components/mark
 import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Enterprise",
+  title: "Enterprise Security Labs & Assessments",
   description:
-    "Private smart contract assessments, organization workspaces, security training, and custom blockchain engineering labs for teams and audit firms.",
+    "Private smart contract technical assessments, organization workspaces, security training, and custom blockchain engineering labs for teams and audit firms.",
   path: "/enterprise",
 });
 

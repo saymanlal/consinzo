@@ -12,9 +12,9 @@ import { EcosystemHub } from "@/components/ecosystem-hub";
 import { LearnGuide } from "@/components/learn-guide";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Blockchain Ecosystems Explained",
+  title: "Supported Blockchains & Ecosystems",
   description:
-    "Every blockchain in plain words: what it is, which language you write, and what you can code today. Switch to the technical view for virtual machines, pinned toolchains and side-by-side architecture comparisons.",
+    "Explore Ethereum, Base, Arbitrum, BNB, Solana, Stellar, Sui, Aptos, Starknet, Cardano, NEAR, Cosmos, Algorand, Tezos, and TRON virtual machines, languages, and toolchains.",
   path: "/ecosystems",
 });
 

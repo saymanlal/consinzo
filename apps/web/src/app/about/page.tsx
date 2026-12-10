@@ -8,9 +8,9 @@ import { listPublishedChallenges } from "@/lib/challenges";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "About",
+  title: "About Consinzo",
   description:
-    "CONSINZO is an engineering platform for smart-contract developers: native compilation, adversarial tests, exploit reproduction and verifiable progress.",
+    "Consinzo is a blockchain smart-contract engineering platform with native compilation, adversarial hidden test suites, exploit defense missions, and verifiable credentials.",
   path: "/about",
 });
 

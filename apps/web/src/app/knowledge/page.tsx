@@ -7,9 +7,9 @@ import { KnowledgeExplorer } from "@/components/knowledge-explorer";
 import { GLOSSARY_TERMS, KNOWLEDGE_ENTRIES } from "@/lib/knowledge";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Knowledge Hub",
+  title: "Engineering Knowledge Base",
   description:
-    "Web3 ideas explained in plain words first, then in full technical detail. Version-pinned reference notes on Solidity, EVM standards, consensus, security patterns, Foundry and NEAR, each with its source and the challenges that exercise it.",
+    "Version-pinned reference documentation on Solidity, EVM internals, DeFi standards, smart contract security patterns, Foundry testing, and NEAR development.",
   path: "/knowledge",
 });
 

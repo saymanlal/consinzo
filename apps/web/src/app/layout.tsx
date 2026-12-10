@@ -5,15 +5,13 @@ import { AppShell } from "@/components/app-shell";
 import { SITE, buildSiteJsonLd, getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
-// favicon.ico, icon.svg, apple-icon.png, opengraph-image.png and twitter-image.png in this
-// directory are picked up by Next.js file conventions and linked automatically. Do not set
-// `icons` here (it replaces the file-based icon links), and do not set a canonical/og:url
-// here either: root-layout values are inherited by every page.
+// Explicit icon links expose 48x48, 96x96, 192x192, SVG, ICO, and Apple touch icons cleanly
+// for Google Search's favicon crawler alongside Next.js file conventions.
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
     default: SITE.title,
-    template: `%s | ${SITE.name}`,
+    template: `%s | ${SITE.brandUpper}`,
   },
   description: SITE.description,
   applicationName: SITE.name,
@@ -22,20 +20,36 @@ export const metadata: Metadata = {
   creator: SITE.name,
   publisher: SITE.name,
   category: "technology",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icons/icon-96.png", sizes: "96x96", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: ["/favicon.ico"],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   openGraph: {
     type: "website",
     siteName: SITE.name,
     title: SITE.title,
     description: SITE.description,
     locale: SITE.locale,
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: SITE.title }],
   },
   twitter: {
     card: "summary_large_image",
     title: SITE.title,
     description: SITE.description,
+    images: ["/twitter-image.png"],
   },
   appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "default" },
   formatDetection: { telephone: false },
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    : {}),
   robots: {
     index: true,
     follow: true,
