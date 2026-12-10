@@ -18,6 +18,15 @@ const CreateContestSchema = z.object({
   eligibility: z.string().max(500).optional(),
   rules: z.string().max(4000).optional(),
   scoringMethod: z.enum(["points", "icpc-penalty"]).optional(),
+  fairPlay: z
+    .object({
+      plagiarismCheckEnabled: z.boolean().default(true),
+      similarityThreshold: z.number().int().min(50).max(99).default(78),
+      lockSolutionsDuringContest: z.boolean().default(true),
+      blockCopyPaste: z.boolean().default(true),
+      freezeMinutesBeforeEnd: z.number().int().min(0).max(720).optional(),
+    })
+    .optional(),
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime(),
   challengeSlugs: z.array(z.string()).min(1),

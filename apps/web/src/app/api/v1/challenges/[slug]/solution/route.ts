@@ -4,6 +4,7 @@ import { requireSessionUser } from "@/lib/auth";
 import { getPublicChallengeBySlug } from "@/lib/challenges";
 import { loadPrivateReferenceSolution } from "@/lib/challenges/private-assets";
 import {
+  findActiveContestLockForSolution,
   getSolutionCredits,
   isSolutionUnlockedForUser,
   unlockSolutionWithCredit,
@@ -23,6 +24,20 @@ export async function GET(
     }
 
     const isAdmin = user.roles.some((r) => r === "super_admin" || r === "platform_admin");
+    if (!isAdmin) {
+      const lockingTitle = await findActiveContestLockForSolution(user.id, slug);
+      if (lockingTitle) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "CONTEST_SOLUTION_LOCKED",
+              message: `Reference solutions are hidden while "${lockingTitle}" is running.`,
+            },
+          },
+          { status: 403 }
+        );
+      }
+    }
     const unlocked = isAdmin || (await isSolutionUnlockedForUser(user.id, slug));
 
     if (!unlocked) {

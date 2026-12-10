@@ -10,6 +10,15 @@ const UpdateContestSchema = z.object({
   description: z.string().min(10).max(2000).optional(),
   visibility: z.enum(["public", "private"]).optional(),
   rules: z.string().max(4000).optional(),
+  fairPlay: z
+    .object({
+      plagiarismCheckEnabled: z.boolean().optional(),
+      similarityThreshold: z.number().int().min(50).max(99).optional(),
+      lockSolutionsDuringContest: z.boolean().optional(),
+      blockCopyPaste: z.boolean().optional(),
+      freezeMinutesBeforeEnd: z.number().int().min(0).max(720).optional(),
+    })
+    .optional(),
   announcement: z
     .object({
       title: z.string().min(3).max(120),

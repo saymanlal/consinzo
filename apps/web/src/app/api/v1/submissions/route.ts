@@ -29,6 +29,7 @@ export async function POST(req: Request) {
       challengeSlug: body.challengeSlug,
       mode: body.mode,
       files: body.files,
+      integrityTelemetry: body.integrityTelemetry,
     });
     return NextResponse.json({ submission }, { status: 201 });
   } catch (err) {

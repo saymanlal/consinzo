@@ -572,7 +572,12 @@ function QuizView({
 }) {
   const isCorrect = picked === mod.quiz.correctIndex;
   return (
-    <div>
+    <div
+      className="select-none"
+      onCopyCapture={(e) => e.preventDefault()}
+      onCutCapture={(e) => e.preventDefault()}
+      onContextMenuCapture={(e) => e.preventDefault()}
+    >
       <h2 className="mt-3 flex items-center gap-2 text-xl font-semibold text-zinc-950">
         <HelpCircle className="h-5 w-5 text-violet-500" />
         Check what you learned

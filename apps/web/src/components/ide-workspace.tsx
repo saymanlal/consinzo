@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { getDifficultyMeta, normalizeDifficulty } from "@/lib/difficulty";
 import { GUEST_LIMITS, isGuestTier } from "@/lib/guest-limits";
@@ -22,12 +22,17 @@ import {
   Play,
   RotateCcw,
   Send,
+  ShieldCheck,
   Terminal,
   XCircle,
   UserRound,
 } from "lucide-react";
 import type { PublicChallengeView } from "@consinzo/challenge-spec";
-import { ConsinzoMonacoEditor, type EditorDiagnostic } from "@consinzo/editor";
+import {
+  ConsinzoMonacoEditor,
+  type ClipboardBlockReason,
+  type EditorDiagnostic,
+} from "@consinzo/editor";
 import { Badge, Button } from "@consinzo/ui";
 import { LanguageVariantSwitcherDark } from "@/components/language-variant-switcher";
 import { useTheme } from "@/components/theme-provider";
@@ -99,6 +104,9 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
   >([]);
   const [cliCopied, setCliCopied] = useState(false);
   const [guestRuns, setGuestRuns] = useState<{ remaining: number; limit: number } | null>(null);
+  const [clipboardNotice, setClipboardNotice] = useState<string | null>(null);
+  const blockedClipboardCountRef = useRef(0);
+  const blockedBulkInsertCountRef = useRef(0);
 
   const { data: meData, isLoading: meLoading } = useQuery<{ user: { id: string } | null }>({
     queryKey: ["auth-me"],
@@ -107,6 +115,47 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
       return res.ok ? res.json() : { user: null };
     },
   });
+
+  const { data: proctorData } = useQuery<{
+    proctored: boolean;
+    blockCopyPaste: boolean;
+    lockSolutions: boolean;
+    contestSlug: string | null;
+    contestTitle: string | null;
+  }>({
+    queryKey: ["workspace-proctor", manifest.slug, meData?.user?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/v1/workspace/${manifest.slug}/proctor`);
+      return res.ok
+        ? res.json()
+        : {
+            proctored: false,
+            blockCopyPaste: false,
+            lockSolutions: false,
+            contestSlug: null,
+            contestTitle: null,
+          };
+    },
+    enabled: Boolean(meData?.user),
+  });
+  const proctoringActive = Boolean(proctorData?.proctored && proctorData?.blockCopyPaste);
+
+  const handleClipboardBlocked = useCallback(
+    (reason: ClipboardBlockReason) => {
+      if (!proctoringActive) return;
+      if (reason === "bulk_insert") {
+        blockedBulkInsertCountRef.current += 1;
+      } else {
+        blockedClipboardCountRef.current += 1;
+      }
+      setClipboardNotice(
+        reason === "bulk_insert"
+          ? `Bulk code paste rejected under "${proctorData?.contestTitle}" fair-play rules.`
+          : `Copy/cut/paste is disabled during active contest "${proctorData?.contestTitle}".`
+      );
+    },
+    [proctoringActive, proctorData?.contestTitle]
+  );
   const isGuest = !meLoading && !meData?.user;
   const guestLocked = isGuest && !isGuestTier(normalizeDifficulty(manifest.difficulty));
   const authHref = `/auth?mode=register&next=${encodeURIComponent(`/workspace/${manifest.slug}`)}`;
@@ -173,6 +222,10 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
           challengeSlug: manifest.slug,
           mode: "local-cli",
           files: files.map((f) => ({ path: f.path, content: f.content })),
+          integrityTelemetry: {
+            blockedClipboardAttempts: blockedClipboardCountRef.current,
+            blockedBulkInsertAttempts: blockedBulkInsertCountRef.current,
+          },
         }),
       });
       const json = await res.json();
@@ -205,6 +258,10 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
           challengeSlug: manifest.slug,
           mode: "local-cli",
           files: files.map((f) => ({ path: f.path, content: f.content })),
+          integrityTelemetry: {
+            blockedClipboardAttempts: blockedClipboardCountRef.current,
+            blockedBulkInsertAttempts: blockedBulkInsertCountRef.current,
+          },
         }),
       });
       const json = await res.json();
@@ -366,6 +423,23 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
         </div>
       </div>
 
+      {proctoringActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-900/60 bg-amber-950/40 px-4 py-2 text-xs text-amber-100">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>
+              <strong>Contest Proctoring Active ({proctorData?.contestTitle}):</strong> Copy, cut,
+              paste, drag-drop, and solution unlocks are disabled to keep competition scoring fair.
+            </span>
+          </div>
+          {clipboardNotice && (
+            <span className="rounded border border-amber-700/60 bg-amber-900/60 px-2.5 py-0.5 font-mono text-[11px] text-amber-200">
+              {clipboardNotice}
+            </span>
+          )}
+        </div>
+      )}
+
       {isGuest && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/60 bg-cyan-950/40 px-4 py-2 text-xs text-cyan-100">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -469,46 +543,72 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                   </div>
                 </div>
 
-                <div className="border-t border-zinc-800 pt-4">
+                <div
+                  className={`border-t border-zinc-800 pt-4 ${proctoringActive ? "select-none" : ""}`}
+                  onCopyCapture={(e) => {
+                    if (!proctoringActive) return;
+                    e.preventDefault();
+                    handleClipboardBlocked("copy");
+                  }}
+                  onCutCapture={(e) => {
+                    if (!proctoringActive) return;
+                    e.preventDefault();
+                    handleClipboardBlocked("cut");
+                  }}
+                  onContextMenuCapture={(e) => {
+                    if (!proctoringActive) return;
+                    e.preventDefault();
+                    handleClipboardBlocked("contextmenu");
+                  }}
+                >
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                     Your task
                   </h2>
                   <Markdown source={readmeMarkdown} skipTitle className="cz-md-dark cz-md-compact" />
                 </div>
 
-                <div className="border-t border-zinc-800 pt-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                      Local CLI Command (Mode B)
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(
-                          `pnpm cli -- test content/challenges/${manifest.slug}`
-                        );
-                        setCliCopied(true);
-                        setTimeout(() => setCliCopied(false), 1800);
-                      }}
-                      className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:bg-zinc-800 cursor-pointer"
-                    >
-                      {cliCopied ? (
-                        <>
-                          <Check className="h-3 w-3 text-emerald-400" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          Copy
-                        </>
-                      )}
-                    </button>
+                {!proctoringActive ? (
+                  <div className="border-t border-zinc-800 pt-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                        Local CLI Command (Mode B)
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(
+                            `pnpm cli -- test content/challenges/${manifest.slug}`
+                          );
+                          setCliCopied(true);
+                          setTimeout(() => setCliCopied(false), 1800);
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:bg-zinc-800 cursor-pointer"
+                      >
+                        {cliCopied ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <pre className="rounded border border-zinc-800 bg-zinc-950 p-2.5 font-mono text-[11px] text-zinc-300 overflow-x-auto">
+                      pnpm cli -- test content/challenges/{manifest.slug}
+                    </pre>
                   </div>
-                  <pre className="rounded border border-zinc-800 bg-zinc-950 p-2.5 font-mono text-[11px] text-zinc-300 overflow-x-auto">
-                    pnpm cli -- test content/challenges/{manifest.slug}
-                  </pre>
-                </div>
+                ) : (
+                  <div className="border-t border-zinc-800 pt-4">
+                    <div className="rounded border border-amber-900/50 bg-amber-950/30 p-2.5 text-[11px] text-amber-200">
+                      Local CLI command copying is disabled during active proctored contests. Code
+                      and evaluate directly in this workspace.
+                    </div>
+                  </div>
+                )}
               </>
             )}
 
@@ -640,6 +740,8 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                 readOnly={activeFile.readOnly}
                 theme={resolvedTheme === "dark" ? "vs-dark" : "vs"}
                 diagnostics={result?.diagnostics ?? []}
+                antiCheatMode={proctoringActive}
+                onClipboardBlocked={handleClipboardBlocked}
                 onChange={updateActiveContent}
                 onSave={runPublicTests}
               />
@@ -690,7 +792,19 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
         </section>
 
         {/* RIGHT PANEL: Public Tests & Evaluation Summary */}
-        <aside className="lg:col-span-3 flex flex-col bg-[#12151C] p-4 space-y-4 overflow-y-auto">
+        <aside
+          className={`lg:col-span-3 flex flex-col bg-[#12151C] p-4 space-y-4 overflow-y-auto ${proctoringActive ? "select-none" : ""}`}
+          onCopyCapture={(e) => {
+            if (!proctoringActive) return;
+            e.preventDefault();
+            handleClipboardBlocked("copy");
+          }}
+          onContextMenuCapture={(e) => {
+            if (!proctoringActive) return;
+            e.preventDefault();
+            handleClipboardBlocked("contextmenu");
+          }}
+        >
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Evaluation Status

@@ -4,11 +4,14 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Ban,
   CheckCircle2,
   Download,
   Megaphone,
   Plus,
+  RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   Trophy,
 } from "lucide-react";
 import { Badge, Button, Card, Input, Textarea } from "@consinzo/ui";
@@ -66,8 +69,14 @@ export function OrganizerDashboard() {
   const [maxTeamSize, setMaxTeamSize] = useState(4);
   const [eligibility, setEligibility] = useState("Open to all registered developers");
   const [selectedChallenges, setSelectedChallenges] = useState<string[]>(["first-variable-storage"]);
-  const [rules, setRules] = useState("All submissions are evaluated against hidden test suites. Follow responsible disclosure and fair play.");
+  const [rules, setRules] = useState("All submissions are evaluated against hidden test suites inside the contest window. Cross-entrant code plagiarism and solution peeking result in disqualification.");
   const [scoringMethod, setScoringMethod] = useState<"points" | "icpc-penalty">("points");
+  const [plagiarismCheckEnabled, setPlagiarismCheckEnabled] = useState(true);
+  const [similarityThreshold, setSimilarityThreshold] = useState(78);
+  const [lockSolutionsDuringContest, setLockSolutionsDuringContest] = useState(true);
+  const [blockCopyPaste, setBlockCopyPaste] = useState(true);
+  const [integritySlug, setIntegritySlug] = useState("");
+  const [scanningIntegrity, setScanningIntegrity] = useState(false);
 
   const [annSlug, setAnnSlug] = useState("");
   const [annTitle, setAnnTitle] = useState("");
@@ -86,6 +95,52 @@ export function OrganizerDashboard() {
       return res.json();
     },
     retry: false,
+  });
+
+  const { data: integrityData, refetch: refetchIntegrity } = useQuery<{
+    report: {
+      contestSlug: string;
+      contestTitle: string;
+      flaggedCount: number;
+      pendingCount: number;
+      confirmedCount: number;
+      disqualifiedCount: number;
+      clipboardAlertCount: number;
+      clipboardAlerts: Array<{
+        username: string;
+        challengeSlug: string;
+        blockedClipboardAttempts: number;
+        blockedBulkInsertAttempts: number;
+        submittedAt: string;
+      }>;
+      flags: Array<{
+        id: string;
+        challengeSlug: string;
+        userAUsername: string;
+        userBUsername: string;
+        similarityPercent: number;
+        exactNormalizedMatch: boolean;
+        sharedHashes: number;
+        severity: "high" | "critical";
+        status: "pending_review" | "confirmed_plagiarism" | "dismissed_false_positive";
+        reason: string;
+        createdAt: string;
+      }>;
+      disqualifications: Array<{
+        userId: string;
+        username: string;
+        reason: string;
+        disqualifiedAt: string;
+      }>;
+    };
+  }>({
+    queryKey: ["organizer-integrity", integritySlug],
+    queryFn: async () => {
+      const res = await fetch(`/api/v1/contests/${integritySlug}/integrity`);
+      if (!res.ok) throw new Error("Failed to load integrity report");
+      return res.json();
+    },
+    enabled: Boolean(integritySlug && data),
   });
 
   if (isLoading) {
@@ -143,6 +198,12 @@ export function OrganizerDashboard() {
         eligibility,
         rules,
         scoringMethod,
+        fairPlay: {
+          plagiarismCheckEnabled,
+          similarityThreshold,
+          lockSolutionsDuringContest,
+          blockCopyPaste,
+        },
         startsAt: new Date(startsAt).toISOString(),
         endsAt: new Date(endsAt).toISOString(),
         challengeSlugs: selectedChallenges,
@@ -200,6 +261,56 @@ export function OrganizerDashboard() {
     setAnnTitle("");
     setAnnBody("");
     await queryClient.invalidateQueries({ queryKey: ["organizer-overview"] });
+  }
+
+  async function runIntegrityScan() {
+    if (!integritySlug) return;
+    setFeedback(null);
+    setErrorMsg(null);
+    setScanningIntegrity(true);
+    try {
+      const res = await fetch(`/api/v1/contests/${integritySlug}/integrity`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "scan" }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setErrorMsg(json?.error?.message ?? "Failed to run plagiarism scan.");
+        return;
+      }
+      setFeedback(`Integrity scan completed: ${json.report.flaggedCount} flagged pair(s) found.`);
+      await refetchIntegrity();
+    } finally {
+      setScanningIntegrity(false);
+    }
+  }
+
+  async function moderateFlag(
+    flagId: string,
+    decision: "confirmed_plagiarism" | "dismissed_false_positive",
+    disqualifyTarget: "later_submitter" | "both" | "none" = "later_submitter"
+  ) {
+    if (!integritySlug) return;
+    setFeedback(null);
+    setErrorMsg(null);
+    const res = await fetch(`/api/v1/contests/${integritySlug}/integrity`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "review", flagId, decision, disqualifyTarget }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      setErrorMsg(json?.error?.message ?? "Failed to update plagiarism review.");
+      return;
+    }
+    setFeedback(
+      decision === "confirmed_plagiarism"
+        ? "Confirmed plagiarism and updated participant standings."
+        : "Flag dismissed as false positive."
+    );
+    await refetchIntegrity();
+    await queryClient.invalidateQueries({ queryKey: ["contest-details", integritySlug] });
   }
 
   function exportContestsJson() {
@@ -445,6 +556,44 @@ export function OrganizerDashboard() {
                 <option value="icpc-penalty">ICPC Time-Penalty Tiebreak</option>
               </select>
             </div>
+            <div>
+              <label className="block font-medium text-zinc-700 mb-1">
+                Plagiarism Similarity Threshold ({similarityThreshold}%)
+              </label>
+              <Input
+                type="number"
+                min={50}
+                max={99}
+                value={similarityThreshold}
+                onChange={(e) => setSimilarityThreshold(Number(e.target.value))}
+              />
+            </div>
+            <label className="flex items-center gap-2 rounded border border-zinc-200 px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={plagiarismCheckEnabled}
+                onChange={(e) => setPlagiarismCheckEnabled(e.target.checked)}
+              />
+              <span>Enable automated Winnowing anti-plagiarism scanning</span>
+            </label>
+            <label className="flex items-center gap-2 rounded border border-zinc-200 px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={lockSolutionsDuringContest}
+                onChange={(e) => setLockSolutionsDuringContest(e.target.checked)}
+              />
+              <span>Lock reference solutions for registered competitors during contest</span>
+            </label>
+            <label className="flex items-center gap-2 rounded border border-zinc-200 px-3 py-2 cursor-pointer sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={blockCopyPaste}
+                onChange={(e) => setBlockCopyPaste(e.target.checked)}
+              />
+              <span>
+                Disable copy, cut, paste, drag-drop &amp; bulk-paste in IDE during active contest
+              </span>
+            </label>
             <div className="sm:col-span-2">
               <label className="block font-medium text-zinc-700 mb-1">
                 Rules, Accessibility &amp; Code of Conduct
@@ -527,11 +676,167 @@ export function OrganizerDashboard() {
                         Set {st}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setIntegritySlug(c.slug)}
+                      className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100 cursor-pointer"
+                    >
+                      Inspect Integrity
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
           )}
+
+          {/* Anti-Plagiarism & Fair-Play Review Center */}
+          <div className="border-t border-zinc-200 pt-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
+                <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                Anti-Plagiarism &amp; Fair-Play Review
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={integritySlug}
+                  onChange={(e) => setIntegritySlug(e.target.value)}
+                  className="h-8 rounded border border-zinc-300 bg-white px-2.5 text-xs"
+                >
+                  <option value="">Select contest to audit...</option>
+                  {data.contests.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+                {integritySlug && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={scanningIntegrity}
+                    onClick={runIntegrityScan}
+                  >
+                    <RefreshCw className={`mr-1 h-3 w-3 ${scanningIntegrity ? "animate-spin" : ""}`} />
+                    Run Scan
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {integrityData?.report && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="rounded border border-zinc-200 bg-zinc-50 p-2.5">
+                    <div className="text-zinc-500">Flagged Pairs</div>
+                    <div className="font-mono font-semibold text-zinc-950">
+                      {integrityData.report.flaggedCount}
+                    </div>
+                  </div>
+                  <div className="rounded border border-zinc-200 bg-zinc-50 p-2.5">
+                    <div className="text-zinc-500">Pending Review</div>
+                    <div className="font-mono font-semibold text-amber-700">
+                      {integrityData.report.pendingCount}
+                    </div>
+                  </div>
+                  <div className="rounded border border-zinc-200 bg-zinc-50 p-2.5">
+                    <div className="text-zinc-500">Confirmed</div>
+                    <div className="font-mono font-semibold text-red-700">
+                      {integrityData.report.confirmedCount}
+                    </div>
+                  </div>
+                  <div className="rounded border border-zinc-200 bg-zinc-50 p-2.5">
+                    <div className="text-zinc-500">Disqualified</div>
+                    <div className="font-mono font-semibold text-red-700">
+                      {integrityData.report.disqualifiedCount}
+                    </div>
+                  </div>
+                </div>
+
+                {integrityData.report.clipboardAlertCount > 0 && (
+                  <div className="rounded border border-amber-200 bg-amber-50 p-3 text-xs space-y-1.5">
+                    <div className="font-semibold text-amber-950">
+                      Blocked Copy/Paste Telemetry Alerts ({integrityData.report.clipboardAlertCount})
+                    </div>
+                    {integrityData.report.clipboardAlerts.map((alert, i) => (
+                      <div key={`${alert.username}-${i}`} className="font-mono text-[11px] text-amber-900">
+                        @{alert.username} · {alert.challengeSlug} — {alert.blockedClipboardAttempts}{" "}
+                        clipboard block(s), {alert.blockedBulkInsertAttempts} bulk-insert block(s)
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {integrityData.report.flags.length === 0 ? (
+                  <p className="text-xs text-zinc-500">
+                    No suspicious cross-entrant code similarity detected in this competition.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {integrityData.report.flags.map((flag) => (
+                      <div
+                        key={flag.id}
+                        className="rounded border border-zinc-200 p-3 text-xs space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="font-mono font-semibold text-zinc-950">
+                            @{flag.userAUsername} ↔ @{flag.userBUsername} · {flag.challengeSlug}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <Badge tone={flag.severity === "critical" ? "red" : "amber"}>
+                              {flag.similarityPercent}% match ({flag.severity})
+                            </Badge>
+                            <Badge
+                              tone={
+                                flag.status === "confirmed_plagiarism"
+                                  ? "red"
+                                  : flag.status === "dismissed_false_positive"
+                                    ? "neutral"
+                                    : "amber"
+                              }
+                            >
+                              {flag.status}
+                            </Badge>
+                          </div>
+                        </div>
+                        <p className="text-zinc-600">{flag.reason}</p>
+                        {flag.status === "pending_review" && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                moderateFlag(flag.id, "confirmed_plagiarism", "later_submitter")
+                              }
+                              className="inline-flex items-center gap-1 rounded border border-red-300 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100 cursor-pointer"
+                            >
+                              <Ban className="h-3 w-3" />
+                              Disqualify Copycat (@{flag.userBUsername})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moderateFlag(flag.id, "confirmed_plagiarism", "both")}
+                              className="rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
+                            >
+                              Disqualify Both
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                moderateFlag(flag.id, "dismissed_false_positive", "none")
+                              }
+                              className="rounded border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                            >
+                              Dismiss False Positive
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </Card>
 
         <Card className="p-6 space-y-4">

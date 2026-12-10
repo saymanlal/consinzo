@@ -8,8 +8,22 @@ import { getServerEnv } from "./env";
 import { ProfileSearchEngine, type SearchableProfile } from "./profile-search";
 import { emptyReactionCounts, getProfileSocialGraph } from "./social";
 import {
+  classifyPlagiarismSeverity,
+  compareCodeFingerprints,
+  computeFairTeamScore,
+  computeIcpcPenaltyMinutes,
+  type SubmissionCodeFingerprint,
+} from "./contest-integrity";
+import {
+  isContestActiveWindow,
+  normalizeFairPlayConfig,
+  recalculateLocalUserContestScore,
+  scanContestSubmissionForPlagiarismLocal,
+} from "./contest-fairness";
+import {
   readDb,
   writeDb,
+  type ContestFairPlayConfig,
   type ProfileReactionKind,
   type StoredAuditLog,
   type StoredAuditReport,
@@ -988,6 +1002,17 @@ export async function saveEvaluatedSubmission(
       );
     }
 
+    if (submission.fingerprint) {
+      try {
+        await supabase
+          .from("submissions")
+          .update({ fingerprint: submission.fingerprint })
+          .eq("id", submission.id);
+      } catch {
+        // Non-fatal if migration 0016 hasn't been applied yet
+      }
+    }
+
     // Detail rows and the reads needed for scoring are independent: one round trip, not seven.
     const [execInsert, testInsert, logInsert, prevRes, unlockRes, profileRes] = await Promise.all([
       supabase.from("execution_results").insert({
@@ -1152,12 +1177,12 @@ export async function saveEvaluatedSubmission(
       );
     }
 
-    // Update active Supabase contest_scores if user is registered in an active contest containing this challenge
+    // Update active Supabase contest_scores if user is registered in an active published contest containing this challenge
     const nowIso = submission.createdAt;
     const { data: userEntries } = await supabase
       .from("contest_entries")
       .select(
-        "contest_id, contests(id, starts_at, ends_at, contest_challenges(challenge_id))"
+        "contest_id, team_id, contests(id, status, scoring_method, fair_play, starts_at, ends_at, contest_challenges(challenge_id))"
       )
       .eq("user_id", submission.userId);
 
@@ -1165,12 +1190,16 @@ export async function saveEvaluatedSubmission(
       const c = (Array.isArray(entry.contests) ? entry.contests[0] : entry.contests) as
         | {
             id?: string;
+            status?: string;
+            scoring_method?: string;
+            fair_play?: Partial<ContestFairPlayConfig> | null;
             starts_at?: string;
             ends_at?: string;
             contest_challenges?: Array<{ challenge_id?: string }>;
           }
         | undefined;
       if (!c?.id || !c.starts_at || !c.ends_at) continue;
+      if ((c.status ?? "published") !== "published") continue;
       if (nowIso < String(c.starts_at) || nowIso > String(c.ends_at)) continue;
 
       const contestChallengeIds = (c.contest_challenges ?? [])
@@ -1178,25 +1207,51 @@ export async function saveEvaluatedSubmission(
         .filter((id): id is string => Boolean(id));
       if (!contestChallengeIds.includes(challengeId)) continue;
 
-      const { data: userContestSubs } = await supabase
-        .from("submissions")
-        .select("challenge_id, score")
-        .eq("user_id", submission.userId)
-        .in("challenge_id", contestChallengeIds);
-
-      const bestByChallenge = new Map<string, number>();
-      for (const s of userContestSubs ?? []) {
-        const cid = String(s.challenge_id);
-        bestByChallenge.set(cid, Math.max(bestByChallenge.get(cid) ?? 0, Number(s.score ?? 0)));
-      }
-      const totalScore = Array.from(bestByChallenge.values()).reduce((sum, v) => sum + v, 0);
-
       const { data: existingContestScore } = await supabase
         .from("contest_scores")
-        .select("last_accepted_at")
+        .select("last_accepted_at, is_disqualified")
         .eq("contest_id", c.id)
         .eq("user_id", submission.userId)
         .maybeSingle();
+
+      if (existingContestScore?.is_disqualified) {
+        continue;
+      }
+
+      // Fair window isolation: strictly count submissions submitted inside [starts_at, ends_at]
+      const { data: userContestSubs } = await supabase
+        .from("submissions")
+        .select("challenge_id, score, passed, created_at")
+        .eq("user_id", submission.userId)
+        .in("challenge_id", contestChallengeIds)
+        .gte("created_at", String(c.starts_at))
+        .lte("created_at", String(c.ends_at))
+        .order("created_at", { ascending: true });
+
+      const bestByChallenge = new Map<string, number>();
+      const subsByChallenge = new Map<string, Array<{ passed: boolean; created_at: string }>>();
+      for (const s of userContestSubs ?? []) {
+        const cid = String(s.challenge_id);
+        bestByChallenge.set(cid, Math.max(bestByChallenge.get(cid) ?? 0, Number(s.score ?? 0)));
+        const list = subsByChallenge.get(cid) ?? [];
+        list.push({ passed: Boolean(s.passed), created_at: String(s.created_at) });
+        subsByChallenge.set(cid, list);
+      }
+
+      let solvedCount = 0;
+      let penaltyMinutes = 0;
+      for (const list of subsByChallenge.values()) {
+        const firstPassIdx = list.findIndex((item) => item.passed);
+        if (firstPassIdx >= 0) {
+          solvedCount += 1;
+          penaltyMinutes += computeIcpcPenaltyMinutes(
+            String(c.starts_at),
+            list[firstPassIdx]!.created_at,
+            firstPassIdx
+          );
+        }
+      }
+      const totalScore = Array.from(bestByChallenge.values()).reduce((sum, v) => sum + v, 0);
 
       await supabase.from("contest_scores").upsert(
         {
@@ -1209,6 +1264,74 @@ export async function saveEvaluatedSubmission(
         },
         { onConflict: "contest_id,user_id" }
       );
+      try {
+        await supabase
+          .from("contest_scores")
+          .update({ solved_count: solvedCount, penalty_minutes: penaltyMinutes })
+          .eq("contest_id", c.id)
+          .eq("user_id", submission.userId);
+      } catch {
+        // Non-fatal if migration 0016 columns aren't created yet
+      }
+
+      // Automated anti-plagiarism comparison against non-teammate entrants on same challenge
+      const fairPlay = normalizeFairPlayConfig(c.fair_play);
+      if (fairPlay.plagiarismCheckEnabled && submission.fingerprint && submission.score > 0) {
+        try {
+          const myTeamId = entry.team_id ? String(entry.team_id) : null;
+          const { data: contestEntries } = await supabase
+            .from("contest_entries")
+            .select("user_id, team_id")
+            .eq("contest_id", c.id);
+          const peerIds = (contestEntries ?? [])
+            .filter(
+              (pe: { user_id: string; team_id: string | null }) =>
+                pe.user_id !== submission.userId && (!myTeamId || pe.team_id !== myTeamId)
+            )
+            .map((pe: { user_id: string }) => pe.user_id);
+
+          if (peerIds.length > 0) {
+            const { data: peerSubs } = await supabase
+              .from("submissions")
+              .select("id, user_id, score, fingerprint, created_at")
+              .eq("challenge_id", challengeId)
+              .in("user_id", peerIds)
+              .gt("score", 0)
+              .gte("created_at", String(c.starts_at))
+              .lte("created_at", String(c.ends_at));
+
+            for (const pSub of peerSubs ?? []) {
+              if (!pSub.fingerprint) continue;
+              const cmp = compareCodeFingerprints(
+                submission.fingerprint,
+                pSub.fingerprint as SubmissionCodeFingerprint
+              );
+              const sev = classifyPlagiarismSeverity(
+                cmp.similarityPercent,
+                fairPlay.similarityThreshold
+              );
+              if (!sev) continue;
+              const isPeerEarlier = String(pSub.created_at) <= nowIso;
+              await supabase.from("contest_plagiarism_flags").insert({
+                contest_id: c.id,
+                challenge_slug: submission.challengeSlug,
+                user_a_id: isPeerEarlier ? String(pSub.user_id) : submission.userId,
+                user_b_id: isPeerEarlier ? submission.userId : String(pSub.user_id),
+                submission_a_id: isPeerEarlier ? String(pSub.id) : submission.id,
+                submission_b_id: isPeerEarlier ? submission.id : String(pSub.id),
+                similarity_percent: cmp.similarityPercent,
+                exact_normalized_match: cmp.exactNormalizedMatch,
+                shared_hashes: cmp.sharedHashes,
+                severity: sev,
+                status: "pending_review",
+                reason: `${cmp.similarityPercent}% structural code fingerprint match (${cmp.sharedHashes} shared hashes).`,
+              });
+            }
+          }
+        } catch {
+          // Non-fatal if migration 0016 hasn't been applied yet
+        }
+      }
 
       if (submission.score > 0) {
         await supabase.from("user_achievements").upsert(
@@ -1317,38 +1440,24 @@ export async function saveEvaluatedSubmission(
       }
     }
 
-    // Update active contest_scores if user is registered in an active contest containing this challenge
+    // Update active contest_scores strictly from within-window submissions & scan for plagiarism
     const nowIso = submission.createdAt;
     for (const contest of db.contests) {
       if (
         contest.registeredUserIds.includes(user.id) &&
         contest.challengeSlugs.includes(submission.challengeSlug) &&
-        nowIso >= contest.startsAt &&
-        nowIso <= contest.endsAt
+        isContestActiveWindow(contest, nowIso)
       ) {
-        const bestPerChallenge = contest.challengeSlugs.reduce((sum, cSlug) => {
-          const best = db.submissions
-            .filter((s) => s.userId === user.id && s.challengeSlug === cSlug)
-            .reduce((mx, s) => Math.max(mx, s.score), 0);
-          return sum + best;
-        }, 0);
+        recalculateLocalUserContestScore(db, contest, user.id);
+        scanContestSubmissionForPlagiarismLocal(db, contest, submission);
 
-        const existingScore = db.contestScores.find(
+        const updatedScore = db.contestScores.find(
           (cs) => cs.contestSlug === contest.slug && cs.userId === user.id
         );
-        if (existingScore) {
-          existingScore.totalScore = bestPerChallenge;
-          if (submission.passed) existingScore.lastAcceptedAt = nowIso;
-        } else {
-          db.contestScores.push({
-            contestSlug: contest.slug,
-            userId: user.id,
-            totalScore: bestPerChallenge,
-            lastAcceptedAt: nowIso,
-          });
-        }
         if (
-          submission.score > 0 &&
+          updatedScore &&
+          updatedScore.totalScore > 0 &&
+          !updatedScore.isDisqualified &&
           !db.achievements.some(
             (a) => a.userId === user.id && a.achievementId === "contest-competitor"
           )
@@ -1402,12 +1511,78 @@ export async function getSolutionCredits(userId: string): Promise<SolutionCredit
   return { earned, spent, available: Math.max(0, earned - spent) };
 }
 
+export interface ActiveContestProctoringStatus {
+  proctored: boolean;
+  blockCopyPaste: boolean;
+  lockSolutions: boolean;
+  contestSlug: string | null;
+  contestTitle: string | null;
+}
+
+export async function findActiveContestProctoring(
+  userId: string | null | undefined,
+  challengeSlug: string
+): Promise<ActiveContestProctoringStatus> {
+  if (!userId) {
+    return {
+      proctored: false,
+      blockCopyPaste: false,
+      lockSolutions: false,
+      contestSlug: null,
+      contestTitle: null,
+    };
+  }
+  const activeContests = await listContestsWithCounts();
+  const nowIso = new Date().toISOString();
+  const activeContest = activeContests.find(
+    (c) =>
+      isContestActiveWindow(c, nowIso) &&
+      c.registeredUserIds.includes(userId) &&
+      c.challengeSlugs.includes(challengeSlug)
+  );
+  if (!activeContest) {
+    return {
+      proctored: false,
+      blockCopyPaste: false,
+      lockSolutions: false,
+      contestSlug: null,
+      contestTitle: null,
+    };
+  }
+  const fairPlay = normalizeFairPlayConfig(activeContest.fairPlay);
+  return {
+    proctored: true,
+    blockCopyPaste: fairPlay.blockCopyPaste ?? true,
+    lockSolutions: fairPlay.lockSolutionsDuringContest,
+    contestSlug: activeContest.slug,
+    contestTitle: activeContest.title,
+  };
+}
+
+export async function findActiveContestLockForSolution(
+  userId: string,
+  challengeSlug: string
+): Promise<string | null> {
+  const status = await findActiveContestProctoring(userId, challengeSlug);
+  return status.proctored && status.lockSolutions ? status.contestTitle : null;
+}
+
 /** Opens one challenge's solution with a credit. Throws when there is none to spend. */
 export async function unlockSolutionWithCredit(
   userId: string,
   challengeSlug: string
 ): Promise<SolutionCredits> {
   if (await isSolutionUnlockedForUser(userId, challengeSlug)) return getSolutionCredits(userId);
+
+  const lockingTitle = await findActiveContestLockForSolution(userId, challengeSlug);
+  if (lockingTitle) {
+    throw new ConsinzoError(
+      "CONTEST_SOLUTION_LOCKED",
+      `Reference solutions are locked while "${lockingTitle}" is running.`,
+      403
+    );
+  }
+
   const credits = await getSolutionCredits(userId);
   if (credits.available < 1) {
     throw new ConsinzoError(
@@ -2107,10 +2282,30 @@ export async function createContestTeam(
   if (env.isSupabaseConfigured && supabase) {
     const { data: contest } = await supabase
       .from("contests")
-      .select("id")
+      .select("id, status, ends_at")
       .eq("slug", contestSlug)
       .maybeSingle();
     if (!contest?.id) throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+    if ((contest.status ?? "published") !== "published") {
+      throw new ConsinzoError("CONTEST_NOT_OPEN", "Teams can only be formed for published contests.", 400);
+    }
+    if (new Date().toISOString() > String(contest.ends_at)) {
+      throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
+    }
+
+    const { data: existingEntry } = await supabase
+      .from("contest_entries")
+      .select("team_id")
+      .eq("contest_id", contest.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (existingEntry?.team_id) {
+      throw new ConsinzoError(
+        "ALREADY_ON_TEAM",
+        "You are already on a team in this competition. One team per participant keeps scoring fair.",
+        409
+      );
+    }
 
     const { data: team, error } = await supabase
       .from("teams")
@@ -2140,6 +2335,19 @@ export async function createContestTeam(
   const db = readDb();
   const contest = db.contests.find((c) => c.slug === contestSlug);
   if (!contest) throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+  if ((contest.status ?? "published") !== "published") {
+    throw new ConsinzoError("CONTEST_NOT_OPEN", "Teams can only be formed for published contests.", 400);
+  }
+  if (new Date().toISOString() > contest.endsAt) {
+    throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
+  }
+  if (db.teams.some((t) => t.contestSlug === contestSlug && t.memberIds.includes(userId))) {
+    throw new ConsinzoError(
+      "ALREADY_ON_TEAM",
+      "You are already on a team in this competition. One team per participant keeps scoring fair.",
+      409
+    );
+  }
   if (db.teams.some((t) => t.contestSlug === contestSlug && t.name.toLowerCase() === name.toLowerCase())) {
     throw new ConsinzoError("TEAM_EXISTS", "A team with this name already exists in this contest.", 409);
   }
@@ -2165,10 +2373,57 @@ export async function joinContestTeam(contestSlug: string, userId: string, teamI
   if (env.isSupabaseConfigured && supabase) {
     const { data: team } = await supabase
       .from("teams")
-      .select("id, contest_id, name, captain_id, created_at")
+      .select("id, contest_id, name, captain_id, created_at, contests(status, ends_at, max_team_size)")
       .eq("id", teamId)
       .maybeSingle();
     if (!team) throw new ConsinzoError("NOT_FOUND", "Team not found.", 404);
+
+    const cMeta = (Array.isArray(team.contests) ? team.contests[0] : team.contests) as
+      | { status?: string; ends_at?: string; max_team_size?: number }
+      | undefined;
+    if (cMeta && (cMeta.status ?? "published") !== "published") {
+      throw new ConsinzoError("CONTEST_NOT_OPEN", "This competition is not open for team changes.", 400);
+    }
+    if (cMeta?.ends_at && new Date().toISOString() > String(cMeta.ends_at)) {
+      throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
+    }
+
+    const { data: existingEntry } = await supabase
+      .from("contest_entries")
+      .select("team_id")
+      .eq("contest_id", team.contest_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (existingEntry?.team_id) {
+      if (existingEntry.team_id === team.id) {
+        return {
+          id: team.id,
+          contestSlug,
+          name: team.name,
+          captainId: team.captain_id,
+          memberIds: [userId],
+          createdAt: team.created_at,
+        };
+      }
+      throw new ConsinzoError(
+        "ALREADY_ON_TEAM",
+        "You are already on a team in this competition. One team per participant keeps scoring fair.",
+        409
+      );
+    }
+
+    const { count: currentMembers } = await supabase
+      .from("team_members")
+      .select("user_id", { count: "exact", head: true })
+      .eq("team_id", team.id);
+    const maxSize = Number(cMeta?.max_team_size ?? 4);
+    if ((currentMembers ?? 0) >= maxSize) {
+      throw new ConsinzoError(
+        "TEAM_FULL",
+        `This team has reached the maximum size of ${maxSize} members.`,
+        409
+      );
+    }
 
     await supabase
       .from("team_members")
@@ -2192,9 +2447,33 @@ export async function joinContestTeam(contestSlug: string, userId: string, teamI
   const db = readDb();
   const contest = db.contests.find((c) => c.slug === contestSlug);
   if (!contest) throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+  if ((contest.status ?? "published") !== "published") {
+    throw new ConsinzoError("CONTEST_NOT_OPEN", "This competition is not open for team changes.", 400);
+  }
+  if (new Date().toISOString() > contest.endsAt) {
+    throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
+  }
   const team = db.teams.find((t) => t.contestSlug === contestSlug && t.id === teamId);
   if (!team) throw new ConsinzoError("NOT_FOUND", "Team not found.", 404);
-  if (!team.memberIds.includes(userId)) team.memberIds.push(userId);
+  if (team.memberIds.includes(userId)) {
+    return team;
+  }
+  if (db.teams.some((t) => t.contestSlug === contestSlug && t.memberIds.includes(userId))) {
+    throw new ConsinzoError(
+      "ALREADY_ON_TEAM",
+      "You are already on a team in this competition. One team per participant keeps scoring fair.",
+      409
+    );
+  }
+  const maxSize = contest.maxTeamSize ?? 4;
+  if (team.memberIds.length >= maxSize) {
+    throw new ConsinzoError(
+      "TEAM_FULL",
+      `This team has reached the maximum size of ${maxSize} members.`,
+      409
+    );
+  }
+  team.memberIds.push(userId);
   if (!contest.registeredUserIds.includes(userId)) contest.registeredUserIds.push(userId);
   writeDb(db);
   return team;
@@ -2206,28 +2485,42 @@ export async function getContestDetailsAndStandings(contestSlug: string) {
   if (env.isSupabaseConfigured && supabase) {
     const { data: c } = await supabase
       .from("contests")
-      .select("*, contest_challenges(challenges(slug)), contest_entries(user_id)")
+      .select("*, contest_challenges(challenge_id, challenges(slug)), contest_entries(user_id)")
       .eq("slug", contestSlug)
       .maybeSingle();
     if (!c) return null;
 
     const challengeRows = (c.contest_challenges as Array<Record<string, unknown>> | undefined) ?? [];
     const entryRows = (c.contest_entries as Array<{ user_id: string }> | undefined) ?? [];
-    const challengeSlugs = challengeRows
-      .map((cc) => {
-        const ch = (Array.isArray(cc.challenges) ? cc.challenges[0] : cc.challenges) as
-          | { slug?: string }
-          | undefined;
-        return ch?.slug ?? "";
-      })
-      .filter(Boolean);
+    const challengeSlugs: string[] = [];
+    const challengeIdToSlug = new Map<string, string>();
+    for (const cc of challengeRows) {
+      const ch = (Array.isArray(cc.challenges) ? cc.challenges[0] : cc.challenges) as
+        | { slug?: string }
+        | undefined;
+      if (ch?.slug) {
+        challengeSlugs.push(ch.slug);
+        if (cc.challenge_id) challengeIdToSlug.set(String(cc.challenge_id), ch.slug);
+      }
+    }
 
+    const scoringMethod =
+      (c.scoring_method as StoredContest["scoringMethod"] | undefined) ?? "points";
     const contest: StoredContest = {
       slug: String(c.slug),
       title: String(c.title),
       description: String(c.description),
       contestType: c.contest_type as StoredContest["contestType"],
       visibility: c.visibility as StoredContest["visibility"],
+      status: (c.status as StoredContest["status"]) ?? "published",
+      organizationName: c.organization_name ? String(c.organization_name) : undefined,
+      timezone: c.timezone ? String(c.timezone) : "UTC",
+      minTeamSize: Number(c.min_team_size ?? 1),
+      maxTeamSize: Number(c.max_team_size ?? 4),
+      eligibility: c.eligibility ? String(c.eligibility) : undefined,
+      rules: c.rules ? String(c.rules) : undefined,
+      scoringMethod,
+      fairPlay: normalizeFairPlayConfig((c.fair_play as Partial<ContestFairPlayConfig> | null) ?? null),
       startsAt: String(c.starts_at),
       endsAt: String(c.ends_at),
       challengeSlugs,
@@ -2242,27 +2535,86 @@ export async function getContestDetailsAndStandings(contestSlug: string) {
         .eq("contest_id", c.id),
       supabase
         .from("contest_scores")
-        .select("user_id, total_score, last_accepted_at, profiles(username, display_name)")
-        .eq("contest_id", c.id)
-        .order("total_score", { ascending: false })
-        .order("last_accepted_at", { ascending: true }),
+        .select("user_id, total_score, solved_count, penalty_minutes, is_disqualified, last_accepted_at, profiles(username, display_name)")
+        .eq("contest_id", c.id),
     ]);
 
-    const scoreByUserId = new Map<string, number>();
-    const standings = (scoreRows ?? []).map((cs: Record<string, unknown>) => {
-      const uid = String(cs.user_id ?? "");
-      const scoreVal = Number(cs.total_score ?? 0);
-      if (uid) scoreByUserId.set(uid, scoreVal);
-      const prof = (Array.isArray(cs.profiles) ? cs.profiles[0] : cs.profiles) as
-        | { username?: string; display_name?: string }
-        | undefined;
-      return {
-        username: prof?.username ?? "developer",
-        displayName: prof?.display_name ?? "Developer",
-        totalScore: scoreVal,
-        lastAcceptedAt: String(cs.last_accepted_at ?? ""),
-      };
-    });
+    const disqualifiedSet = new Set<string>();
+    const standings = (scoreRows ?? [])
+      .map((cs: Record<string, unknown>) => {
+        const uid = String(cs.user_id ?? "");
+        const dq = Boolean(cs.is_disqualified);
+        if (dq && uid) disqualifiedSet.add(uid);
+        const scoreVal = dq ? 0 : Number(cs.total_score ?? 0);
+        const solvedCount = dq ? 0 : Number(cs.solved_count ?? 0);
+        const penaltyMinutes = dq ? 0 : Number(cs.penalty_minutes ?? 0);
+        const prof = (Array.isArray(cs.profiles) ? cs.profiles[0] : cs.profiles) as
+          | { username?: string; display_name?: string }
+          | undefined;
+        return {
+          username: prof?.username ?? "developer",
+          displayName: prof?.display_name ?? "Developer",
+          totalScore: scoreVal,
+          solvedCount,
+          penaltyMinutes,
+          disqualified: dq,
+          lastAcceptedAt: String(cs.last_accepted_at ?? ""),
+        };
+      })
+      .sort((a, b) => {
+        if (a.disqualified !== b.disqualified) return a.disqualified ? 1 : -1;
+        if (scoringMethod === "icpc-penalty") {
+          return (
+            b.solvedCount - a.solvedCount ||
+            b.totalScore - a.totalScore ||
+            a.penaltyMinutes - b.penaltyMinutes ||
+            a.lastAcceptedAt.localeCompare(b.lastAcceptedAt)
+          );
+        }
+        return b.totalScore - a.totalScore || a.lastAcceptedAt.localeCompare(b.lastAcceptedAt);
+      });
+
+    // Compute fair best-per-challenge team scores from within-window submissions
+    const allTeamUserIds = Array.from(
+      new Set(
+        (teamRows ?? []).flatMap((t: Record<string, unknown>) =>
+          ((t.team_members as Array<{ user_id: string }>) ?? [])
+            .map((m) => String(m.user_id))
+            .filter((uid) => !disqualifiedSet.has(uid))
+        )
+      )
+    );
+    const challengeIds = Array.from(challengeIdToSlug.keys());
+    const bestByUserBySlug = new Map<string, Map<string, number>>();
+    if (allTeamUserIds.length > 0 && challengeIds.length > 0) {
+      const { data: teamSubs } = await supabase
+        .from("submissions")
+        .select("user_id, challenge_id, score")
+        .in("user_id", allTeamUserIds)
+        .in("challenge_id", challengeIds)
+        .gte("created_at", String(c.starts_at))
+        .lte("created_at", String(c.ends_at));
+      for (const s of teamSubs ?? []) {
+        const uid = String(s.user_id);
+        const chSlug = challengeIdToSlug.get(String(s.challenge_id));
+        if (!chSlug) continue;
+        const map = bestByUserBySlug.get(uid) ?? new Map<string, number>();
+        map.set(chSlug, Math.max(map.get(chSlug) ?? 0, Number(s.score ?? 0)));
+        bestByUserBySlug.set(uid, map);
+      }
+    }
+
+    let plagiarismAlertCount: number;
+    try {
+      const { count } = await supabase
+        .from("contest_plagiarism_flags")
+        .select("id", { count: "exact", head: true })
+        .eq("contest_id", c.id)
+        .neq("status", "dismissed_false_positive");
+      plagiarismAlertCount = count ?? 0;
+    } catch {
+      plagiarismAlertCount = 0;
+    }
 
     const teams = (teamRows ?? [])
       .map((t: Record<string, unknown>) => {
@@ -2272,9 +2624,10 @@ export async function getContestDetailsAndStandings(contestSlug: string) {
             profiles?: { username?: string; display_name?: string } | Array<{ username?: string; display_name?: string }>;
           }>) ?? [];
         const memberIds = tmRows.map((m) => String(m.user_id));
-        const teamScore =
-          Math.round(memberIds.reduce((sum, uid) => sum + (scoreByUserId.get(uid) ?? 0), 0) * 100) /
-          100;
+        const activeMemberMaps = memberIds
+          .filter((uid) => !disqualifiedSet.has(uid))
+          .map((uid) => bestByUserBySlug.get(uid) ?? new Map<string, number>());
+        const teamScore = computeFairTeamScore(activeMemberMaps, challengeSlugs);
         return {
           id: String(t.id),
           contestSlug,
@@ -2294,43 +2647,95 @@ export async function getContestDetailsAndStandings(contestSlug: string) {
       })
       .sort((a, b) => b.teamScore - a.teamScore);
 
-    return { contest, teams, standings };
+    return { contest, teams, standings, plagiarismAlertCount };
   }
 
   const db = readDb();
   const contest = db.contests.find((c) => c.slug === contestSlug);
   if (!contest) return null;
 
+  const hydratedContest: StoredContest = {
+    ...contest,
+    status: contest.status ?? "published",
+    scoringMethod: contest.scoringMethod ?? "points",
+    minTeamSize: contest.minTeamSize ?? 1,
+    maxTeamSize: contest.maxTeamSize ?? 4,
+    fairPlay: normalizeFairPlayConfig(contest.fairPlay),
+  };
+
+  const disqualifiedSet = new Set(
+    db.contestDisqualifications.filter((d) => d.contestSlug === contestSlug).map((d) => d.userId)
+  );
+  const challengeSet = new Set(contest.challengeSlugs);
+
   const contestScores = db.contestScores.filter((cs) => cs.contestSlug === contestSlug);
-  const scoreByUserId = new Map(contestScores.map((cs) => [cs.userId, cs.totalScore]));
+
+  // Build per-user best scores within [startsAt, endsAt] for fair team calculation
+  const bestByUserBySlug = new Map<string, Map<string, number>>();
+  for (const sub of db.submissions) {
+    if (
+      !challengeSet.has(sub.challengeSlug) ||
+      disqualifiedSet.has(sub.userId) ||
+      sub.createdAt < contest.startsAt ||
+      sub.createdAt > contest.endsAt
+    ) {
+      continue;
+    }
+    const map = bestByUserBySlug.get(sub.userId) ?? new Map<string, number>();
+    map.set(sub.challengeSlug, Math.max(map.get(sub.challengeSlug) ?? 0, sub.score));
+    bestByUserBySlug.set(sub.userId, map);
+  }
 
   const teams = db.teams
     .filter((t) => t.contestSlug === contestSlug)
-    .map((t) => ({
-      ...t,
-      teamScore:
-        Math.round(t.memberIds.reduce((sum, uid) => sum + (scoreByUserId.get(uid) ?? 0), 0) * 100) /
-        100,
-      members: t.memberIds.map((uid) => {
-        const u = db.users.find((x) => x.id === uid);
-        return { username: u?.username ?? "developer", displayName: u?.displayName ?? "Developer" };
-      }),
-    }))
+    .map((t) => {
+      const memberMaps = t.memberIds
+        .filter((uid) => !disqualifiedSet.has(uid))
+        .map((uid) => bestByUserBySlug.get(uid) ?? new Map<string, number>());
+      return {
+        ...t,
+        teamScore: computeFairTeamScore(memberMaps, contest.challengeSlugs),
+        members: t.memberIds.map((uid) => {
+          const u = db.users.find((x) => x.id === uid);
+          return { username: u?.username ?? "developer", displayName: u?.displayName ?? "Developer" };
+        }),
+      };
+    })
     .sort((a, b) => b.teamScore - a.teamScore);
 
+  const scoringMethod = hydratedContest.scoringMethod ?? "points";
   const standings = contestScores
     .map((cs) => {
       const u = db.users.find((x) => x.id === cs.userId);
+      const dq = Boolean(cs.isDisqualified) || disqualifiedSet.has(cs.userId);
       return {
         username: u?.username ?? "developer",
         displayName: u?.displayName ?? "Developer",
-        totalScore: cs.totalScore,
+        totalScore: dq ? 0 : cs.totalScore,
+        solvedCount: dq ? 0 : (cs.solvedCount ?? 0),
+        penaltyMinutes: dq ? 0 : (cs.penaltyMinutes ?? 0),
+        disqualified: dq,
         lastAcceptedAt: cs.lastAcceptedAt,
       };
     })
-    .sort((a, b) => b.totalScore - a.totalScore || a.lastAcceptedAt.localeCompare(b.lastAcceptedAt));
+    .sort((a, b) => {
+      if (a.disqualified !== b.disqualified) return a.disqualified ? 1 : -1;
+      if (scoringMethod === "icpc-penalty") {
+        return (
+          b.solvedCount - a.solvedCount ||
+          b.totalScore - a.totalScore ||
+          a.penaltyMinutes - b.penaltyMinutes ||
+          a.lastAcceptedAt.localeCompare(b.lastAcceptedAt)
+        );
+      }
+      return b.totalScore - a.totalScore || a.lastAcceptedAt.localeCompare(b.lastAcceptedAt);
+    });
 
-  return { contest, teams, standings };
+  const plagiarismAlertCount = db.contestPlagiarismFlags.filter(
+    (f) => f.contestSlug === contestSlug && f.status !== "dismissed_false_positive"
+  ).length;
+
+  return { contest: hydratedContest, teams, standings, plagiarismAlertCount };
 }
 
 async function resolveSupabaseSecurityMissionId(missionSlug: string): Promise<string | null> {
@@ -2553,6 +2958,18 @@ export async function listContestsWithCounts(): Promise<
           description: String(c.description),
           contestType: c.contest_type as StoredContest["contestType"],
           visibility: c.visibility as StoredContest["visibility"],
+          status: (c.status as StoredContest["status"]) ?? "published",
+          organizationName: c.organization_name ? String(c.organization_name) : undefined,
+          timezone: c.timezone ? String(c.timezone) : "UTC",
+          minTeamSize: Number(c.min_team_size ?? 1),
+          maxTeamSize: Number(c.max_team_size ?? 4),
+          eligibility: c.eligibility ? String(c.eligibility) : undefined,
+          rules: c.rules ? String(c.rules) : undefined,
+          scoringMethod:
+            (c.scoring_method as StoredContest["scoringMethod"] | undefined) ?? "points",
+          fairPlay: normalizeFairPlayConfig(
+            (c.fair_play as Partial<ContestFairPlayConfig> | null) ?? null
+          ),
           startsAt: String(c.starts_at),
           endsAt: String(c.ends_at),
           challengeSlugs,
@@ -2567,25 +2984,47 @@ export async function listContestsWithCounts(): Promise<
   const db = readDb();
   return db.contests.map((c) => ({
     ...c,
+    status: c.status ?? "published",
+    minTeamSize: c.minTeamSize ?? 1,
+    maxTeamSize: c.maxTeamSize ?? 4,
+    scoringMethod: c.scoringMethod ?? "points",
+    fairPlay: normalizeFairPlayConfig(c.fairPlay),
     participantCount: c.registeredUserIds.length,
   }));
 }
 
 export async function createContestRecord(contest: StoredContest): Promise<StoredContest> {
+  const normalizedContest: StoredContest = {
+    ...contest,
+    status: contest.status ?? "published",
+    minTeamSize: contest.minTeamSize ?? 1,
+    maxTeamSize: Math.max(contest.minTeamSize ?? 1, contest.maxTeamSize ?? 4),
+    scoringMethod: contest.scoringMethod ?? "points",
+    fairPlay: normalizeFairPlayConfig(contest.fairPlay),
+  };
+
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
     const { data: created, error } = await supabase
       .from("contests")
       .insert({
-        slug: contest.slug,
-        title: contest.title,
-        description: contest.description,
-        contest_type: contest.contestType,
-        visibility: contest.visibility,
-        starts_at: contest.startsAt,
-        ends_at: contest.endsAt,
-        organizer_id: contest.organizerId,
+        slug: normalizedContest.slug,
+        title: normalizedContest.title,
+        description: normalizedContest.description,
+        contest_type: normalizedContest.contestType,
+        visibility: normalizedContest.visibility,
+        status: normalizedContest.status,
+        organization_name: normalizedContest.organizationName ?? null,
+        timezone: normalizedContest.timezone ?? "UTC",
+        min_team_size: normalizedContest.minTeamSize,
+        max_team_size: normalizedContest.maxTeamSize,
+        eligibility: normalizedContest.eligibility ?? null,
+        rules: normalizedContest.rules ?? null,
+        scoring_method: normalizedContest.scoringMethod,
+        starts_at: normalizedContest.startsAt,
+        ends_at: normalizedContest.endsAt,
+        organizer_id: normalizedContest.organizerId,
       })
       .select("id")
       .single();
@@ -2594,8 +3033,17 @@ export async function createContestRecord(contest: StoredContest): Promise<Store
       throw new ConsinzoError("CONTEST_CREATE_FAILED", error?.message ?? "Failed to create contest", 400);
     }
 
-    for (let i = 0; i < contest.challengeSlugs.length; i++) {
-      const chId = await resolveSupabaseChallengeId(contest.challengeSlugs[i]!);
+    try {
+      await supabase
+        .from("contests")
+        .update({ fair_play: normalizedContest.fairPlay })
+        .eq("id", created.id);
+    } catch {
+      // Non-fatal if migration 0016 hasn't been applied yet
+    }
+
+    for (let i = 0; i < normalizedContest.challengeSlugs.length; i++) {
+      const chId = await resolveSupabaseChallengeId(normalizedContest.challengeSlugs[i]!);
       if (chId) {
         await supabase.from("contest_challenges").insert({
           contest_id: created.id,
@@ -2604,13 +3052,13 @@ export async function createContestRecord(contest: StoredContest): Promise<Store
         });
       }
     }
-    return contest;
+    return normalizedContest;
   }
 
   const db = readDb();
-  db.contests.push(contest);
+  db.contests.push(normalizedContest);
   writeDb(db);
-  return contest;
+  return normalizedContest;
 }
 
 export async function writeAuditLog(input: {
@@ -2678,6 +3126,7 @@ export async function updateContestRecord(
     description?: string;
     visibility?: "public" | "private";
     rules?: string;
+    fairPlay?: Partial<ContestFairPlayConfig>;
     announcement?: { title: string; body: string };
   }
 ): Promise<StoredContest> {
@@ -2704,6 +3153,7 @@ export async function updateContestRecord(
     if (patch.description) updatePayload.description = patch.description;
     if (patch.visibility) updatePayload.visibility = patch.visibility;
     if (patch.rules !== undefined) updatePayload.rules = patch.rules;
+    if (patch.fairPlay) updatePayload.fair_play = normalizeFairPlayConfig(patch.fairPlay);
 
     if (Object.keys(updatePayload).length > 0) {
       const { error } = await supabase.from("contests").update(updatePayload).eq("id", existing.id);
@@ -2764,6 +3214,9 @@ export async function updateContestRecord(
   if (patch.description) contest.description = patch.description;
   if (patch.visibility) contest.visibility = patch.visibility;
   if (patch.rules !== undefined) contest.rules = patch.rules;
+  if (patch.fairPlay) {
+    contest.fairPlay = normalizeFairPlayConfig({ ...contest.fairPlay, ...patch.fairPlay });
+  }
   if (patch.announcement) {
     contest.announcements = contest.announcements ?? [];
     contest.announcements.unshift({
@@ -2790,16 +3243,23 @@ export async function registerUserForContest(
   slug: string,
   userId: string
 ): Promise<{ registered: boolean; participantCount: number }> {
+  const nowIso = new Date().toISOString();
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
   if (env.isSupabaseConfigured && supabase) {
     const { data: contest } = await supabase
       .from("contests")
-      .select("id")
+      .select("id, status, ends_at")
       .eq("slug", slug)
       .maybeSingle();
 
     if (contest?.id) {
+      if ((contest.status ?? "published") !== "published") {
+        throw new ConsinzoError("CONTEST_NOT_OPEN", "Registration is closed for this contest.", 400);
+      }
+      if (nowIso > String(contest.ends_at)) {
+        throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
+      }
       await supabase
         .from("contest_entries")
         .upsert({ contest_id: contest.id, user_id: userId }, { onConflict: "contest_id,user_id" });
@@ -2815,6 +3275,12 @@ export async function registerUserForContest(
   const contest = db.contests.find((c) => c.slug === slug);
   if (!contest) {
     throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+  }
+  if ((contest.status ?? "published") !== "published") {
+    throw new ConsinzoError("CONTEST_NOT_OPEN", "Registration is closed for this contest.", 400);
+  }
+  if (nowIso > contest.endsAt) {
+    throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
   }
   if (!contest.registeredUserIds.includes(userId)) {
     contest.registeredUserIds.push(userId);

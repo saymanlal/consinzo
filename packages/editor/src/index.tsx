@@ -11,12 +11,23 @@ export interface EditorDiagnostic {
   message: string;
 }
 
+export type ClipboardBlockReason =
+  | "copy"
+  | "cut"
+  | "paste"
+  | "drop"
+  | "contextmenu"
+  | "bulk_insert";
+
 export interface CodeEditorProps {
   filePath: string;
   value: string;
   readOnly?: boolean;
   theme?: "vs-dark" | "vs";
   diagnostics?: EditorDiagnostic[];
+  /** Enables proctored anti-cheat restrictions (blocks copy, cut, paste, context menu, drag/drop, and bulk paste injection). */
+  antiCheatMode?: boolean;
+  onClipboardBlocked?: (reason: ClipboardBlockReason) => void;
   onChange?: (next: string) => void;
   onSave?: () => void;
 }
@@ -40,11 +51,17 @@ export function ConsinzoMonacoEditor({
   readOnly = false,
   theme = "vs-dark",
   diagnostics = [],
+  antiCheatMode = false,
+  onClipboardBlocked,
   onChange,
   onSave,
 }: CodeEditorProps) {
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
+  const antiCheatRef = useRef(antiCheatMode);
+  const onBlockedRef = useRef(onClipboardBlocked);
+  antiCheatRef.current = antiCheatMode;
+  onBlockedRef.current = onClipboardBlocked;
   const [editorPrefs, setEditorPrefs] = useState<{
     fontSize: number;
     tabSize: number;
@@ -119,6 +136,43 @@ export function ConsinzoMonacoEditor({
       onSave?.();
     });
 
+    // Enforce clipboard shortcut blocks inside Monaco when proctored anti-cheat mode is enabled
+    const guardClipboardKey = (
+      keybinding: number,
+      reason: ClipboardBlockReason,
+      monacoActionId: string
+    ) => {
+      editor.addCommand(keybinding, () => {
+        if (antiCheatRef.current) {
+          onBlockedRef.current?.(reason);
+          return;
+        }
+        editor.trigger("keyboard", monacoActionId, null);
+      });
+    };
+    guardClipboardKey(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyC, "copy", "editor.action.clipboardCopyAction");
+    guardClipboardKey(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyX, "cut", "editor.action.clipboardCutAction");
+    guardClipboardKey(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyV, "paste", "editor.action.clipboardPasteAction");
+    guardClipboardKey(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyV, "paste", "editor.action.clipboardPasteAction");
+    guardClipboardKey(monaco.KeyMod.Shift | monaco.KeyCode.Insert, "paste", "editor.action.clipboardPasteAction");
+
+    // Guard against browser-extension or console DOM value injection bypassing clipboard events
+    editor.onDidChangeModelContent((event) => {
+      if (!antiCheatRef.current || event.isFlush || event.isUndoing || event.isRedoing) {
+        return;
+      }
+      const insertedChars = event.changes.reduce(
+        (sum, c) => sum + c.text.replace(/\s+/g, "").length,
+        0
+      );
+      if (insertedChars > 80) {
+        onBlockedRef.current?.("bulk_insert");
+        queueMicrotask(() => {
+          editor.trigger("anti-cheat", "undo", null);
+        });
+      }
+    });
+
     // Register ambient near-sdk-js declarations so browser TypeScript IntelliSense
     // resolves NEAR imports cleanly without spurious "module not found" markers.
     const tsDefaults = monaco.languages.typescript?.typescriptDefaults;
@@ -189,8 +243,22 @@ export function ConsinzoMonacoEditor({
     monaco.editor.setModelMarkers(model, "consinzo-solc", markers);
   }, [diagnostics, filePath]);
 
+  const blockDomEvent = (reason: ClipboardBlockReason) => (e: React.SyntheticEvent) => {
+    if (!antiCheatMode) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onClipboardBlocked?.(reason);
+  };
+
   return (
-    <div className="h-full w-full overflow-hidden">
+    <div
+      className={`h-full w-full overflow-hidden ${antiCheatMode ? "select-none" : ""}`}
+      onCopyCapture={blockDomEvent("copy")}
+      onCutCapture={blockDomEvent("cut")}
+      onPasteCapture={blockDomEvent("paste")}
+      onDropCapture={blockDomEvent("drop")}
+      onContextMenuCapture={blockDomEvent("contextmenu")}
+    >
       <Editor
         height="100%"
         path={filePath}
@@ -208,6 +276,8 @@ export function ConsinzoMonacoEditor({
           automaticLayout: true,
           tabSize: editorPrefs.tabSize,
           wordWrap: editorPrefs.wordWrap,
+          contextmenu: !antiCheatMode,
+          dropIntoEditor: { enabled: !antiCheatMode },
           renderLineHighlight: "line",
           padding: { top: 12, bottom: 12 },
         }}

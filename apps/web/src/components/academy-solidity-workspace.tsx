@@ -17,6 +17,7 @@ import {
   Layers,
   Lock,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Terminal,
   XCircle,
@@ -861,8 +862,14 @@ export function AcademySolidityWorkspace({
         <div className="space-y-4">
           <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-sm font-semibold text-zinc-950">
-                50-Question Theory Assessment Bank
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-zinc-950">
+                  50-Question Theory Assessment Bank
+                </span>
+                <Badge tone="blue">
+                  <ShieldCheck className="mr-1 h-3 w-3" />
+                  Exam Integrity: Copy/Paste Disabled
+                </Badge>
               </div>
               <p className="text-xs text-zinc-600">
                 20 Easy · 20 Medium · 10 Hard across MCQs, True/False, Fill-in-the-Blanks, Predict
@@ -922,16 +929,32 @@ export function AcademySolidityWorkspace({
                     )}
                   </div>
 
-                  <p className="text-sm font-medium text-zinc-950">{q.prompt}</p>
+                  <p
+                    className="select-none text-sm font-medium text-zinc-950"
+                    onCopyCapture={(e) => e.preventDefault()}
+                    onCutCapture={(e) => e.preventDefault()}
+                    onContextMenuCapture={(e) => e.preventDefault()}
+                  >
+                    {q.prompt}
+                  </p>
 
                   {q.codeSnippet && (
-                    <pre className="overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-950 p-3.5 font-mono text-xs text-zinc-100">
+                    <pre
+                      className="select-none overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-950 p-3.5 font-mono text-xs text-zinc-100"
+                      onCopyCapture={(e) => e.preventDefault()}
+                      onCutCapture={(e) => e.preventDefault()}
+                      onContextMenuCapture={(e) => e.preventDefault()}
+                    >
                       <code>{q.codeSnippet}</code>
                     </pre>
                   )}
 
                   {q.options && q.options.length > 0 ? (
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div
+                      className="grid gap-2 sm:grid-cols-2 select-none"
+                      onCopyCapture={(e) => e.preventDefault()}
+                      onContextMenuCapture={(e) => e.preventDefault()}
+                    >
                       {q.options.map((opt) => {
                         const selected = currentDraft === opt;
                         return (
@@ -959,7 +982,10 @@ export function AcademySolidityWorkspace({
                       onChange={(e) =>
                         setTheoryDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))
                       }
-                      placeholder="Type exact keyword or identifier..."
+                      onPaste={(e) => e.preventDefault()}
+                      onDrop={(e) => e.preventDefault()}
+                      onContextMenu={(e) => e.preventDefault()}
+                      placeholder="Type exact keyword or identifier (paste disabled)..."
                       className="w-full max-w-md rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-blue-600 focus:outline-none"
                     />
                   )}

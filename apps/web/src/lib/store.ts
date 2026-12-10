@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { ExecutionMode, RoleName, SubmissionStatus } from "@consinzo/shared";
+import type { SubmissionCodeFingerprint } from "./contest-integrity";
 import { getServerEnv } from "./env";
 
 export interface StoredUser {
@@ -71,6 +72,11 @@ export interface StoredSubmission {
     column?: number;
     message: string;
   }>;
+  fingerprint?: SubmissionCodeFingerprint;
+  integrityTelemetry?: {
+    blockedClipboardAttempts: number;
+    blockedBulkInsertAttempts: number;
+  };
   createdAt: string;
 }
 
@@ -111,6 +117,42 @@ export interface ContestAnnouncement {
   createdAt: string;
 }
 
+export interface ContestFairPlayConfig {
+  plagiarismCheckEnabled: boolean;
+  similarityThreshold: number;
+  lockSolutionsDuringContest: boolean;
+  blockCopyPaste?: boolean;
+  freezeMinutesBeforeEnd?: number;
+}
+
+export interface StoredContestPlagiarismFlag {
+  id: string;
+  contestSlug: string;
+  challengeSlug: string;
+  userAId: string;
+  userBId: string;
+  submissionAId: string;
+  submissionBId: string;
+  similarityPercent: number;
+  exactNormalizedMatch: boolean;
+  sharedHashes: number;
+  severity: "high" | "critical";
+  status: "pending_review" | "confirmed_plagiarism" | "dismissed_false_positive";
+  reason: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface StoredContestDisqualification {
+  contestSlug: string;
+  userId: string;
+  reason: string;
+  flagId?: string;
+  disqualifiedBy: string;
+  disqualifiedAt: string;
+}
+
 export interface StoredContest {
   slug: string;
   title: string;
@@ -125,6 +167,7 @@ export interface StoredContest {
   eligibility?: string;
   rules?: string;
   scoringMethod?: "points" | "icpc-penalty";
+  fairPlay?: ContestFairPlayConfig;
   announcements?: ContestAnnouncement[];
   startsAt: string;
   endsAt: string;
@@ -156,6 +199,10 @@ export interface StoredContestScore {
   contestSlug: string;
   userId: string;
   totalScore: number;
+  solvedCount?: number;
+  penaltyMinutes?: number;
+  isDisqualified?: boolean;
+  disqualificationReason?: string;
   lastAcceptedAt: string;
 }
 
@@ -331,6 +378,8 @@ export interface LocalDatabase {
   contests: StoredContest[];
   teams: StoredTeam[];
   contestScores: StoredContestScore[];
+  contestPlagiarismFlags: StoredContestPlagiarismFlag[];
+  contestDisqualifications: StoredContestDisqualification[];
   adminAuditLogs: StoredAuditLog[];
   contactMessages: StoredContactMessage[];
   otpChallenges: StoredOtpChallenge[];
@@ -383,6 +432,8 @@ function initialSeedDb(): LocalDatabase {
     contests: [],
     teams: [],
     contestScores: [],
+    contestPlagiarismFlags: [],
+    contestDisqualifications: [],
     adminAuditLogs: [],
     contactMessages: [],
     otpChallenges: [],
@@ -570,6 +621,8 @@ export function readDb(): LocalDatabase {
       contests: (parsed.contests ?? []).filter((c) => !isRetiredDemoContest(c)),
       teams: parsed.teams ?? [],
       contestScores: parsed.contestScores ?? [],
+      contestPlagiarismFlags: parsed.contestPlagiarismFlags ?? [],
+      contestDisqualifications: parsed.contestDisqualifications ?? [],
       follows: parsed.follows ?? [],
       reactions: parsed.reactions ?? [],
       academyProgress: parsed.academyProgress ?? [],

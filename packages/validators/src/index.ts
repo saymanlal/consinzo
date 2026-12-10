@@ -27,6 +27,12 @@ export const SnapshotSubmissionSchema = z.object({
     )
     .min(1)
     .max(FREE_TIER_LIMITS.MAX_FILES_PER_SNAPSHOT),
+  integrityTelemetry: z
+    .object({
+      blockedClipboardAttempts: z.number().int().min(0).max(10000).default(0),
+      blockedBulkInsertAttempts: z.number().int().min(0).max(10000).default(0),
+    })
+    .optional(),
 });
 
 export function validateProjectSnapshot(files: ProjectFile[]): {

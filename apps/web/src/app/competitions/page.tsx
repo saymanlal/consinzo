@@ -3,8 +3,16 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, Medal, Plus, Trophy, Users } from "lucide-react";
+import { Calendar, Lock, Medal, Plus, ShieldCheck, Trophy, Users } from "lucide-react";
 import { Badge, Button, Card, Input } from "@consinzo/ui";
+
+interface FairPlayMeta {
+  plagiarismCheckEnabled: boolean;
+  similarityThreshold: number;
+  lockSolutionsDuringContest: boolean;
+  blockCopyPaste?: boolean;
+  freezeMinutesBeforeEnd?: number;
+}
 
 interface Contest {
   slug: string;
@@ -12,6 +20,12 @@ interface Contest {
   description: string;
   contestType: string;
   visibility: string;
+  status?: string;
+  scoringMethod?: "points" | "icpc-penalty";
+  minTeamSize?: number;
+  maxTeamSize?: number;
+  rules?: string;
+  fairPlay?: FairPlayMeta;
   startsAt: string;
   endsAt: string;
   challengeSlugs: string[];
@@ -20,6 +34,7 @@ interface Contest {
 
 interface ContestDetails {
   contest: Contest;
+  plagiarismAlertCount?: number;
   teams: Array<{
     id: string;
     name: string;
@@ -30,6 +45,9 @@ interface ContestDetails {
     username: string;
     displayName: string;
     totalScore: number;
+    solvedCount?: number;
+    penaltyMinutes?: number;
+    disqualified?: boolean;
     lastAcceptedAt: string;
   }>;
 }
@@ -183,10 +201,14 @@ export default function CompetitionsPage() {
                 className={`p-5 space-y-4 ${isSelected ? "border-blue-600 ring-1 ring-blue-600/20" : ""}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={statusTone}>{statusLabel}</Badge>
                     <Badge tone="blue">{c.contestType}</Badge>
                     <Badge tone="neutral">{c.visibility}</Badge>
+                    <Badge tone="green">
+                      <ShieldCheck className="mr-1 h-3 w-3" />
+                      Anti-Plagiarism ≥{c.fairPlay?.similarityThreshold ?? 78}%
+                    </Badge>
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
                     <Users className="h-3.5 w-3.5" />
@@ -197,6 +219,29 @@ export default function CompetitionsPage() {
                 <div>
                   <h3 className="text-lg font-semibold text-zinc-950">{c.title}</h3>
                   <p className="mt-1 text-xs text-zinc-600">{c.description}</p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 text-[11px] font-mono text-zinc-600">
+                  <span className="rounded bg-zinc-100 px-2 py-0.5">
+                    {c.scoringMethod === "icpc-penalty" ? "ICPC Penalty Tiebreak" : "Cumulative Points"}
+                  </span>
+                  <span className="rounded bg-zinc-100 px-2 py-0.5">
+                    Max {c.maxTeamSize ?? 4} / team (best-per-challenge)
+                  </span>
+                  <span className="rounded bg-zinc-100 px-2 py-0.5">
+                    Window-isolated scoring
+                  </span>
+                  {(c.fairPlay?.lockSolutionsDuringContest ?? true) && (
+                    <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
+                      <Lock className="h-3 w-3" />
+                      Solutions locked live
+                    </span>
+                  )}
+                  {(c.fairPlay?.blockCopyPaste ?? true) && (
+                    <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
+                      Copy/Paste disabled
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -244,10 +289,24 @@ export default function CompetitionsPage() {
                     {detailsData.contest.title} — Teams &amp; Standings
                   </h3>
                   <p className="text-xs text-zinc-500">
-                    Create or join a team and track live contest scores.
+                    Fair-play protected: max {detailsData.contest.maxTeamSize ?? 4} per team, one team
+                    per entrant, best-per-challenge team scoring, and automated plagiarism screening.
                   </p>
                 </div>
+                <Badge tone={(detailsData.plagiarismAlertCount ?? 0) > 0 ? "amber" : "green"}>
+                  <ShieldCheck className="mr-1 h-3 w-3" />
+                  {(detailsData.plagiarismAlertCount ?? 0) > 0
+                    ? `${detailsData.plagiarismAlertCount} integrity review(s)`
+                    : "Integrity checks clear"}
+                </Badge>
               </div>
+
+              {detailsData.contest.rules && (
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-700">
+                  <span className="font-semibold text-zinc-900">Fair-Play Rules: </span>
+                  {detailsData.contest.rules}
+                </div>
+              )}
 
               <form onSubmit={createTeam} className="flex flex-wrap gap-2">
                 <Input
@@ -270,27 +329,41 @@ export default function CompetitionsPage() {
                   {detailsData.teams.length === 0 ? (
                     <p className="text-xs text-zinc-500">No teams formed yet.</p>
                   ) : (
-                    detailsData.teams.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex items-center justify-between rounded border border-zinc-200 p-2.5 text-xs"
-                      >
-                        <div>
-                          <div className="font-semibold text-zinc-900">{t.name}</div>
-                          <div className="font-mono text-[11px] text-zinc-500">
-                            {t.members.map((m) => `@${m.username}`).join(", ")}
+                    detailsData.teams.map((t) => {
+                      const cap = detailsData.contest.maxTeamSize ?? 4;
+                      const isFull = t.members.length >= cap;
+                      return (
+                        <div
+                          key={t.id}
+                          className="flex items-center justify-between rounded border border-zinc-200 p-2.5 text-xs"
+                        >
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-zinc-900">{t.name}</span>
+                              <span className="font-mono text-[10px] text-zinc-500">
+                                {t.members.length}/{cap}
+                              </span>
+                            </div>
+                            <div className="font-mono text-[11px] text-zinc-500">
+                              {t.members.map((m) => `@${m.username}`).join(", ")}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-semibold text-zinc-900">
+                              {t.teamScore ?? 0} pts
+                            </span>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={isFull}
+                              onClick={() => joinTeam(t.id)}
+                            >
+                              {isFull ? "Full" : "Join"}
+                            </Button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-zinc-900">
-                            {t.teamScore ?? 0} pts
-                          </span>
-                          <Button size="sm" variant="outline" onClick={() => joinTeam(t.id)}>
-                            Join
-                          </Button>
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
 
@@ -306,16 +379,26 @@ export default function CompetitionsPage() {
                     detailsData.standings.map((s, idx) => (
                       <div
                         key={s.username}
-                        className="flex items-center justify-between rounded border border-zinc-200 px-3 py-2 text-xs"
+                        className={`flex items-center justify-between rounded border px-3 py-2 text-xs ${
+                          s.disqualified ? "border-red-200 bg-red-50/50" : "border-zinc-200"
+                        }`}
                       >
-                        <span className="font-mono">
-                          #{idx + 1}{" "}
+                        <span className="font-mono flex items-center gap-2">
+                          <span>{s.disqualified ? "DQ" : `#${idx + 1}`}</span>
                           <Link href={`/u/${s.username}`} className="hover:underline text-zinc-900">
                             @{s.username}
                           </Link>
+                          {s.disqualified && (
+                            <Badge tone="red">Disqualified</Badge>
+                          )}
                         </span>
-                        <span className="font-mono font-semibold text-zinc-950">
-                          {s.totalScore} pts
+                        <span className="font-mono text-right">
+                          <span className="font-semibold text-zinc-950">{s.totalScore} pts</span>
+                          {detailsData.contest.scoringMethod === "icpc-penalty" && !s.disqualified && (
+                            <span className="ml-2 text-[10px] text-zinc-500">
+                              {s.solvedCount ?? 0} solved · {s.penaltyMinutes ?? 0}m
+                            </span>
+                          )}
                         </span>
                       </div>
                     ))

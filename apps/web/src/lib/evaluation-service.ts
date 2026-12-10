@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { calculateScore, type TestCaseOutcome } from "@consinzo/scoring";
+import { buildSubmissionFingerprint } from "./contest-integrity";
 import { getEcosystemRunner } from "./runner-dispatch";
 import { ConsinzoError, type ExecutionMode, type ProjectFile } from "@consinzo/shared";
 import { validateProjectSnapshot } from "@consinzo/validators";
@@ -15,6 +16,10 @@ export async function executeAndScoreSubmission(input: {
   challengeSlug: string;
   mode: ExecutionMode;
   files: ProjectFile[];
+  integrityTelemetry?: {
+    blockedClipboardAttempts: number;
+    blockedBulkInsertAttempts: number;
+  };
 }): Promise<StoredSubmission> {
   const env = getServerEnv();
   if (input.mode === "remote-actions" && !env.enableRemoteActionsEval) {
@@ -35,6 +40,7 @@ export async function executeAndScoreSubmission(input: {
 
   // Security: Strip user-submitted test/ files and enforce authoritative evaluation/public tests
   const userSrcFiles = sanitizedFiles.filter((f) => f.path.startsWith("src/"));
+  const fingerprint = buildSubmissionFingerprint(userSrcFiles, challenge.starterFiles);
   const authoritativePublicTests = challenge.publicTests.map((t) => ({
     path: t.path,
     content: t.content,
@@ -111,6 +117,8 @@ export async function executeAndScoreSubmission(input: {
       column: d.column,
       message: d.message,
     })),
+    fingerprint,
+    integrityTelemetry: input.integrityTelemetry,
     createdAt: new Date().toISOString(),
   };
 
