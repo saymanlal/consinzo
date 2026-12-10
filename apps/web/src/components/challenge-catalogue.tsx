@@ -7,15 +7,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Bookmark,
+  CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Circle,
   CircleDashed,
   Search,
   Shield,
   Shuffle,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { CHALLENGE_CATEGORIES } from "@consinzo/shared";
@@ -23,6 +28,12 @@ import { ECOSYSTEM_REGISTRY } from "@consinzo/ecosystem-registry";
 import { Card, Input } from "@consinzo/ui";
 
 import { DifficultyBadge } from "@/components/difficulty-badge";
+import {
+  SolveDeckLeftRail,
+  SolveDeckRightRail,
+  type KindFilter,
+  type StatusFilter,
+} from "@/components/solvedeck-sidebars";
 import {
   DIFFICULTY_META,
   DIFFICULTY_TIERS,
@@ -56,22 +67,14 @@ const PAGE_SIZES = [25, 50, 100] as const;
 
 type SortKey = "number" | "title" | "difficulty" | "points";
 type SortDir = "asc" | "desc";
-type KindFilter = "all" | "problem-solving" | "engineering" | "security" | "multi-language";
-type StatusFilter = "all" | "todo" | "attempted" | "solved" | "saved";
 
 const SELECT =
-  "h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-xs text-zinc-800 focus:border-slate-900 focus:outline-none";
+  "h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-slate-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 const ECOSYSTEM_ORDER = new Map<string, number>(ECOSYSTEM_REGISTRY.map((eco, i) => [eco.id, i]));
 
 /**
  * The list's own order, which also gives every problem its number.
- *
- * Easiest level first. Inside a level the problem-solving basics come first (shortest
- * first), because you learn a language before you build on a blockchain with it. The rest
- * of the level takes one challenge from each blockchain in turn, so the top of the list is
- * not all from the largest blockchain. With `mixEcosystems` off (a blockchain is already
- * chosen) the rest is simply A to Z.
  */
 export function ladderOrder(list: readonly CatalogueItem[], mixEcosystems: boolean): CatalogueItem[] {
   const out: CatalogueItem[] = [];
@@ -120,15 +123,18 @@ export function ladderOrder(list: readonly CatalogueItem[], mixEcosystems: boole
 }
 
 interface MeState {
-  user?: { id: string } | null;
+  user?: { id: string; totalPoints?: number } | null;
   bookmarks?: string[];
   unlocks?: Array<{ challengeSlug: string; passed: boolean }>;
+  streak?: { currentDays: number; longestDays: number };
 }
 
 export function ChallengeCatalogueClient({
   initialChallenges,
+  serverDateIso = "2026-12-11",
 }: {
   initialChallenges: CatalogueItem[];
+  serverDateIso?: string;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -141,7 +147,8 @@ export function ChallengeCatalogueClient({
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<SortKey>("number");
   const [dir, setDir] = useState<SortDir>("asc");
-  // The page belongs to one set of filters: when they change, the list starts at page 1 again.
+  const [showAllTopics, setShowAllTopics] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [pageState, setPageState] = useState<{ sig: string | null; n: number }>({ sig: null, n: 1 });
   const [pageSize, setPageSize] = useState<number>(50);
   const [hydrated, setHydrated] = useState(false);
@@ -162,7 +169,6 @@ export function ChallengeCatalogueClient({
     const st = params.get("status");
     if (st === "todo" || st === "attempted" || st === "solved" || st === "saved") setStatus(st);
     const so = params.get("sort");
-    // "easiest", "hardest" and "points" are the names older links used.
     if (so === "title") setSort("title");
     else if (so === "difficulty" || so === "easiest") setSort("difficulty");
     else if (so === "hardest") {
@@ -190,17 +196,13 @@ export function ChallengeCatalogueClient({
     () => new Map<string, string>(ECOSYSTEM_REGISTRY.map((eco) => [eco.id, eco.name])),
     []
   );
-  const usedCategories = useMemo(
-    () => new Set(initialChallenges.map((c) => c.category)),
-    [initialChallenges]
-  );
 
-  /** Every problem's number: its place in the full list's own order. Never depends on filters. */
+  const orderedFull = useMemo(() => ladderOrder(initialChallenges, true), [initialChallenges]);
   const numberOf = useMemo(() => {
     const map = new Map<string, number>();
-    ladderOrder(initialChallenges, true).forEach((c, i) => map.set(c.slug, i + 1));
+    orderedFull.forEach((c, i) => map.set(c.slug, i + 1));
     return map;
-  }, [initialChallenges]);
+  }, [orderedFull]);
 
   const { data: meData } = useQuery<MeState>({
     queryKey: ["auth-me"],
@@ -217,6 +219,31 @@ export function ChallengeCatalogueClient({
     () => new Set((meData?.unlocks ?? []).filter((u) => !u.passed).map((u) => u.challengeSlug)),
     [meData?.unlocks]
   );
+
+  // Category chips with live total counts matching the top horizontal tag bar in LeetCode
+  const categoryStats = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of initialChallenges) {
+      counts.set(c.category, (counts.get(c.category) ?? 0) + 1);
+    }
+    return CHALLENGE_CATEGORIES.filter((cat) => (counts.get(cat.id) ?? 0) > 0)
+      .map((cat) => ({ id: cat.id, label: cat.label, count: counts.get(cat.id) ?? 0 }))
+      .sort((a, b) => b.count - a.count);
+  }, [initialChallenges]);
+
+  const ecosystemMetrics = useMemo(() => {
+    const counts = new Map<string, { total: number; solved: number }>();
+    for (const c of initialChallenges) {
+      const prev = counts.get(c.ecosystem) ?? { total: 0, solved: 0 };
+      prev.total += 1;
+      if (passedSlugs.has(c.slug)) prev.solved += 1;
+      counts.set(c.ecosystem, prev);
+    }
+    return ECOSYSTEM_REGISTRY.filter((eco) => usedEcosystems.has(eco.id)).map((eco) => {
+      const m = counts.get(eco.id) ?? { total: 0, solved: 0 };
+      return { id: eco.id, name: eco.name, count: m.total, solvedCount: m.solved };
+    });
+  }, [initialChallenges, passedSlugs, usedEcosystems]);
 
   // Everything except the level filter, so each level chip can show how many it would match.
   const matchesOtherFilters = useMemo(() => {
@@ -288,7 +315,6 @@ export function ChallengeCatalogueClient({
   }, [matchesOtherFilters, difficulty, sort, dir, numberOf]);
 
   const filterSig = [query, ecosystem, difficulty, category, language, kind, status, sort, dir, pageSize].join("|");
-  // A page number read from the URL is tied to the filters that came with it.
   useEffect(() => {
     if (hydrated && pageState.sig === null) setPageState((prev) => ({ sig: filterSig, n: prev.n }));
   }, [hydrated, pageState.sig, filterSig]);
@@ -320,6 +346,22 @@ export function ChallengeCatalogueClient({
     () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [filtered, currentPage, pageSize]
   );
+
+  // Deterministic Daily Highlight Pick seeded cleanly from UTC date
+  const dailyChallenge = useMemo(() => {
+    if (orderedFull.length === 0) return undefined;
+    const daySeed = Number(serverDateIso.replace(/-/g, "")) || 20261211;
+    const picked = orderedFull[daySeed % orderedFull.length]!;
+    return {
+      slug: picked.slug,
+      title: picked.title,
+      difficulty: picked.difficulty,
+      number: numberOf.get(picked.slug) ?? 1,
+      ecosystem: picked.ecosystem,
+      language: picked.language,
+      max_points: picked.max_points,
+    };
+  }, [orderedFull, serverDateIso, numberOf]);
 
   const activeFilterCount =
     Number(Boolean(query.trim())) +
@@ -370,33 +412,21 @@ export function ChallengeCatalogueClient({
     }
   }
 
-  // Progress per level over the whole list, for the signed-in solver.
-  const progress = useMemo(() => {
-    return DIFFICULTY_TIERS.map((tier) => {
-      const inTier = initialChallenges.filter((c) => normalizeDifficulty(c.difficulty) === tier);
-      return {
-        tier,
-        total: inTier.length,
-        solved: inTier.filter((c) => passedSlugs.has(c.slug)).length,
-      };
-    }).filter((p) => p.total > 0);
-  }, [initialChallenges, passedSlugs]);
-
   const basicsCount = useMemo(
     () => initialChallenges.filter(isProblemSolving).length,
     [initialChallenges]
   );
+  const securityCount = useMemo(
+    () => initialChallenges.filter((c) => c.is_security_mission).length,
+    [initialChallenges]
+  );
 
-  const KIND_TABS: Array<{ id: KindFilter; label: string; hint: string }> = [
-    { id: "all", label: "All problems", hint: "Everything in SolveDeck" },
-    {
-      id: "problem-solving",
-      label: `Problem solving basics (${basicsCount})`,
-      hint: "Pure logic problems to learn the language first. No blockchain knowledge needed.",
-    },
-    { id: "engineering", label: "Smart contracts", hint: "Build real contracts" },
-    { id: "security", label: "Security missions", hint: "Find and fix vulnerabilities" },
-    { id: "multi-language", label: "Multi-language", hint: "The same problem in several languages" },
+  const TOPIC_PILLS: Array<{ id: KindFilter; label: string }> = [
+    { id: "all", label: "All Topics" },
+    { id: "problem-solving", label: `Logic Basics (${basicsCount})` },
+    { id: "engineering", label: "Smart Contracts" },
+    { id: "security", label: `Security (${securityCount})` },
+    { id: "multi-language", label: "Multi-Language" },
   ];
 
   function SortHeader({ label, column, className }: { label: string; column: SortKey; className?: string }) {
@@ -410,7 +440,7 @@ export function ChallengeCatalogueClient({
         <button
           type="button"
           onClick={() => sortBy(column)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded font-semibold uppercase tracking-wider hover:text-zinc-900"
+          className="inline-flex cursor-pointer items-center gap-1 rounded font-semibold uppercase tracking-wider hover:text-zinc-900 dark:hover:text-white"
         >
           {label}
           {active ? (
@@ -425,413 +455,550 @@ export function ChallengeCatalogueClient({
     );
   }
 
+  const visibleCategories = showAllTopics ? categoryStats : categoryStats.slice(0, 6);
   const firstShown = filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const lastShown = Math.min(currentPage * pageSize, filtered.length);
+  const dayOfMonth = Number(serverDateIso.split("-")[2] || 1);
 
   return (
-    <div className="space-y-4">
-      {signedIn && (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 sm:px-5">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Solved
-            </div>
-            <div className="font-mono text-xl font-semibold text-zinc-900">
-              {passedSlugs.size}
-              <span className="text-sm font-normal text-zinc-500"> / {initialChallenges.length}</span>
-            </div>
-          </div>
-          <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-2">
-            {progress.map((p) => {
-              const meta = DIFFICULTY_META[p.tier];
-              const pct = p.total > 0 ? Math.round((p.solved / p.total) * 100) : 0;
-              return (
-                <div key={p.tier} className="min-w-[110px] flex-1">
-                  <div className="flex items-center justify-between text-[11px] text-zinc-600">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className={`h-2 w-2 rounded-full ${meta.dot}`} aria-hidden />
-                      {meta.label}
-                    </span>
-                    <span className="font-mono">
-                      {p.solved}/{p.total}
-                    </span>
-                  </div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100">
-                    <div className={`h-full rounded-full ${meta.dot}`} style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div role="tablist" aria-label="Problem type" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {KIND_TABS.map((tab) => {
-          const active = kind === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              title={tab.hint}
-              onClick={() => setKind(tab.id)}
-              className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                active
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+    <div className="grid gap-5 lg:grid-cols-[216px_minmax(0,1fr)_272px] xl:grid-cols-[228px_minmax(0,1fr)_288px] items-start">
+      {/* LEFT RAIL (Sticky on desktop, stacks below on narrow screens) */}
+      <div className="order-2 lg:order-1 lg:sticky lg:top-20">
+        <SolveDeckLeftRail
+          kind={kind}
+          status={status}
+          signedIn={signedIn}
+          solvedCount={passedSlugs.size}
+          totalCount={initialChallenges.length}
+          basicsCount={basicsCount}
+          securityCount={securityCount}
+          savedCount={bookmarked.size}
+          currentStreakDays={meData?.streak?.currentDays ?? 0}
+          totalPoints={meData?.user?.totalPoints ?? 0}
+          onSelectView={(nextKind, nextStatus) => {
+            setKind(nextKind);
+            if (nextStatus !== undefined) setStatus(nextStatus);
+          }}
+        />
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by number, name or topic, for example 12, vault, array…"
-              aria-label="Search problems"
-              className="h-9 pl-9 text-sm"
-            />
-          </div>
-
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as StatusFilter)}
-            aria-label="Status"
-            className={SELECT}
-          >
-            <option value="all">Status: any</option>
-            <option value="todo">To do</option>
-            <option value="attempted">Attempted</option>
-            <option value="solved">Solved</option>
-            <option value="saved">Saved</option>
-          </select>
-
-          <select
-            value={ecosystem}
-            onChange={(e) => setEcosystem(e.target.value)}
-            aria-label="Blockchain"
-            className={SELECT}
-          >
-            <option value="all">All blockchains</option>
-            {ECOSYSTEM_REGISTRY.filter((eco) => usedEcosystems.has(eco.id)).map((eco) => (
-              <option key={eco.id} value={eco.id}>
-                {eco.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            aria-label="Language"
-            className={SELECT}
-          >
-            <option value="all">All languages</option>
-            {languages.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            aria-label="Topic"
-            className={SELECT}
-          >
-            <option value="all">All topics</option>
-            {CHALLENGE_CATEGORIES.filter((cat) => usedCategories.has(cat.id)).map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.label}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={pickRandom}
-            disabled={filtered.length === 0}
-            title="Open a random unsolved problem from this list"
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-            Pick one
-          </button>
-        </div>
-
-        <div role="group" aria-label="Difficulty" className="-mx-1 flex gap-2 overflow-x-auto px-1">
-          <button
-            type="button"
-            aria-pressed={difficulty === "all"}
-            onClick={() => setDifficulty("all")}
-            className={`shrink-0 cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              difficulty === "all"
-                ? "border-slate-900 bg-slate-900 text-white"
-                : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
-            }`}
-          >
-            All levels
-            <span className="ml-1.5 font-mono opacity-70">{matchesOtherFilters.length}</span>
-          </button>
-          {DIFFICULTY_TIERS.map((tier) => {
-            const meta = DIFFICULTY_META[tier];
-            const active = difficulty === tier;
+      {/* CENTER WORKBENCH: Topic Counts -> Kind/Language Pills -> Toolbar -> Difficulty -> Problems Table */}
+      <section aria-label="Problem set" className="order-1 min-w-0 space-y-4 lg:order-2">
+        {/* Top Tag Count Bar (like LeetCode's Array 2281 · String 901 ... Expand) */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+          {visibleCategories.map((cat) => {
+            const active = category === cat.id;
             return (
               <button
-                key={tier}
+                key={cat.id}
                 type="button"
-                aria-pressed={active}
-                title={meta.blurb}
-                onClick={() => setDifficulty(active ? "all" : tier)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                onClick={() => setCategory(active ? "all" : cat.id)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-0.5 transition-colors ${
                   active
-                    ? `${meta.light} ring-2 ring-slate-900/80`
-                    : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+                    ? "bg-slate-900 font-semibold text-white dark:bg-cyan-500/20 dark:text-cyan-200"
+                    : "text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
                 }`}
               >
-                <span className={`h-2 w-2 rounded-full ${meta.dot}`} aria-hidden />
-                {meta.label}
-                <span className="font-mono opacity-60">{tierCounts[tier]}</span>
+                <span>{cat.label}</span>
+                <span className="rounded-full bg-zinc-200/80 px-1.5 py-px font-mono text-[10px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                  {cat.count}
+                </span>
+              </button>
+            );
+          })}
+          {categoryStats.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setShowAllTopics((prev) => !prev)}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+            >
+              {showAllTopics ? (
+                <>
+                  Collapse <ChevronUp className="h-3.5 w-3.5" />
+                </>
+              ) : (
+                <>
+                  Expand <ChevronDown className="h-3.5 w-3.5" />
+                </>
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* Horizontal Pill Bar (All Topics, Basics, Smart Contracts, Security, plus Language quick chips) */}
+        <div role="tablist" aria-label="Problem type" className="flex gap-2 overflow-x-auto pb-1">
+          {TOPIC_PILLS.map((tab) => {
+            const active = kind === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setKind(tab.id)}
+                className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+          {languages.slice(0, 4).map((lang) => {
+            const active = language === lang;
+            return (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => setLanguage(active ? "all" : lang)}
+                className={`shrink-0 cursor-pointer rounded-full border px-3 py-1.5 font-mono text-xs transition-colors ${
+                  active
+                    ? "border-blue-600 bg-blue-600 text-white dark:border-cyan-400 dark:bg-cyan-500/20 dark:text-cyan-200"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                }`}
+              >
+                {lang}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
-          <p aria-live="polite">
-            <span className="font-semibold text-zinc-900">{filtered.length}</span> of{" "}
-            {initialChallenges.length} problems
-            {!signedIn && meData !== undefined && (
-              <span className="ml-2">
-                ·{" "}
-                <Link href="/auth" className="font-medium text-blue-700 hover:underline">
-                  Sign in
-                </Link>{" "}
-                to track what you solved
+        {/* Sleek Search, Sort, Filter Drawer & Live Progress Toolbar */}
+        <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search questions by #, title, tag…"
+                aria-label="Search problems"
+                className="h-8 rounded-full pl-8 text-xs"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => sortBy(sort)}
+              title="Toggle sort direction"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5" />
+              <span className="capitalize">{sort}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((o) => !o)}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                filtersOpen || activeFilterCount > 0
+                  ? "border-slate-900 bg-slate-900 text-white dark:border-cyan-400/50 dark:bg-cyan-500/15 dark:text-cyan-200"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="rounded-full bg-white/20 px-1.5 font-mono text-[10px]">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+
+            <div className="ml-auto flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                {passedSlugs.size}/{initialChallenges.length} Solved
               </span>
-            )}
-          </p>
-          {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={pickRandom}
+                disabled={filtered.length === 0}
+                title="Pick a random unsolved challenge"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Expandable Detailed Filters (Status, Blockchain, Language, Difficulty) */}
+          {(filtersOpen || activeFilterCount > 0) && (
+            <div className="space-y-2.5 border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
+              <div className="grid gap-2 sm:grid-cols-4">
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as StatusFilter)}
+                  aria-label="Status"
+                  className={SELECT}
+                >
+                  <option value="all">Status: All</option>
+                  <option value="todo">To do</option>
+                  <option value="attempted">Attempted</option>
+                  <option value="solved">Solved</option>
+                  <option value="saved">Saved</option>
+                </select>
+
+                <select
+                  value={ecosystem}
+                  onChange={(e) => setEcosystem(e.target.value)}
+                  aria-label="Blockchain"
+                  className={SELECT}
+                >
+                  <option value="all">All blockchains</option>
+                  {ECOSYSTEM_REGISTRY.filter((eco) => usedEcosystems.has(eco.id)).map((eco) => (
+                    <option key={eco.id} value={eco.id}>
+                      {eco.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  aria-label="Language"
+                  className={SELECT}
+                >
+                  <option value="all">All languages</option>
+                  {languages.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  aria-label="Topic"
+                  className={SELECT}
+                >
+                  <option value="all">All topics</option>
+                  {CHALLENGE_CATEGORIES.filter((cat) =>
+                    categoryStats.some((s) => s.id === cat.id)
+                  ).map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div role="group" aria-label="Difficulty" className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={difficulty === "all"}
+                  onClick={() => setDifficulty("all")}
+                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                    difficulty === "all"
+                      ? "border-slate-900 bg-slate-900 text-white dark:bg-white dark:text-zinc-950"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  }`}
+                >
+                  All ({matchesOtherFilters.length})
+                </button>
+                {DIFFICULTY_TIERS.map((tier) => {
+                  const meta = DIFFICULTY_META[tier];
+                  const active = difficulty === tier;
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setDifficulty(active ? "all" : tier)}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                        active
+                          ? `${meta.light} ring-1 ring-slate-900`
+                          : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                      }`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden />
+                      {meta.label}
+                      <span className="font-mono opacity-60">{tierCounts[tier]}</span>
+                    </button>
+                  );
+                })}
+
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline dark:text-cyan-300"
+                  >
+                    <X className="h-3 w-3" />
+                    Reset filters
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Centered Problems List */}
+        {filtered.length === 0 ? (
+          <Card className="p-10 text-center">
+            <p className="text-sm font-medium text-zinc-900 dark:text-white">
+              No matching problems
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Try adjusting your filters or clearing search keywords.
+            </p>
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex cursor-pointer items-center gap-1 rounded font-medium text-blue-700 hover:underline"
+              className="mt-4 cursor-pointer rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
             >
-              <X className="h-3 w-3" />
-              Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}
+              Clear filters
             </button>
-          )}
-        </div>
-      </div>
-
-      {filtered.length === 0 ? (
-        <Card className="p-10 text-center">
-          <p className="text-sm font-medium text-zinc-900">No matching problems</p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Nothing fits these filters yet. Try another level or clear the filters.
-          </p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-4 cursor-pointer rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-          >
-            Clear filters
-          </button>
-        </Card>
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-zinc-200 text-[11px] text-zinc-500">
-              <tr>
-                <th scope="col" className="w-12 py-2.5 pl-4 pr-2 font-semibold uppercase tracking-wider">
-                  <span className="sr-only">Status</span>
-                </th>
-                <SortHeader label="#" column="number" className="hidden w-14 px-2 py-2.5 sm:table-cell" />
-                <SortHeader label="Title" column="title" className="px-2 py-2.5" />
-                <th scope="col" className="hidden px-2 py-2.5 font-semibold uppercase tracking-wider md:table-cell">
-                  Blockchain
-                </th>
-                <th scope="col" className="hidden px-2 py-2.5 font-semibold uppercase tracking-wider lg:table-cell">
-                  Language
-                </th>
-                <SortHeader label="Difficulty" column="difficulty" className="hidden px-2 py-2.5 sm:table-cell" />
-                <SortHeader label="Points" column="points" className="hidden px-2 py-2.5 text-right sm:table-cell" />
-                <th scope="col" className="w-28 py-2.5 pl-2 pr-4 text-right font-semibold uppercase tracking-wider">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((c) => {
-                const passed = passedSlugs.has(c.slug);
-                const attempted = !passed && attemptedSlugs.has(c.slug);
-                const saved = bookmarked.has(c.slug);
-                const basics = isProblemSolving(c);
-                return (
-                  <tr
-                    key={c.slug}
-className="border-b border-zinc-100 last:border-b-0 hover:bg-zinc-50"
-                  >
-                    <td className="py-2.5 pl-4 pr-2">
-                      {passed ? (
-                        <span title="Solved">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-label="Solved" />
-                        </span>
-                      ) : attempted ? (
-                        <span title="Attempted">
-                          <CircleDashed className="h-4 w-4 text-amber-500" aria-label="Attempted" />
-                        </span>
-                      ) : (
-                        <Circle className="h-4 w-4 text-zinc-300" aria-label="Not started" />
-                      )}
+          </Card>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead className="border-b border-zinc-200 text-[11px] text-zinc-500 dark:border-zinc-800">
+                <tr>
+                  <th scope="col" className="w-10 py-2.5 pl-4 pr-1 font-semibold uppercase">
+                    <span className="sr-only">Status</span>
+                  </th>
+                  <SortHeader label="#" column="number" className="hidden w-12 px-2 py-2.5 sm:table-cell" />
+                  <SortHeader label="Title" column="title" className="px-2 py-2.5" />
+                  <th scope="col" className="hidden px-2 py-2.5 font-semibold uppercase tracking-wider xl:table-cell">
+                    Chain
+                  </th>
+                  <th scope="col" className="hidden px-2 py-2.5 font-semibold uppercase tracking-wider md:table-cell">
+                    Lang
+                  </th>
+                  <SortHeader label="Difficulty" column="difficulty" className="hidden px-2 py-2.5 sm:table-cell" />
+                  <SortHeader label="Pts" column="points" className="hidden px-2 py-2.5 text-right sm:table-cell" />
+                  <th scope="col" className="w-24 py-2.5 pl-2 pr-4 text-right font-semibold uppercase">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* Highlighted Daily Problem Row at top when on unfiltered page 1 */}
+                {dailyChallenge && activeFilterCount === 0 && currentPage === 1 && (
+                  <tr className="border-b border-zinc-200 bg-blue-50/50 dark:border-zinc-800 dark:bg-cyan-500/10">
+                    <td className="py-2.5 pl-4 pr-1">
+                      <CalendarDays className="h-4 w-4 text-blue-600 dark:text-cyan-300" aria-label="Daily highlight" />
                     </td>
-                    <td className="hidden px-2 py-2.5 font-mono text-xs text-zinc-500 sm:table-cell">
-                      {numberOf.get(c.slug)}
+                    <td className="hidden px-2 py-2.5 font-mono text-xs text-blue-700 dark:text-cyan-300 sm:table-cell">
+                      {dailyChallenge.number}
                     </td>
                     <td className="w-full max-w-0 px-2 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Link
-                          href={`/challenges/${c.slug}`}
-                          title={c.description}
-                          className="truncate font-medium text-zinc-900 hover:text-blue-700 hover:underline"
-                        >
-                          <span className="font-mono text-xs font-normal text-zinc-500 sm:hidden">
-                            {numberOf.get(c.slug)}.{" "}
+                      <Link
+                        href={`/challenges/${dailyChallenge.slug}`}
+                        className="flex min-w-0 items-center gap-2 font-medium text-zinc-950 hover:text-blue-700 hover:underline dark:text-white dark:hover:text-cyan-300"
+                      >
+                        <span className="truncate">
+                          <span className="font-mono text-xs font-normal text-blue-600 dark:text-cyan-300 sm:hidden">
+                            {dailyChallenge.number}.{" "}
                           </span>
-                          {c.title}
-                        </Link>
-                        {c.is_security_mission && (
-                          <span title="Security mission" className="shrink-0">
-                            <Shield className="h-3.5 w-3.5 text-rose-500" aria-label="Security mission" />
-                          </span>
-                        )}
-                        {basics && (
-                          <span className="hidden shrink-0 rounded border border-zinc-300 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-zinc-600 sm:inline">
-                            Basics
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 flex min-w-0 items-center gap-2 md:hidden">
-                        <span className="sm:hidden">
-                          <DifficultyBadge difficulty={c.difficulty} />
+                          {dailyChallenge.title}
                         </span>
-                        <span className="truncate font-mono text-[11px] text-zinc-500">
-                          {ecosystemShort.get(c.ecosystem) ?? c.ecosystem} · {c.language}
+                        <span className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-blue-800 dark:bg-cyan-400/20 dark:text-cyan-200">
+                          Daily
                         </span>
-                      </div>
+                      </Link>
                     </td>
-                    <td className="hidden whitespace-nowrap px-2 py-2.5 text-xs text-zinc-600 md:table-cell">
-                      {ecosystemShort.get(c.ecosystem) ?? c.ecosystem}
+                    <td className="hidden whitespace-nowrap px-2 py-2.5 text-xs text-zinc-600 dark:text-zinc-300 xl:table-cell">
+                      {ecosystemShort.get(dailyChallenge.ecosystem) ?? dailyChallenge.ecosystem}
                     </td>
-                    <td className="hidden whitespace-nowrap px-2 py-2.5 font-mono text-xs text-zinc-600 lg:table-cell">
-                      {c.language}
+                    <td className="hidden whitespace-nowrap px-2 py-2.5 font-mono text-xs text-zinc-600 dark:text-zinc-300 md:table-cell">
+                      {dailyChallenge.language}
                     </td>
                     <td className="hidden whitespace-nowrap px-2 py-2.5 sm:table-cell">
-                      <DifficultyBadge difficulty={c.difficulty} />
+                      <DifficultyBadge difficulty={dailyChallenge.difficulty} />
                     </td>
-                    <td className="hidden whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs text-zinc-600 sm:table-cell">
-                      {c.max_points}
+                    <td className="hidden whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs text-zinc-700 dark:text-zinc-200 sm:table-cell">
+                      {dailyChallenge.max_points}
                     </td>
                     <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleBookmark(c.slug)}
-                          title={saved ? "Remove from saved" : "Save for later"}
-                          aria-label={`${saved ? "Remove bookmark from" : "Bookmark"} ${c.title}`}
-                          aria-pressed={saved}
-                          className="cursor-pointer rounded p-1 text-zinc-400 hover:text-violet-500"
-                        >
-                          <Bookmark className={`h-4 w-4 ${saved ? "fill-violet-500 text-violet-500" : ""}`} />
-                        </button>
-                        <Link href={`/workspace/${c.slug}`} className="cz-mini cz-mini-solid">
-                          {passed ? "Again" : "Solve"}
-                        </Link>
-                      </div>
+                      <Link href={`/workspace/${dailyChallenge.slug}`} className="cz-mini cz-mini-solid">
+                        Solve
+                      </Link>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                )}
 
-      {filtered.length > 0 && (
-        <nav
-          aria-label="Pages"
-          className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600"
-        >
-          <div className="flex items-center gap-2">
-            <label htmlFor="cz-page-size">Per page</label>
-            <select
-              id="cz-page-size"
-              value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              className={SELECT}
-            >
-              {PAGE_SIZES.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <span>
-              {firstShown}–{lastShown} of {filtered.length}
-            </span>
+                {visible.map((c) => {
+                  const passed = passedSlugs.has(c.slug);
+                  const attempted = !passed && attemptedSlugs.has(c.slug);
+                  const saved = bookmarked.has(c.slug);
+                  const basics = isProblemSolving(c);
+                  return (
+                    <tr
+                      key={c.slug}
+                      className="border-b border-zinc-100 bg-white even:bg-zinc-50 hover:bg-zinc-100/80 last:border-b-0 dark:border-zinc-800/80 dark:bg-zinc-900 dark:even:bg-zinc-950/50 dark:hover:bg-zinc-800/70"
+                    >
+                      <td className="py-2.5 pl-4 pr-1">
+                        {passed ? (
+                          <span title="Solved">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-label="Solved" />
+                          </span>
+                        ) : attempted ? (
+                          <span title="Attempted">
+                            <CircleDashed className="h-4 w-4 text-amber-500" aria-label="Attempted" />
+                          </span>
+                        ) : (
+                          <Circle className="h-4 w-4 text-zinc-300 dark:text-zinc-700" aria-label="Not started" />
+                        )}
+                      </td>
+                      <td className="hidden px-2 py-2.5 font-mono text-xs text-zinc-500 sm:table-cell">
+                        {numberOf.get(c.slug)}
+                      </td>
+                      <td className="w-full max-w-0 px-2 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Link
+                            href={`/challenges/${c.slug}`}
+                            title={c.description}
+                            className="truncate font-medium text-zinc-900 hover:text-blue-700 hover:underline dark:text-zinc-100 dark:hover:text-cyan-300"
+                          >
+                            <span className="font-mono text-xs font-normal text-zinc-500 sm:hidden">
+                              {numberOf.get(c.slug)}.{" "}
+                            </span>
+                            {c.title}
+                          </Link>
+                          {c.is_security_mission && (
+                            <span title="Security mission" className="shrink-0">
+                              <Shield className="h-3.5 w-3.5 text-rose-500" aria-label="Security mission" />
+                            </span>
+                          )}
+                          {basics && (
+                            <span className="hidden shrink-0 rounded border border-zinc-300 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:border-zinc-700 dark:text-zinc-400 sm:inline">
+                              Basics
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 flex min-w-0 items-center gap-2 md:hidden">
+                          <span className="sm:hidden">
+                            <DifficultyBadge difficulty={c.difficulty} />
+                          </span>
+                          <span className="truncate font-mono text-[11px] text-zinc-500">
+                            {ecosystemShort.get(c.ecosystem) ?? c.ecosystem} · {c.language}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="hidden whitespace-nowrap px-2 py-2.5 text-xs text-zinc-600 dark:text-zinc-400 xl:table-cell">
+                        {ecosystemShort.get(c.ecosystem) ?? c.ecosystem}
+                      </td>
+                      <td className="hidden whitespace-nowrap px-2 py-2.5 font-mono text-xs text-zinc-600 dark:text-zinc-400 md:table-cell">
+                        {c.language}
+                      </td>
+                      <td className="hidden whitespace-nowrap px-2 py-2.5 sm:table-cell">
+                        <DifficultyBadge difficulty={c.difficulty} />
+                      </td>
+                      <td className="hidden whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs text-zinc-600 dark:text-zinc-300 sm:table-cell">
+                        {c.max_points}
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleBookmark(c.slug)}
+                            title={saved ? "Remove from saved" : "Save for later"}
+                            aria-label={`${saved ? "Remove bookmark from" : "Bookmark"} ${c.title}`}
+                            aria-pressed={saved}
+                            className="cursor-pointer rounded p-1 text-zinc-400 hover:text-violet-500"
+                          >
+                            <Bookmark className={`h-3.5 w-3.5 ${saved ? "fill-violet-500 text-violet-500" : ""}`} />
+                          </button>
+                          <Link href={`/workspace/${c.slug}`} className="cz-mini cz-mini-solid">
+                            {passed ? "Again" : "Solve"}
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setPage(currentPage - 1)}
-              disabled={currentPage <= 1}
-              aria-label="Previous page"
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            {Array.from({ length: pageCount }, (_, i) => i + 1)
-              .filter((n) => n === 1 || n === pageCount || Math.abs(n - currentPage) <= 1)
-              .map((n, i, shown) => (
-                <React.Fragment key={n}>
-                  {i > 0 && n - shown[i - 1]! > 1 && <span className="px-1">…</span>}
-                  <button
-                    type="button"
-                    onClick={() => setPage(n)}
-                    aria-current={n === currentPage ? "page" : undefined}
-                    className={`h-8 min-w-8 cursor-pointer rounded-md border px-2 font-mono ${
-                      n === currentPage
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-zinc-300 bg-white hover:bg-zinc-50"
-                    }`}
-                  >
+        )}
+
+        {/* Pagination */}
+        {filtered.length > 0 && (
+          <nav
+            aria-label="Pages"
+            className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600 dark:text-zinc-400"
+          >
+            <div className="flex items-center gap-2">
+              <label htmlFor="cz-page-size">Per page</label>
+              <select
+                id="cz-page-size"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className={SELECT}
+              >
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
                     {n}
-                  </button>
-                </React.Fragment>
-              ))}
-            <button
-              type="button"
-              onClick={() => setPage(currentPage + 1)}
-              disabled={currentPage >= pageCount}
-              aria-label="Next page"
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </nav>
-      )}
+                  </option>
+                ))}
+              </select>
+              <span>
+                {firstShown}–{lastShown} of {filtered.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                aria-label="Previous page"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              {Array.from({ length: pageCount }, (_, i) => i + 1)
+                .filter((n) => n === 1 || n === pageCount || Math.abs(n - currentPage) <= 1)
+                .map((n, i, shown) => (
+                  <React.Fragment key={n}>
+                    {i > 0 && n - shown[i - 1]! > 1 && <span className="px-1">…</span>}
+                    <button
+                      type="button"
+                      onClick={() => setPage(n)}
+                      aria-current={n === currentPage ? "page" : undefined}
+                      className={`h-8 min-w-8 cursor-pointer rounded-md border px-2 font-mono ${
+                        n === currentPage
+                          ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-zinc-950"
+                          : "border-zinc-300 bg-white hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  </React.Fragment>
+                ))}
+              <button
+                type="button"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= pageCount}
+                aria-label="Next page"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </nav>
+        )}
+      </section>
+
+      {/* RIGHT RAIL: UTC Calendar & Streak + Active Ecosystems Directory */}
+      <div className="order-3 lg:sticky lg:top-20">
+        <SolveDeckRightRail
+          serverDateIso={serverDateIso}
+          activeDayNumber={dayOfMonth}
+          dailyChallenge={dailyChallenge}
+          currentStreakDays={meData?.streak?.currentDays ?? 0}
+          longestStreakDays={meData?.streak?.longestDays ?? 0}
+          selectedEcosystem={ecosystem}
+          ecosystems={ecosystemMetrics}
+          onSelectEcosystem={(ecoId) => setEcosystem(ecoId)}
+        />
+      </div>
     </div>
   );
 }

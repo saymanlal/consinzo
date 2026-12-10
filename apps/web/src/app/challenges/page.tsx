@@ -18,23 +18,19 @@ export default function ChallengesPage() {
   const ecosystemCount = new Set(challenges.map((c) => c.ecosystem)).size;
   const languageCount = new Set(challenges.map((c) => c.language)).size;
   const securityCount = challenges.filter((c) => c.is_security_mission).length;
+  const serverDateIso = new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-8 lg:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 lg:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
         <div className="max-w-2xl">
-          <div className="cz-page-eyebrow">
-            <Compass className="h-3.5 w-3.5" />
-            SolveDeck
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <Compass className="h-3.5 w-3.5 text-blue-600 dark:text-cyan-400" />
+            SolveDeck Workbench
           </div>
-          <h1 className="cz-page-title mt-2">
-            Pick a problem. <b>Write the code.</b>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">
+            Pick a problem. <span className="text-blue-700 dark:text-cyan-300">Write real code.</span>
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-            New to a language? Start with the problem solving basics at the top: pure logic, no
-            blockchain needed. Then move on to real smart contracts. Every answer is run and
-            tested for real.
-          </p>
         </div>
 
         <dl className="cz-figures">
@@ -60,6 +56,7 @@ export default function ChallengesPage() {
       <GuestNotice />
 
       <ChallengeCatalogueClient
+        serverDateIso={serverDateIso}
         initialChallenges={challenges.map((c) => ({
           slug: c.slug,
           title: c.title,
