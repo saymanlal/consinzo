@@ -1,12 +1,18 @@
 -- CONSINZO Seed Data (Roles, Categories, Initial Ecosystems, Achievements)
 
 INSERT INTO public.roles (name, description) VALUES
+  ('user', 'Standard authenticated user'),
   ('developer', 'Standard authenticated engineering user'),
-  ('content_editor', 'Can author and edit draft knowledge entries'),
+  ('organizer', 'Can create and manage competitions'),
   ('competition_organizer', 'Can create and manage competitions'),
+  ('support', 'Can triage inbox, assist users, and post announcements'),
+  ('moderator', 'Can review reports, flags, and moderate user accounts'),
   ('security_reviewer', 'Can review audit reports and security mission findings'),
+  ('content_manager', 'Can create, version, publish, and roll back challenges, missions, and courses'),
+  ('content_editor', 'Can author and edit draft knowledge entries'),
   ('ecosystem_manager', 'Can manage ecosystem registry and toolchain metadata'),
   ('challenge_manager', 'Can review, validate, and publish challenges'),
+  ('admin', 'Platform operations and user administrator'),
   ('platform_admin', 'Platform operations and moderation administrator'),
   ('super_admin', 'Full administrative control')
 ON CONFLICT (name) DO NOTHING;

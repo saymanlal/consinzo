@@ -32,6 +32,17 @@ export interface StoredUser {
   securityMissionsCompleted: number;
   /** Private profiles are visible to their owner only and are left out of search. */
   isPrivate?: boolean;
+  status?: "active" | "suspended" | "banned" | "deleted";
+  suspendedUntil?: string;
+  banReason?: string;
+  deletedAt?: string;
+  lastSeenAt?: string;
+  lastLoginAt?: string;
+  lastLoginIp?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  referrer?: string;
   createdAt: string;
 }
 
@@ -77,6 +88,7 @@ export interface StoredSubmission {
     blockedClipboardAttempts: number;
     blockedBulkInsertAttempts: number;
   };
+  submittedFiles?: Array<{ path: string; content: string }>;
   createdAt: string;
 }
 
@@ -141,6 +153,9 @@ export interface StoredContestPlagiarismFlag {
   reason: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  appealStatus?: "none" | "pending" | "accepted" | "rejected";
+  appealNotes?: string;
+  reviewerNotes?: string;
   createdAt: string;
 }
 
@@ -174,6 +189,9 @@ export interface StoredContest {
   challengeSlugs: string[];
   organizerId: string;
   registeredUserIds: string[];
+  approvalStatus?: "pending" | "approved" | "rejected";
+  leaderboardFrozen?: boolean;
+  endedEarlyAt?: string;
 }
 
 export interface StoredAuditLog {
@@ -182,6 +200,222 @@ export interface StoredAuditLog {
   action: string;
   targetType: string;
   targetId: string;
+  metadata: Record<string, unknown>;
+  beforeState?: Record<string, unknown>;
+  afterState?: Record<string, unknown>;
+  ipAddress?: string;
+  userAgent?: string;
+  reason?: string;
+  createdAt: string;
+}
+
+export interface StoredSecurityEvent {
+  id: string;
+  eventType:
+    | "login_success"
+    | "login_failure"
+    | "signup"
+    | "rate_limit_hit"
+    | "http_401"
+    | "http_403"
+    | "http_429"
+    | "http_5xx"
+    | "blocked_request"
+    | "sandbox_violation"
+    | "suspicious_submission";
+  ipAddress: string;
+  userId?: string;
+  path: string;
+  statusCode?: number;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface StoredBlockedIp {
+  id: string;
+  ipCidr: string;
+  reason: string;
+  expiresAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface StoredSecurityAlertRule {
+  id: string;
+  eventType: "brute_force" | "role_change" | "bulk_export" | "sandbox_escape" | "error_spike";
+  threshold: number;
+  windowMinutes: number;
+  channel: "email" | "webhook";
+  target: string;
+  enabled: boolean;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+export interface StoredSecurityAlertEvent {
+  id: string;
+  ruleId?: string;
+  eventType: string;
+  severity: "low" | "medium" | "high" | "critical";
+  summary: string;
+  details: Record<string, unknown>;
+  delivered: boolean;
+  createdAt: string;
+}
+
+export interface StoredOrganisation {
+  id: string;
+  name: string;
+  slug: string;
+  contactEmail: string;
+  verified: boolean;
+  ownerUserId?: string;
+  createdAt: string;
+}
+
+export interface StoredIssuedCertificate {
+  id: string;
+  certificateCode: string;
+  userId: string;
+  title: string;
+  courseOrContestSlug: string;
+  issuedBy: string;
+  issuedAt: string;
+  revokedAt?: string;
+  revokedBy?: string;
+  revokeReason?: string;
+}
+export interface StoredAdminMfaFactor {
+  userId: string;
+  totpSecretEncrypted: string;
+  verified: boolean;
+  recoveryCodesHashes: string[];
+  lastVerifiedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredAdminSession {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  mfaVerifiedAt?: string;
+  elevatedUntil?: string;
+  ipAddress: string;
+  userAgent: string;
+  expiresAt: string;
+  revokedAt?: string;
+  createdAt: string;
+}
+
+export interface StoredImpersonationSession {
+  id: string;
+  adminId: string;
+  targetUserId: string;
+  reason: string;
+  expiresAt: string;
+  revokedAt?: string;
+  createdAt: string;
+}
+
+export interface StoredPointAdjustment {
+  id: string;
+  userId: string;
+  actorId: string;
+  delta: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface StoredContentRevision {
+  id: string;
+  entityType: "challenge" | "mission" | "course";
+  slug: string;
+  version: number;
+  status: "draft" | "in_review" | "published" | "archived";
+  title: string;
+  ecosystem?: string;
+  difficulty?: string;
+  points: number;
+  payload: Record<string, unknown>;
+  hiddenPayload: Record<string, unknown>;
+  authorId: string;
+  publishedAt?: string;
+  createdAt: string;
+}
+
+export interface StoredRunnerHealthEvent {
+  id: string;
+  ecosystem: string;
+  runnerName: string;
+  userId?: string;
+  isGuest: boolean;
+  status: "ok" | "compile_error" | "test_failure" | "timeout" | "runner_error" | "killed";
+  durationMs: number;
+  queueDepth: number;
+  createdAt: string;
+}
+
+export interface StoredAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  level: "info" | "warning" | "maintenance";
+  active: boolean;
+  startsAt: string;
+  endsAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface StoredEmailCampaign {
+  id: string;
+  subject: string;
+  body: string;
+  audience: string;
+  status: "draft" | "queued" | "sent";
+  recipientCount: number;
+  createdBy: string;
+  sentAt?: string;
+  createdAt: string;
+}
+
+export interface StoredFeatureFlag {
+  key: string;
+  enabled: boolean;
+  description: string;
+  rolloutPct: number;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+export interface StoredDataExportJob {
+  id: string;
+  requesterId: string;
+  dataset: "users" | "submissions" | "competitions" | "certificates" | "feedback" | "audit_logs";
+  format: "csv" | "xlsx" | "json";
+  includesPii: boolean;
+  filters: Record<string, unknown>;
+  columns: string[];
+  reason: string;
+  status: "queued" | "processing" | "ready" | "failed" | "expired";
+  rowCount: number;
+  downloadTokenHash?: string;
+  contentBase64?: string;
+  expiresAt: string;
+  downloadedAt?: string;
+  createdAt: string;
+}
+
+export interface StoredAnalyticsEvent {
+  id: string;
+  eventName: "visit" | "guest_run" | "signup" | "first_submission" | "first_pass";
+  userId?: string;
+  sessionId?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  referrer?: string;
   metadata: Record<string, unknown>;
   createdAt: string;
 }
@@ -225,6 +459,9 @@ export interface StoredContactMessage {
   userId?: string;
   handled?: boolean;
   handledAt?: string;
+  status?: "open" | "in_progress" | "resolved" | "closed";
+  assigneeId?: string;
+  internalNotes?: string;
   createdAt: string;
 }
 
@@ -388,6 +625,24 @@ export interface LocalDatabase {
   fundingOpportunities: StoredFundingOpportunity[];
   ecosystemPartnerships: StoredEcosystemPartnership[];
   salesProspects: StoredSalesProspect[];
+  adminMfaFactors: StoredAdminMfaFactor[];
+  adminSessions: StoredAdminSession[];
+  adminImpersonationSessions: StoredImpersonationSession[];
+  pointAdjustments: StoredPointAdjustment[];
+  analyticsEvents: StoredAnalyticsEvent[];
+  contentRevisions: StoredContentRevision[];
+  runnerHealthEvents: StoredRunnerHealthEvent[];
+  announcements: StoredAnnouncement[];
+  emailCampaigns: StoredEmailCampaign[];
+  featureFlags: StoredFeatureFlag[];
+  systemSettings: Record<string, unknown>;
+  dataExportJobs: StoredDataExportJob[];
+  securityEvents: StoredSecurityEvent[];
+  blockedIps: StoredBlockedIp[];
+  securityAlertRules: StoredSecurityAlertRule[];
+  securityAlertEvents: StoredSecurityAlertEvent[];
+  organisations: StoredOrganisation[];
+  issuedCertificates: StoredIssuedCertificate[];
 }
 
 function resolveDbPath(): string {
@@ -584,6 +839,24 @@ function initialSeedDb(): LocalDatabase {
     ],
     ecosystemPartnerships: [],
     salesProspects: [],
+    adminMfaFactors: [],
+    adminSessions: [],
+    adminImpersonationSessions: [],
+    pointAdjustments: [],
+    analyticsEvents: [],
+    contentRevisions: [],
+    runnerHealthEvents: [],
+    announcements: [],
+    emailCampaigns: [],
+    featureFlags: [],
+    systemSettings: {},
+    dataExportJobs: [],
+    securityEvents: [],
+    blockedIps: [],
+    securityAlertRules: [],
+    securityAlertEvents: [],
+    organisations: [],
+    issuedCertificates: [],
   };
 }
 
@@ -637,6 +910,24 @@ export function readDb(): LocalDatabase {
           : structuredClone(template.fundingOpportunities),
       ecosystemPartnerships: parsed.ecosystemPartnerships ?? [],
       salesProspects: parsed.salesProspects ?? [],
+      adminMfaFactors: parsed.adminMfaFactors ?? [],
+      adminSessions: parsed.adminSessions ?? [],
+      adminImpersonationSessions: parsed.adminImpersonationSessions ?? [],
+      pointAdjustments: parsed.pointAdjustments ?? [],
+      analyticsEvents: parsed.analyticsEvents ?? [],
+      contentRevisions: parsed.contentRevisions ?? [],
+      runnerHealthEvents: parsed.runnerHealthEvents ?? [],
+      announcements: parsed.announcements ?? [],
+      emailCampaigns: parsed.emailCampaigns ?? [],
+      featureFlags: parsed.featureFlags ?? [],
+      systemSettings: parsed.systemSettings ?? {},
+      dataExportJobs: parsed.dataExportJobs ?? [],
+      securityEvents: parsed.securityEvents ?? [],
+      blockedIps: parsed.blockedIps ?? [],
+      securityAlertRules: parsed.securityAlertRules ?? [],
+      securityAlertEvents: parsed.securityAlertEvents ?? [],
+      organisations: parsed.organisations ?? [],
+      issuedCertificates: parsed.issuedCertificates ?? [],
     };
     cachedDbEntry = { dbPath, mtimeMs, snapshot: structuredClone(hydrated) };
     return hydrated;

@@ -95,13 +95,13 @@ describe("CONSINZO Phase 1 Security, Authorization & ERC-20 Workflow", () => {
     });
     expect(solRes.status).toBe(401);
 
-    const adminRes = await getAdminOverview();
+    const adminRes = await getAdminOverview(new Request("http://localhost/api/v1/admin/overview"));
     expect(adminRes.status).toBe(401);
   });
 
   it("2. Rejects non-admin users from admin endpoints (403 Forbidden)", async () => {
     currentMockUserId = signSessionToken({ userId: aliceId, exp: Date.now() + 60_000 });
-    const adminRes = await getAdminOverview();
+    const adminRes = await getAdminOverview(new Request("http://localhost/api/v1/admin/overview"));
     expect(adminRes.status).toBe(403);
   });
 

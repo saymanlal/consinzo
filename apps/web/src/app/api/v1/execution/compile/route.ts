@@ -9,6 +9,8 @@ import { ACCOUNT_RUNS_PER_HOUR, GUEST_LIMITS, isGuestTier } from "@/lib/guest-li
 import { handleApiError } from "@/lib/http";
 import { checkRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 import { getEcosystemRunner } from "@/lib/runner-dispatch";
+import { trackAnalyticsEvent } from "@/lib/analytics";
+import { getRunnerControls } from "@/lib/admin/submissions-runners";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -40,7 +42,25 @@ export async function POST(req: Request) {
       );
     }
 
-    const limit = isGuest ? GUEST_LIMITS.RUNS_PER_HOUR : ACCOUNT_RUNS_PER_HOUR;
+    if (isGuest) {
+      trackAnalyticsEvent({
+        eventName: "guest_run",
+        metadata: { slug: body.challengeSlug },
+      }).catch(() => undefined);
+    }
+
+    const controls = await getRunnerControls();
+    if (controls.killSwitches[challenge.manifest.ecosystem]) {
+      throw new ConsinzoError(
+        "RUNNER_DISABLED",
+        `Execution for ${challenge.manifest.ecosystem} is temporarily paused by administrators.`,
+        503
+      );
+    }
+
+    const limit = isGuest
+      ? controls.rateLimits.guestRunsPerHour
+      : controls.rateLimits.accountRunsPerHour;
     const quota = await checkRateLimitGlobal(
       isGuest ? `guest-run:${getClientIp(req)}` : `run:${session.id}`,
       limit,

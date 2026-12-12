@@ -1,19 +1,14 @@
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { validateChallengeDirectory } from "@consinzo/validators";
-import { requireAdminRole } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/admin/session";
 import { getChallengesRootOrThrow } from "@/lib/challenges/queries";
 import { getPublishedChallenges } from "@/lib/challenges";
 import { handleApiError } from "@/lib/http";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    await requireAdminRole([
-      "super_admin",
-      "platform_admin",
-      "challenge_manager",
-      "content_editor",
-    ]);
+    await requireAdminPermission(req, "content:read");
 
     const challenges = getPublishedChallenges();
     const root = getChallengesRootOrThrow();

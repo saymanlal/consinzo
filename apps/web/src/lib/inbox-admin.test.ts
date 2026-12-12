@@ -9,10 +9,16 @@ process.env.CONSINZO_DATA_DIR = dataDir;
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 let sessionToken: string | undefined;
+let adminSessionToken: string | undefined;
 vi.mock("next/headers", () => ({
   cookies: async () => ({
-    get: (name: string) =>
-      name === "consinzo_session" && sessionToken ? { name, value: sessionToken } : undefined,
+    get: (name: string) => {
+      if (name === "consinzo_session" && sessionToken) return { name, value: sessionToken };
+      if (name === "consinzo_admin_session" && adminSessionToken) {
+        return { name, value: adminSessionToken };
+      }
+      return undefined;
+    },
     getAll: () => [],
     set: () => {},
   }),
@@ -23,6 +29,8 @@ import { POST as rolesPost } from "@/app/api/v1/admin/roles/route";
 import { POST as contactPost } from "@/app/api/v1/contact/route";
 import { POST as feedbackPost } from "@/app/api/v1/feedback/route";
 import { createUserAccount, signSessionToken } from "./auth";
+import { confirmMfaEnrollment, createAdminSessionAfterMfa, startMfaEnrollment } from "./admin/session";
+import { generateTotpCode } from "./admin/totp";
 import { readDb, writeDb } from "./store";
 
 let ipCounter = 0;
@@ -41,10 +49,26 @@ function patch(body: unknown) {
     body: JSON.stringify(body),
   });
 }
+const adminTokens = new Map<string, string>();
+async function ensureAdminSession(userId: string) {
+  if (adminTokens.has(userId)) return adminTokens.get(userId)!;
+  const { secret } = await startMfaEnrollment({ userId, accountName: userId });
+  await confirmMfaEnrollment({ userId, code: generateTotpCode(secret) });
+  const created = await createAdminSessionAfterMfa({
+    userId,
+    code: generateTotpCode(secret),
+    elevate: true,
+    ipAddress: "127.0.0.1",
+    userAgent: "vitest",
+  });
+  adminTokens.set(userId, created.rawToken);
+  return created.rawToken;
+}
 function signInAs(userId: string | null) {
   sessionToken = userId
     ? signSessionToken({ userId, exp: Date.now() + 60_000 })
     : undefined;
+  adminSessionToken = userId ? adminTokens.get(userId) : undefined;
 }
 function setRoles(userId: string, roles: string[]) {
   const db = readDb();
@@ -54,12 +78,14 @@ function setRoles(userId: string, roles: string[]) {
 
 const ids = { dev: "", admin: "", root: "" };
 
-beforeAll(() => {
+beforeAll(async () => {
   ids.dev = createUserAccount({ email: "dev@example.com", username: "dev_one", displayName: "Dev", password: "pw-123456" }).id;
   ids.admin = createUserAccount({ email: "pa@example.com", username: "plat_admin", displayName: "PA", password: "pw-123456" }).id;
   ids.root = createUserAccount({ email: "root@example.com", username: "root_admin", displayName: "Root", password: "pw-123456" }).id;
   setRoles(ids.admin, ["developer", "platform_admin"]);
   setRoles(ids.root, ["developer", "super_admin"]);
+  await ensureAdminSession(ids.admin);
+  await ensureAdminSession(ids.root);
 });
 
 afterAll(() => {
@@ -187,10 +213,10 @@ describe("Report a bug and contact forms", () => {
 describe("Admin inbox", () => {
   it("is closed to visitors and ordinary accounts", async () => {
     signInAs(null);
-    expect((await inboxGet()).status).toBe(401);
+    expect((await inboxGet(new Request("http://localhost/api/v1/admin/inbox"))).status).toBe(401);
     expect((await inboxPatch(patch({ id: crypto.randomUUID(), handled: true }))).status).toBe(401);
     signInAs(ids.dev);
-    expect((await inboxGet()).status).toBe(403);
+    expect((await inboxGet(new Request("http://localhost/api/v1/admin/inbox"))).status).toBe(403);
     expect((await inboxPatch(patch({ id: crypto.randomUUID(), handled: true }))).status).toBe(403);
   });
 
@@ -207,7 +233,7 @@ describe("Admin inbox", () => {
     writeDb(db);
 
     signInAs(ids.admin);
-    const res = await inboxGet();
+    const res = await inboxGet(new Request("http://localhost/api/v1/admin/inbox"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       messages: Array<{ id: string; topic: string; message: string; rating?: number; page?: string; email: string; username?: string; handled: boolean }>;
@@ -226,10 +252,10 @@ describe("Admin inbox", () => {
 
   it("marks a message handled, reopens it, and 404s on an unknown id", async () => {
     signInAs(ids.root);
-    const first = ((await (await inboxGet()).json()) as { messages: Array<{ id: string }> }).messages[0]!;
+    const first = ((await (await inboxGet(new Request("http://localhost/api/v1/admin/inbox"))).json()) as { messages: Array<{ id: string }> }).messages[0]!;
     expect((await inboxPatch(patch({ id: first.id, handled: true }))).status).toBe(200);
 
-    const after = (await (await inboxGet()).json()) as { messages: Array<{ id: string; handled: boolean }>; openTotal: number };
+    const after = (await (await inboxGet(new Request("http://localhost/api/v1/admin/inbox"))).json()) as { messages: Array<{ id: string; handled: boolean }>; openTotal: number };
     expect(after.messages.find((m) => m.id === first.id)!.handled).toBe(true);
     expect(after.messages.at(-1)!.id).toBe(first.id); // handled messages sink to the bottom
     expect(after.openTotal).toBe(after.messages.length - 1);

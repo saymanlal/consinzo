@@ -1,10 +1,16 @@
 export type RoleName =
+  | "user"
   | "developer"
-  | "content_editor"
+  | "organizer"
   | "competition_organizer"
+  | "support"
+  | "moderator"
   | "security_reviewer"
+  | "content_manager"
+  | "content_editor"
   | "ecosystem_manager"
   | "challenge_manager"
+  | "admin"
   | "platform_admin"
   | "super_admin";
 
