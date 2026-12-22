@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { AlertTriangle, ArrowLeft, Download, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { PasswordInput } from "@/components/password-input";
 import { SecretPhrase } from "@/components/secret-phrase";
+import { useI18n } from "@/i18n/client";
 import { generateWallet, signInWithMnemonic, WalletError } from "@/lib/wallet-client";
 import { downloadVault, encryptVault, saveVault, type WalletVault } from "@/lib/wallet-vault";
 
@@ -23,6 +24,7 @@ export function WalletCreateFlow({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   const [step, setStep] = useState<"intro" | "phrase" | "protect">("intro");
   const [wallet, setWallet] = useState<{ mnemonic: string; address: string } | null>(null);
   const [saved, setSaved] = useState(false);
@@ -40,7 +42,7 @@ export function WalletCreateFlow({
       setWallet(await generateWallet());
       setStep("phrase");
     } catch {
-      setError("Could not generate a wallet in this browser.");
+      setError(t("auth.create.error.generate"));
     } finally {
       setBusy(false);
     }
@@ -50,8 +52,8 @@ export function WalletCreateFlow({
     if (!wallet) return;
     setError(null);
     if (keepCopy) {
-      if (password.length < 10) return setError("Use a password of at least 10 characters.");
-      if (password !== confirm) return setError("The two passwords do not match.");
+      if (password.length < 10) return setError(t("auth.create.error.passwordLength"));
+      if (password !== confirm) return setError(t("auth.create.error.passwordMismatch"));
     }
     setBusy(true);
     try {
@@ -66,7 +68,7 @@ export function WalletCreateFlow({
       setConfirm("");
       onDone();
     } catch (e) {
-      setError(e instanceof WalletError ? e.message : "Could not finish creating the account.");
+      setError(e instanceof WalletError ? e.message : t("auth.create.error.finish"));
     } finally {
       setBusy(false);
     }
@@ -75,7 +77,7 @@ export function WalletCreateFlow({
   async function backup() {
     if (!wallet) return;
     if (password.length < 10 || password !== confirm) {
-      return setError("Set and confirm a password of at least 10 characters first.");
+      return setError(t("auth.create.error.backupPassword"));
     }
     setError(null);
     const v = vault ?? (await encryptVault(wallet.address, wallet.mnemonic, password));
@@ -91,10 +93,10 @@ export function WalletCreateFlow({
         className="cz-focus inline-flex cursor-pointer items-center gap-1.5 rounded text-xs text-zinc-400 hover:text-white"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        {step === "protect" ? "Back to phrase" : "Other sign-in options"}
+        {step === "protect" ? t("auth.create.backToPhrase") : t("auth.nav.otherOptions")}
       </button>
 
-      <ol className="mt-4 flex gap-1.5" aria-label="Progress">
+      <ol className="mt-4 flex gap-1.5" aria-label={t("auth.create.progress")}>
         {(["intro", "phrase", "protect"] as const).map((s, i) => (
           <li
             key={s}
@@ -108,40 +110,39 @@ export function WalletCreateFlow({
 
       {step === "intro" && (
         <div className="mt-5">
-          <h2 className="text-xl font-semibold text-white">Create a wallet</h2>
+          <h2 className="text-xl font-semibold text-white">{t("auth.create.intro.title")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-            No wallet yet? We will make one for you, on this device, in a few seconds.
+            {t("auth.create.intro.body")}
           </p>
           <ul className="mt-4 space-y-3 text-sm text-zinc-300">
             <li className="flex gap-3">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              Generated in your browser. CONSINZO never receives your recovery phrase or private key.
+              {t("auth.create.intro.pointBrowser")}
             </li>
             <li className="flex gap-3">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
-              You get a standard 12-word phrase that also works in MetaMask and other wallets.
+              {t("auth.create.intro.pointPhrase")}
             </li>
             <li className="flex gap-3">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-              Only you can recover it. If you lose the phrase, nobody, including us, can restore it.
+              {t("auth.create.intro.pointRecover")}
             </li>
           </ul>
           <button type="button" onClick={generate} disabled={busy} className="cz-btn cz-btn-primary mt-6 w-full disabled:opacity-60">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            Generate my wallet
+            {t("auth.create.intro.generate")}
           </button>
         </div>
       )}
 
       {step === "phrase" && wallet && (
         <div className="mt-5">
-          <h2 className="text-xl font-semibold text-white">Save your recovery phrase</h2>
+          <h2 className="text-xl font-semibold text-white">{t("auth.create.phrase.title")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-            Write these 12 words down in order and keep them somewhere private. They are hidden
-            until you choose to reveal them.
+            {t("auth.create.phrase.body")}
           </p>
           <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500">Your wallet address (public)</p>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-500">{t("auth.create.phrase.address")}</p>
             <p className="mt-1 break-all font-mono text-xs text-zinc-200">{wallet.address}</p>
           </div>
           <div className="mt-4">
@@ -154,7 +155,7 @@ export function WalletCreateFlow({
               onChange={(e) => setSaved(e.target.checked)}
               className="mt-0.5 h-4 w-4 accent-cyan-400"
             />
-            I have written down my recovery phrase and understand it cannot be recovered for me.
+            {t("auth.create.phrase.confirm")}
           </label>
           <button
             type="button"
@@ -162,17 +163,16 @@ export function WalletCreateFlow({
             onClick={() => setStep("protect")}
             className="cz-btn cz-btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Continue
+            {t("common.action.continue")}
           </button>
         </div>
       )}
 
       {step === "protect" && wallet && (
         <div className="mt-5">
-          <h2 className="text-xl font-semibold text-white">Protect it on this device</h2>
+          <h2 className="text-xl font-semibold text-white">{t("auth.create.protect.title")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-            Keep an encrypted copy in this browser so you can sign in again and view the phrase
-            from your profile. It is locked with a password only you know.
+            {t("auth.create.protect.body")}
           </p>
           <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm text-zinc-300">
             <input
@@ -181,12 +181,12 @@ export function WalletCreateFlow({
               onChange={(e) => setKeepCopy(e.target.checked)}
               className="mt-0.5 h-4 w-4 accent-cyan-400"
             />
-            Keep an encrypted copy in this browser (recommended)
+            {t("auth.create.protect.keepCopy")}
           </label>
           {keepCopy && (
             <div className="mt-4 space-y-3">
               <label className="block text-xs font-medium text-zinc-300">
-                Wallet password
+                {t("auth.wallet.password")}
                 <PasswordInput
                   autoComplete="new-password"
                   value={password}
@@ -194,35 +194,34 @@ export function WalletCreateFlow({
                     setPassword(e.target.value);
                     setVault(null);
                   }}
-                  placeholder="At least 10 characters"
+                  placeholder={t("auth.create.protect.passwordPlaceholder")}
                   inputClassName={FIELD}
                   className="mt-1.5"
                 />
               </label>
               <label className="block text-xs font-medium text-zinc-300">
-                Confirm password
+                {t("auth.field.confirmPassword")}
                 <PasswordInput
                   autoComplete="new-password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="Re-enter wallet password"
+                  placeholder={t("auth.create.protect.confirmPlaceholder")}
                   inputClassName={FIELD}
                   className="mt-1.5"
                 />
               </label>
               <button type="button" onClick={backup} className="cz-btn cz-btn-ghost w-full text-xs">
                 <Download className="h-3.5 w-3.5" />
-                Download encrypted backup file
+                {t("auth.create.protect.download")}
               </button>
               <p className="text-[11px] leading-relaxed text-zinc-500">
-                This password is not your CONSINZO password and is never sent to us. If you
-                forget it, use your 12 words instead.
+                {t("auth.create.protect.note")}
               </p>
             </div>
           )}
           <button type="button" onClick={finish} disabled={busy} className="cz-btn cz-btn-primary mt-6 w-full disabled:opacity-60">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Create my account with this wallet
+            {t("auth.create.protect.finish")}
           </button>
         </div>
       )}

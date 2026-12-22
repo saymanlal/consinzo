@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/i18n/link";
+import { useRouter } from "@/i18n/navigation";
+import { useI18n } from "@/i18n/client";
 import { createPortal } from "react-dom";
 import { Loader2, MapPin, Search, ShieldCheck, Sparkles, Users, Wallet, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
@@ -34,6 +35,7 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 const resultCache = new Map<string, SearchableProfile[]>();
 
 export function ProfileSearchBar() {
+  const { t, rich } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -145,7 +147,7 @@ export function ProfileSearchBar() {
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Search developer profiles"
+              aria-label={t("dashboard.search.dialogAria")}
               className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/15 bg-[#0b0c10] text-white shadow-2xl"
             >
               <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-3">
@@ -160,14 +162,14 @@ export function ProfileSearchBar() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Search name, handle (e.g. saymanlal.dev), or 0x address…"
+                  placeholder={t("dashboard.search.placeholder")}
                   className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery("")}
-                    aria-label="Clear search"
+                    aria-label={t("dashboard.search.clear")}
                     className="cursor-pointer rounded p-1 text-zinc-400 hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -186,18 +188,23 @@ export function ProfileSearchBar() {
                 {results.length === 0 ? (
                   <div className="px-4 py-8 text-center">
                     <p className="text-sm font-medium text-zinc-300">
-                      {loading ? "Searching builders…" : "No matching builders found"}
+                      {loading ? t("dashboard.search.searching") : t("dashboard.search.noResults")}
                     </p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Type any username (no @ required), display name, handle like{" "}
-                      <span className="font-mono text-zinc-300">username.eth</span>, or 0x wallet address.
+                      {rich("dashboard.search.hint", {
+                        code: (chunks) => <span className="font-mono text-zinc-300">{chunks}</span>,
+                      })}
                     </p>
                   </div>
                 ) : (
                   <>
                     <div className="flex items-center justify-between px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                      <span>{trimmedQuery ? "Matching builders & references" : "Top verified builders"}</span>
-                      <span>{results.length} shown</span>
+                      <span>
+                        {trimmedQuery
+                          ? t("dashboard.search.heading.matching")
+                          : t("dashboard.search.heading.top")}
+                      </span>
+                      <span>{t("dashboard.search.shown", { count: results.length })}</span>
                     </div>
                     <ul role="listbox" className="space-y-1">
                       {results.map((p, idx) => {
@@ -238,7 +245,7 @@ export function ProfileSearchBar() {
                                     {isTopHit && (
                                       <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-cyan-200">
                                         <Sparkles className="h-2.5 w-2.5" />
-                                        Best match
+                                        {t("dashboard.search.bestMatch")}
                                       </span>
                                     )}
                                   </div>
@@ -257,7 +264,7 @@ export function ProfileSearchBar() {
                                     )}
                                     <span className="inline-flex items-center gap-1">
                                       <Users className="h-3 w-3 shrink-0" />
-                                      {p.challengesCompleted} builds
+                                      {t("dashboard.search.builds", { count: p.challengesCompleted })}
                                     </span>
                                   </div>
                                 </div>
@@ -265,7 +272,7 @@ export function ProfileSearchBar() {
 
                               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
                                 <ShieldCheck className="h-3 w-3 text-emerald-300" />
-                                {p.totalPoints.toLocaleString("en-US")} pts
+                                {t("shell.account.points", { points: p.totalPoints })}
                               </span>
                             </Link>
                           </li>
@@ -277,8 +284,8 @@ export function ProfileSearchBar() {
               </div>
 
               <div className="flex items-center justify-between border-t border-white/10 bg-black/40 px-4 py-2 text-[11px] text-zinc-500">
-                <span className="truncate">No @ required · username, name, .ext or 0x address</span>
-                <span className="shrink-0">↵ open</span>
+                <span className="truncate">{t("dashboard.search.footer")}</span>
+                <span className="shrink-0">{t("dashboard.search.enterOpen")}</span>
               </div>
             </div>
           </div>,
@@ -291,12 +298,12 @@ export function ProfileSearchBar() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Search builders by username, handle extension, name, or 0x address"
+        aria-label={t("dashboard.search.triggerAria")}
         className="cz-focus inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 text-xs text-zinc-300 transition hover:border-white/30 hover:bg-white/10 hover:text-white md:w-44 lg:w-52 md:justify-between"
       >
         <span className="inline-flex items-center gap-1.5 truncate">
           <Search className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
-          <span className="hidden truncate text-zinc-400 md:inline">Search builders…</span>
+          <span className="hidden truncate text-zinc-400 md:inline">{t("dashboard.search.trigger")}</span>
         </span>
         <kbd className="hidden rounded border border-white/15 bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 md:inline">
           ⌘K

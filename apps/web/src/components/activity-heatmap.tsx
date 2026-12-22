@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import { CalendarDays, Flame, Trophy, Zap } from "lucide-react";
 import {
@@ -6,6 +8,7 @@ import {
   type ActivityCalendar,
   type ActivityCell,
 } from "@/lib/activity";
+import { useI18n } from "@/i18n/client";
 
 const CELL = 11;
 const GAP = 3;
@@ -16,11 +19,11 @@ const LEFT = 30;
 const TOP = 18;
 /** Empty to busiest, one hue. */
 const LEVELS = ["rgba(255,255,255,0.09)", "#3b2a6b", "#5b3fb0", "#7c5cf0", "#b9a6ff"];
-const WEEKDAYS: Array<[number, string]> = [
-  [1, "Mon"],
-  [3, "Wed"],
-  [5, "Fri"],
-];
+/** Rows that get a weekday name (0 is Sunday). */
+const WEEKDAY_ROWS = [1, 3, 5];
+/** A Sunday, so adding a row index gives a date on that weekday. */
+const WEEK_START = Date.UTC(2024, 0, 7);
+const DAY_MS = 86_400_000;
 
 interface MonthBlock {
   key: string;
@@ -34,7 +37,10 @@ interface MonthBlock {
  * Regroups the week columns into one block per calendar month, so months are visibly apart.
  * A week that straddles two months is split: each part sits in its own month's block.
  */
-function layoutMonths(weeks: ActivityCell[][]): { blocks: MonthBlock[]; width: number } {
+function layoutMonths(
+  weeks: ActivityCell[][],
+  monthLabel: (dayKey: string) => string
+): { blocks: MonthBlock[]; width: number } {
   const blocks: MonthBlock[] = [];
   let x = LEFT;
   let current: MonthBlock | null = null;
@@ -47,10 +53,7 @@ function layoutMonths(weeks: ActivityCell[][]): { blocks: MonthBlock[]; width: n
         if (current) x += current.columns * STEP + MONTH_GAP;
         current = {
           key: monthKey,
-          label: new Date(`${cell.key}T00:00:00Z`).toLocaleString("en-US", {
-            month: "short",
-            timeZone: "UTC",
-          }),
+          label: monthLabel(cell.key),
           x,
           columns: 0,
           cells: [],
@@ -65,18 +68,6 @@ function layoutMonths(weeks: ActivityCell[][]): { blocks: MonthBlock[]; width: n
   });
   const last = blocks[blocks.length - 1];
   return { blocks, width: last ? last.x + last.columns * STEP : LEFT };
-}
-
-function describe(key: string, count: number): string {
-  const date = new Date(`${key}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  return count === 0
-    ? `No verified passes on ${date}`
-    : `${count} verified ${count === 1 ? "pass" : "passes"} on ${date}`;
 }
 
 /**
@@ -98,8 +89,22 @@ export function ActivityHeatmap({
   className?: string;
 }) {
   const calendar = activity ?? { days: {}, total: 0, activeDays: 0 };
+  const { t, rich, number, date } = useI18n();
   const now = Date.now();
-  const { blocks, width } = layoutMonths(layoutActivityGrid(calendar, now).weeks);
+  const { blocks, width } = layoutMonths(layoutActivityGrid(calendar, now).weeks, (dayKey) =>
+    date(`${dayKey}T00:00:00Z`, { month: "short", timeZone: "UTC" })
+  );
+  const describe = (key: string, count: number): string => {
+    const day = date(`${key}T00:00:00Z`, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    return count === 0
+      ? t("dashboard.activity.cell.none", { date: day })
+      : t("dashboard.activity.cell.some", { count, date: day });
+  };
   const current = streak?.currentDays ?? 0;
   const longest = streak?.longestDays ?? 0;
   const doneToday = (calendar.days[utcDayKey(now)] ?? 0) > 0;
@@ -108,23 +113,40 @@ export function ActivityHeatmap({
   const status = !owner
     ? null
     : doneToday
-      ? { tone: "text-violet-200", text: "Today is counted. Streak safe." }
+      ? { tone: "text-violet-200", text: t("dashboard.activity.status.done") }
       : current > 0
-        ? { tone: "text-amber-200", text: "Pass one challenge today to keep your streak." }
-        : { tone: "text-zinc-400", text: "Pass a challenge today to start a streak." };
+        ? { tone: "text-amber-200", text: t("dashboard.activity.status.keep") }
+        : { tone: "text-zinc-400", text: t("dashboard.activity.status.start") };
 
   const stats = [
-    { icon: Flame, label: "Current streak", value: `${current}d`, hot: current > 0 },
-    { icon: Trophy, label: "Longest streak", value: `${longest}d`, hot: false },
-    { icon: CalendarDays, label: "Active days", value: String(calendar.activeDays), hot: false },
-    { icon: Zap, label: "Passes this year", value: String(calendar.total), hot: false },
+    {
+      icon: Flame,
+      label: t("dashboard.activity.stat.current"),
+      value: t("dashboard.activity.days", { count: current }),
+      hot: current > 0,
+    },
+    {
+      icon: Trophy,
+      label: t("dashboard.activity.stat.longest"),
+      value: t("dashboard.activity.days", { count: longest }),
+      hot: false,
+    },
+    {
+      icon: CalendarDays,
+      label: t("dashboard.activity.stat.activeDays"),
+      value: number(calendar.activeDays),
+      hot: false,
+    },
+    { icon: Zap, label: t("dashboard.activity.stat.passes"), value: number(calendar.total), hot: false },
   ];
 
   return (
-    <section aria-label="Activity" className={`cz-pf-section ${inset ? "px-5 sm:px-6" : ""} ${className}`}>
+    <section aria-label={t("dashboard.activity.aria")} className={`cz-pf-section ${inset ? "px-5 sm:px-6" : ""} ${className}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="cz-pf-h2">
-          Activity <span className="cz-pf-h2-note">last 12 months</span>
+          {rich("dashboard.activity.heading", {
+            note: (chunks) => <span className="cz-pf-h2-note">{chunks}</span>,
+          })}
         </h2>
         {status ? <p className={`text-xs ${status.tone}`}>{status.text}</p> : null}
       </div>
@@ -147,12 +169,12 @@ export function ActivityHeatmap({
           width={width}
           height={height}
           role="img"
-          aria-label={`${calendar.total} verified passes on ${calendar.activeDays} days in the last 12 months`}
+          aria-label={t("dashboard.activity.summary", { total: calendar.total, days: calendar.activeDays })}
           className="block"
         >
-          {WEEKDAYS.map(([row, label]) => (
-            <text key={label} x={0} y={TOP + row * STEP + 9} className="fill-zinc-500 text-[10px]">
-              {label}
+          {WEEKDAY_ROWS.map((row) => (
+            <text key={row} x={0} y={TOP + row * STEP + 9} className="fill-zinc-500 text-[10px]">
+              {date(WEEK_START + row * DAY_MS, { weekday: "short", timeZone: "UTC" })}
             </text>
           ))}
           {blocks.map((month) => (
@@ -183,13 +205,13 @@ export function ActivityHeatmap({
       </div>
 
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-zinc-500">
-        <span>One square per day (UTC), grouped by month. Only verified passes count.</span>
+        <span>{t("dashboard.activity.caption")}</span>
         <span className="flex shrink-0 items-center gap-1" aria-hidden>
-          Less
+          {t("dashboard.activity.less")}
           {LEVELS.map((fill) => (
             <span key={fill} className="h-2.5 w-2.5 rounded-[3px]" style={{ background: fill }} />
           ))}
-          More
+          {t("dashboard.activity.more")}
         </span>
       </div>
     </section>

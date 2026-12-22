@@ -55,9 +55,9 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingRoot: monorepoRoot,
   outputFileTracingIncludes: {
-    "/challenges": ["../../content/challenges/**/*"],
-    "/challenges/[slug]": ["../../content/challenges/**/*"],
-    "/workspace/[slug]": ["../../content/challenges/**/*"],
+    "/[locale]/challenges": ["../../content/challenges/**/*"],
+    "/[locale]/challenges/[slug]": ["../../content/challenges/**/*"],
+    "/[locale]/workspace/[slug]": ["../../content/challenges/**/*"],
     "/api/v1/**": [
       "../../content/challenges/**/*",
       "../../node_modules/typescript/lib/lib.*.d.ts",

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import { getDifficultyMeta, normalizeDifficulty } from "@/lib/difficulty";
 import { GUEST_LIMITS, isGuestTier } from "@/lib/guest-limits";
 import { Markdown } from "@/components/markdown";
@@ -76,11 +78,21 @@ interface ExecutionApiResponse {
   };
 }
 
+const LEFT_TABS: ReadonlyArray<readonly ["spec" | "hints" | "solution" | "history", MessageKey]> = [
+  ["spec", "workspace.tabs.problem"],
+  ["hints", "workspace.tabs.hints"],
+  ["solution", "workspace.tabs.solution"],
+  ["history", "workspace.tabs.history"],
+];
+
 export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) {
   const { manifest, readmeMarkdown, starterFiles } = challenge;
   const storageKey = `consinzo:ws:${manifest.slug}:v1`;
   const queryClient = useQueryClient();
   const { resolvedTheme } = useTheme();
+  const { t, tx, rich, number, date } = useI18n();
+  const statusLabel = (status: string) =>
+    tx(`workspace.status.${status}`, undefined, status.toUpperCase());
 
   const [files, setFiles] = useState<Array<{ path: string; content: string; readOnly: boolean }>>(
     starterFiles
@@ -150,11 +162,11 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
       }
       setClipboardNotice(
         reason === "bulk_insert"
-          ? `Bulk code paste rejected under "${proctorData?.contestTitle}" fair-play rules.`
-          : `Copy/cut/paste is disabled during active contest "${proctorData?.contestTitle}".`
+          ? t("workspace.proctor.bulkPasteRejected", { contest: String(proctorData?.contestTitle) })
+          : t("workspace.proctor.clipboardDisabled", { contest: String(proctorData?.contestTitle) })
       );
     },
-    [proctoringActive, proctorData?.contestTitle]
+    [proctoringActive, proctorData?.contestTitle, t]
   );
   const isGuest = !meLoading && !meData?.user;
   const guestLocked = isGuest && !isGuestTier(normalizeDifficulty(manifest.difficulty));
@@ -230,7 +242,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
       });
       const json = await res.json();
       if (!res.ok) {
-        setErrorBanner(json?.error?.message ?? "Compilation failed.");
+        setErrorBanner(json?.error?.message ?? t("workspace.error.compilationFailed"));
         if (json?.error?.code === "GUEST_LIMIT_REACHED") {
           setGuestRuns({ remaining: 0, limit: json.error.details?.limit ?? GUEST_LIMITS.RUNS_PER_HOUR });
         }
@@ -241,7 +253,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
       }
       setResult(json as ExecutionApiResponse);
     } catch {
-      setErrorBanner("Network failure contacting evaluation runner.");
+      setErrorBanner(t("workspace.error.runnerNetwork"));
     } finally {
       setRunning("idle");
     }
@@ -267,9 +279,9 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
       const json = await res.json();
       if (!res.ok) {
         if (res.status === 401) {
-          setErrorBanner("Sign in required to submit for verified scoring and hidden evaluation.");
+          setErrorBanner(t("workspace.error.signInRequired"));
         } else {
-          setErrorBanner(json?.error?.message ?? "Submission failed.");
+          setErrorBanner(json?.error?.message ?? t("workspace.error.submissionFailed"));
         }
         return;
       }
@@ -295,7 +307,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
       await queryClient.invalidateQueries({ queryKey: ["auth-me"] });
       void loadHistory();
     } catch {
-      setErrorBanner("Network failure submitting solution.");
+      setErrorBanner(t("workspace.error.submitNetwork"));
     } finally {
       setRunning("idle");
     }
@@ -319,12 +331,12 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
       const res = await fetch(`/api/v1/challenges/${manifest.slug}/solution`);
       const json = await res.json();
       if (!res.ok) {
-        setSolutionError(json?.error?.message ?? "Reference solution is locked.");
+        setSolutionError(json?.error?.message ?? t("workspace.error.solutionLocked"));
         return;
       }
       setUnlockedSolution(json);
     } catch {
-      setSolutionError("Failed to check reference solution unlock status.");
+      setSolutionError(t("workspace.error.solutionCheckFailed"));
     }
   }
 
@@ -358,29 +370,31 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
         <div className="flex flex-wrap items-center gap-2">
           <span
             className="hidden lg:inline-flex items-center rounded border border-zinc-800 bg-zinc-900/70 px-2 py-1 font-mono text-[10px] text-zinc-400"
-            title="Keyboard shortcuts inside editor"
+            title={t("workspace.toolbar.shortcutTitle")}
           >
-            Ctrl/⌘+S Run
+            {t("workspace.toolbar.shortcutRun")}
           </span>
           <span className="font-mono text-[11px] text-zinc-400">
             {saveState === "saving"
-              ? "Saving..."
+              ? t("workspace.toolbar.saving")
               : saveState === "error"
-                ? "Autosave failed"
-                : "Autosaved"}
+                ? t("workspace.toolbar.autosaveFailed")
+                : t("workspace.toolbar.autosaved")}
           </span>
           <span
-            title="Remote GitHub Actions evaluation disabled in free-tier local config"
+            title={t("workspace.toolbar.runnerTitle")}
             className="hidden md:inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 font-mono text-[11px] text-zinc-400"
           >
-            Runner:{" "}
-            {manifest.ecosystem === "near"
-              ? "NEAR TypeScript VM (near-sdk-js)"
-              : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet", "cardano", "algorand", "tezos"].includes(
-                  manifest.ecosystem
-                )
-                ? `${manifest.ecosystem} Contract Sim`
-                : "solc + EthereumJS EVM"}
+            {t("workspace.toolbar.runner", {
+              name:
+                manifest.ecosystem === "near"
+                  ? "NEAR TypeScript VM (near-sdk-js)"
+                  : ["solana", "aptos", "stellar", "sui", "cosmos", "starknet", "cardano", "algorand", "tezos"].includes(
+                        manifest.ecosystem
+                      )
+                    ? t("workspace.toolbar.runnerContractSim", { ecosystem: manifest.ecosystem })
+                    : "solc + EthereumJS EVM",
+            })}
           </span>
           <Button
             size="sm"
@@ -389,7 +403,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
             className="border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset
+            {t("workspace.toolbar.reset")}
           </Button>
           <Button
             size="sm"
@@ -399,7 +413,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
             className="border-zinc-600 bg-zinc-800 text-white hover:bg-zinc-700"
           >
             <Play className="h-3.5 w-3.5 text-emerald-400" />
-            {running === "public" ? "Running..." : "Run Public Tests"}
+            {running === "public" ? t("workspace.toolbar.running") : t("workspace.toolbar.runPublicTests")}
           </Button>
           {isGuest ? (
             <Link
@@ -407,7 +421,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
               className="inline-flex h-8 items-center gap-2 rounded-md border border-blue-600 bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-600"
             >
               <Send className="h-3.5 w-3.5" />
-              Sign in to submit
+              {t("workspace.toolbar.signInToSubmit")}
             </Link>
           ) : (
             <Button
@@ -417,7 +431,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
               className="bg-blue-700 border-blue-600 text-white hover:bg-blue-600"
             >
               <Send className="h-3.5 w-3.5" />
-              {running === "submit" ? "Evaluating..." : "Submit & Evaluate"}
+              {running === "submit" ? t("workspace.toolbar.evaluating") : t("workspace.toolbar.submitEvaluate")}
             </Button>
           )}
         </div>
@@ -428,8 +442,11 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
             <span>
-              <strong>Contest Proctoring Active ({proctorData?.contestTitle}):</strong> Copy, cut,
-              paste, drag-drop, and solution unlocks are disabled to keep competition scoring fair.
+              {rich(
+                "workspace.proctor.banner",
+                { strong: (c) => <strong>{c}</strong> },
+                { contest: proctorData?.contestTitle ?? "" }
+              )}
             </span>
           </div>
           {clipboardNotice && (
@@ -445,25 +462,31 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-700/60 px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider">
               <UserRound className="h-3 w-3" />
-              Guest mode
+              {t("workspace.guest.badge")}
             </span>
             {guestLocked ? (
               <span>
-                {getDifficultyMeta(manifest.difficulty).label} challenges need an account. You can
-                read the problem and edit code; guests can run Beginner, Easy and Normal.
+                {t("workspace.guest.locked", {
+                  difficulty: tx(
+                    `common.difficulty.${getDifficultyMeta(manifest.difficulty).id}`,
+                    undefined,
+                    getDifficultyMeta(manifest.difficulty).label
+                  ),
+                })}
               </span>
             ) : (
               <span>
-                Public tests only ·{" "}
                 {guestRuns
-                  ? `${guestRuns.remaining} of ${guestRuns.limit} runs left this hour`
-                  : `${GUEST_LIMITS.RUNS_PER_HOUR} runs per hour`}{" "}
-                · your code stays in this browser
+                  ? t("workspace.guest.runsLeft", {
+                      remaining: guestRuns.remaining,
+                      limit: guestRuns.limit,
+                    })
+                  : t("workspace.guest.runsPerHour", { limit: GUEST_LIMITS.RUNS_PER_HOUR })}
               </span>
             )}
           </div>
           <Link href={authHref} className="font-semibold text-white underline underline-offset-2">
-            Create a free account to submit and earn points →
+            {t("workspace.guest.createAccount")}
           </Link>
         </div>
       )}
@@ -474,9 +497,9 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
             <AlertTriangle className="h-4 w-4 text-red-400" />
             <span>{errorBanner}</span>
           </div>
-          {/sign in/i.test(errorBanner) && (
+          {(errorBanner === t("workspace.error.signInRequired") || /sign in/i.test(errorBanner)) && (
             <Link href={authHref} className="shrink-0 font-semibold underline">
-              Sign In →
+              {t("workspace.error.signInLink")}
             </Link>
           )}
         </div>
@@ -487,14 +510,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
         {/* LEFT PANEL: Specification, Files, Hints, Solution */}
         <aside className="lg:col-span-3 flex flex-col border-b lg:border-b-0 lg:border-r border-zinc-800 bg-[#12151C]">
           <div className="flex border-b border-zinc-800 text-xs">
-            {(
-              [
-                ["spec", "Problem"],
-                ["hints", "Hints"],
-                ["solution", "Solution"],
-                ["history", "History"],
-              ] as const
-            ).map(([key, label]) => (
+            {LEFT_TABS.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -509,7 +525,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                     : "border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -519,7 +535,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
               <>
                 <div>
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                    Project Files
+                    {t("workspace.spec.projectFiles")}
                   </h2>
                   <div className="space-y-1">
                     {files.map((f) => (
@@ -562,7 +578,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                   }}
                 >
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                    Your task
+                    {t("workspace.spec.yourTask")}
                   </h2>
                   <Markdown source={readmeMarkdown} skipTitle className="cz-md-dark cz-md-compact" />
                 </div>
@@ -571,7 +587,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                   <div className="border-t border-zinc-800 pt-4">
                     <div className="flex items-center justify-between mb-2">
                       <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                        Local CLI Command (Mode B)
+                        {t("workspace.spec.cliCommand")}
                       </h2>
                       <button
                         type="button"
@@ -587,12 +603,12 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                         {cliCopied ? (
                           <>
                             <Check className="h-3 w-3 text-emerald-400" />
-                            Copied
+                            {t("common.action.copied")}
                           </>
                         ) : (
                           <>
                             <Copy className="h-3 w-3" />
-                            Copy
+                            {t("common.action.copy")}
                           </>
                         )}
                       </button>
@@ -604,8 +620,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                 ) : (
                   <div className="border-t border-zinc-800 pt-4">
                     <div className="rounded border border-amber-900/50 bg-amber-950/30 p-2.5 text-[11px] text-amber-200">
-                      Local CLI command copying is disabled during active proctored contests. Code
-                      and evaluate directly in this workspace.
+                      {t("workspace.proctor.cliDisabled")}
                     </div>
                   </div>
                 )}
@@ -615,10 +630,10 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
             {leftTab === "hints" && (
               <div className="space-y-3">
                 <p className="text-zinc-400">
-                  Reveal progressive engineering hints one at a time.
+                  {t("workspace.hints.intro")}
                 </p>
                 {manifest.hints.length === 0 ? (
-                  <p className="text-zinc-500">No hints configured for this challenge.</p>
+                  <p className="text-zinc-500">{t("workspace.hints.empty")}</p>
                 ) : (
                   manifest.hints.map((h) => {
                     const shown = revealedHints.includes(h.order);
@@ -627,7 +642,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 font-medium text-zinc-100">
                             <Lightbulb className="h-3.5 w-3.5 text-amber-400" />
-                            Hint {h.order}: {h.title}
+                            {t("workspace.hints.itemTitle", { order: h.order, title: h.title })}
                           </span>
                           {!shown && (
                             <button
@@ -635,7 +650,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                               onClick={() => setRevealedHints((p) => [...p, h.order])}
                               className="text-blue-400 hover:underline cursor-pointer"
                             >
-                              Reveal
+                              {t("workspace.hints.reveal")}
                             </button>
                           )}
                         </div>
@@ -653,7 +668,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                   <div className="rounded border border-zinc-800 bg-zinc-900 p-4 text-zinc-300">
                     <div className="flex items-center gap-2 font-medium text-white">
                       <KeyRound className="h-4 w-4 text-amber-400" />
-                      Reference Solution Protected
+                      {t("workspace.solution.protectedTitle")}
                     </div>
                     <p className="mt-1.5 text-zinc-400">{solutionError}</p>
                   </div>
@@ -661,7 +676,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                 {unlockedSolution && (
                   <div className="space-y-3">
                     <div className="rounded border border-emerald-900 bg-emerald-950/40 p-3 text-emerald-300">
-                      Unlocked via verified challenge completion.
+                      {t("workspace.solution.unlocked")}
                     </div>
                     <p className="text-zinc-300 whitespace-pre-wrap">
                       {unlockedSolution.explanationMarkdown}
@@ -684,7 +699,7 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                 {submissions.length === 0 ? (
                   <div className="flex items-center gap-2 text-zinc-500">
                     <History className="h-4 w-4" />
-                    No recorded submissions yet (or sign in to view).
+                    {t("workspace.history.empty")}
                   </div>
                 ) : (
                   submissions.map((s) => (
@@ -694,10 +709,10 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                     >
                       <div>
                         <div className="font-medium text-zinc-100">
-                          {s.passed ? "PASSED" : s.status.toUpperCase()}
+                          {s.passed ? t("workspace.status.passed") : statusLabel(s.status)}
                         </div>
                         <div className="font-mono text-[11px] text-zinc-500">
-                          {new Date(s.createdAt).toLocaleString()}
+                          {date(s.createdAt, { dateStyle: "short", timeStyle: "medium" })}
                         </div>
                       </div>
                       <div className="font-mono text-xs text-zinc-200">
@@ -727,7 +742,9 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
               >
                 <FolderOpen className="h-3 w-3 text-zinc-500" />
                 {f.path}
-                {f.readOnly && <span className="text-[10px] text-zinc-500">(ro)</span>}
+                {f.readOnly && (
+                  <span className="text-[10px] text-zinc-500">{t("workspace.editor.readOnlyTag")}</span>
+                )}
               </button>
             ))}
           </div>
@@ -754,13 +771,21 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
               <span className="flex items-center gap-1.5">
                 <Terminal className="h-3.5 w-3.5 text-zinc-400" />
                 {manifest.ecosystem === "near"
-                  ? "Compiler & NEAR VM Execution Logs"
-                  : "Compiler & EVM Execution Logs"}
+                  ? t("workspace.logs.titleNear")
+                  : t("workspace.logs.titleEvm")}
               </span>
               {result && (
                 <span>
-                  {result.compilerVersion.split("+")[0]} · {result.totalDurationMs}ms
-                  {result.averageGasUsed ? ` · avg ${result.averageGasUsed.toLocaleString()} gas` : ""}
+                  {result.averageGasUsed
+                    ? t("workspace.logs.summaryWithGas", {
+                        compiler: result.compilerVersion.split("+")[0] ?? "",
+                        duration: result.totalDurationMs,
+                        gas: number(result.averageGasUsed),
+                      })
+                    : t("workspace.logs.summary", {
+                        compiler: result.compilerVersion.split("+")[0] ?? "",
+                        duration: result.totalDurationMs,
+                      })}
                 </span>
               )}
             </div>
@@ -768,8 +793,8 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
               {!result ? (
                 <div className="text-zinc-500">
                   {manifest.ecosystem === "near"
-                    ? 'Ready. Press "Run Public Tests" (or Cmd/Ctrl+S) to typecheck TypeScript and execute in the NEAR VM.'
-                    : 'Ready. Press "Run Public Tests" (or Cmd/Ctrl+S) to compile with solc 0.8.28 and execute in EVM.'}
+                    ? t("workspace.logs.readyNear")
+                    : t("workspace.logs.readyEvm")}
                 </div>
               ) : (
                 result.sanitizedLogs.map((line, i) => (
@@ -807,16 +832,16 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
         >
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Evaluation Status
+              {t("workspace.evaluation.title")}
             </h2>
             {!result ? (
               <div className="mt-2 rounded border border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-400">
-                No test run yet.
+                {t("workspace.evaluation.empty")}
               </div>
             ) : (
               <div className="mt-2 rounded border border-zinc-800 bg-zinc-900/70 p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-300">Outcome</span>
+                  <span className="text-xs font-medium text-zinc-300">{t("workspace.evaluation.outcome")}</span>
                   <Badge
                     tone={result.status === "passed" ? "green" : "red"}
                     className={
@@ -825,12 +850,12 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                         : "border-red-800 bg-red-950 text-red-300"
                     }
                   >
-                    {result.status.toUpperCase()}
+                    {statusLabel(result.status)}
                   </Badge>
                 </div>
                 {typeof result.score === "number" && (
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-400">Verified Score</span>
+                    <span className="text-zinc-400">{t("workspace.evaluation.verifiedScore")}</span>
                     <span className="font-mono font-semibold text-white">
                       {result.score} / {result.maxPoints}
                     </span>
@@ -839,19 +864,19 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                 {result.scoringBreakdown?.components && (
                   <div className="grid grid-cols-2 gap-1.5 border-t border-zinc-800 pt-2 font-mono text-[10px]">
                     <div className="flex justify-between rounded bg-zinc-950/60 px-2 py-1 text-zinc-300">
-                      <span className="text-zinc-500">Func</span>
+                      <span className="text-zinc-500">{t("workspace.evaluation.breakdown.functional")}</span>
                       <span>{result.scoringBreakdown.components.functionalCorrectness}</span>
                     </div>
                     <div className="flex justify-between rounded bg-zinc-950/60 px-2 py-1 text-zinc-300">
-                      <span className="text-zinc-500">Sec</span>
+                      <span className="text-zinc-500">{t("workspace.evaluation.breakdown.security")}</span>
                       <span>{result.scoringBreakdown.components.securityInvariants}</span>
                     </div>
                     <div className="flex justify-between rounded bg-zinc-950/60 px-2 py-1 text-zinc-300">
-                      <span className="text-zinc-500">Eff</span>
+                      <span className="text-zinc-500">{t("workspace.evaluation.breakdown.efficiency")}</span>
                       <span>{result.scoringBreakdown.components.efficiency}</span>
                     </div>
                     <div className="flex justify-between rounded bg-zinc-950/60 px-2 py-1 text-zinc-300">
-                      <span className="text-zinc-500">Qual</span>
+                      <span className="text-zinc-500">{t("workspace.evaluation.breakdown.quality")}</span>
                       <span>{result.scoringBreakdown.components.codeQuality}</span>
                     </div>
                   </div>
@@ -861,12 +886,15 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1">
                         <Lock className="h-3 w-3" />
-                        Hidden Suite
+                        {t("workspace.evaluation.hiddenSuite")}
                       </span>
                       <span className="font-mono text-zinc-200">
                         {result.hiddenTestsSummary.evaluated
-                          ? `${result.hiddenTestsSummary.passed}/${result.hiddenTestsSummary.total} passed`
-                          : "Not evaluated"}
+                          ? t("workspace.evaluation.hiddenPassed", {
+                              passed: result.hiddenTestsSummary.passed,
+                              total: result.hiddenTestsSummary.total,
+                            })
+                          : t("workspace.evaluation.hiddenNotEvaluated")}
                       </span>
                     </div>
                     {result.hiddenTestsSummary.notice && (
@@ -880,41 +908,41 @@ export function IdeWorkspace({ challenge }: { challenge: PublicChallengeView }) 
 
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Public Test Cases
+              {t("workspace.tests.title")}
             </h2>
             <div className="mt-2 space-y-2">
               {!result ? (
                 <div className="text-xs text-zinc-500">
-                  Run tests to inspect per-function pass/fail and gas metrics.
+                  {t("workspace.tests.empty")}
                 </div>
               ) : result.publicTests.length === 0 ? (
                 <div className="text-xs text-red-400">
-                  Compilation failed — fix compiler errors in logs to execute tests.
+                  {t("workspace.tests.compilationFailed")}
                 </div>
               ) : (
-                result.publicTests.map((t) => (
+                result.publicTests.map((test) => (
                   <div
-                    key={`${t.contract}.${t.name}`}
+                    key={`${test.contract}.${test.name}`}
                     className="rounded border border-zinc-800 bg-zinc-900/50 p-2.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 font-mono text-zinc-200 truncate">
-                        {t.passed ? (
+                        {test.passed ? (
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                         ) : (
                           <XCircle className="h-3.5 w-3.5 shrink-0 text-red-400" />
                         )}
-                        {t.name}()
+                        {test.name}()
                       </span>
-                      {typeof t.gasUsed === "number" && (
+                      {typeof test.gasUsed === "number" && (
                         <span className="font-mono text-[11px] text-zinc-400 shrink-0">
-                          {t.gasUsed.toLocaleString()} gas
+                          {t("workspace.tests.gasUsed", { gas: number(test.gasUsed) })}
                         </span>
                       )}
                     </div>
-                    {t.reason && (
+                    {test.reason && (
                       <div className="mt-1.5 font-mono text-[11px] text-red-300 break-words">
-                        <ChevronRight className="inline h-3 w-3" /> {t.reason}
+                        <ChevronRight className="inline h-3 w-3" /> {test.reason}
                       </div>
                     )}
                   </div>

@@ -15,8 +15,8 @@ import {
   searchChallenges,
   validateLoadedChallengeAssets,
 } from "./challenges/index";
-import { generateStaticParams as generateDetailStaticParams } from "../app/challenges/[slug]/page";
-import { generateStaticParams as generateWorkspaceStaticParams } from "../app/workspace/[slug]/page";
+import { generateStaticParams as generateDetailStaticParams } from "../app/[locale]/challenges/[slug]/page";
+import { generateStaticParams as generateWorkspaceStaticParams } from "../app/[locale]/workspace/[slug]/page";
 import { GET as getChallengeApi } from "../app/api/v1/challenges/[slug]/route";
 
 describe("Challenge Routing, Data Access & Regression Suite", () => {

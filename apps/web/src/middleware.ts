@@ -1,8 +1,59 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import {
+  DEFAULT_LOCALE,
+  LOCALE_COOKIE,
+  isLocale,
+  isUnlocalizedPath,
+  negotiateLocale,
+  splitLocale,
+  type Locale,
+} from "@/i18n/config";
 
 /**
- * Keeps a signed-in visitor signed in.
+ * Decides which language a request is served in.
+ *
+ * Every page lives under `app/[locale]/`. English is the default and keeps its bare URLs
+ * (`/academy`), which are rewritten internally to `/en/academy`. Other languages are
+ * addressed by prefix (`/hi/academy`).
+ *
+ * For a bare URL the visitor's saved choice wins, then the browser's `Accept-Language`;
+ * either one sends them to the prefixed URL for that language. An explicit prefix is always
+ * honoured as-is, so a shared `/es/…` link opens in Spanish for everyone.
+ */
+function resolveLocaleRouting(request: NextRequest): NextResponse | { rewrite: URL | null } {
+  const { pathname } = request.nextUrl;
+  if (isUnlocalizedPath(pathname)) return { rewrite: null };
+
+  const { locale: prefix, pathname: bare } = splitLocale(pathname);
+
+  if (prefix === DEFAULT_LOCALE) {
+    // `/en/academy` is not a public URL: one canonical address per page.
+    const url = request.nextUrl.clone();
+    url.pathname = bare;
+    return NextResponse.redirect(url, 308);
+  }
+  if (prefix) return { rewrite: null };
+
+  const saved = request.cookies.get(LOCALE_COOKIE)?.value;
+  const preferred: Locale = isLocale(saved)
+    ? saved
+    : (negotiateLocale(request.headers.get("accept-language")) ?? DEFAULT_LOCALE);
+
+  const url = request.nextUrl.clone();
+  url.pathname = `/${preferred}${bare === "/" ? "" : bare}`;
+  if (preferred !== DEFAULT_LOCALE) {
+    const response = NextResponse.redirect(url, 307);
+    // The target depends on the visitor, so shared caches must not reuse it.
+    response.headers.set("Vary", "Accept-Language, Cookie");
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+  return { rewrite: url };
+}
+
+/**
+ * Locale routing, then keeping a signed-in visitor signed in.
  *
  * A Supabase access token lasts about an hour. Pages rendered on the server can read the
  * session cookies but cannot write them, so a token refreshed during a page render was
@@ -14,14 +65,22 @@ import { createServerClient } from "@supabase/ssr";
  * expired, so a normal request pays nothing for this.
  */
 export async function middleware(request: NextRequest) {
+  const routing = resolveLocaleRouting(request);
+  if (routing instanceof NextResponse) return routing;
+
+  const forward = () =>
+    routing.rewrite
+      ? NextResponse.rewrite(routing.rewrite, { request })
+      : NextResponse.next({ request });
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
   const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
   if (!hasSession || !url || !anonKey || url.includes("your-project-ref")) {
-    return NextResponse.next();
+    return forward();
   }
 
-  let response = NextResponse.next({ request });
+  let response = forward();
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
@@ -29,7 +88,7 @@ export async function middleware(request: NextRequest) {
         cookiesToSet: Array<{ name: string; value: string; options?: Record<string, unknown> }>
       ) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
+        response = forward();
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
         }
@@ -48,6 +107,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   // Everything except build output and static files.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|woff2?)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|webmanifest|woff2?)$).*)",
   ],
 };

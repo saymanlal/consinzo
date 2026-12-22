@@ -16,14 +16,12 @@ const ORBITS = [
   { d: 1, yaw: "-52deg", tilt: "72deg", dur: "38s", reverse: false },
 ];
 
-const FACES = ["Build", "Test", "Break", "Master"];
-
 /**
- * The hero's centrepiece: a cube that turns to show the four verbs, inside three tilted
+ * The hero's centrepiece: a cube that turns to show the four verbs (`faces`, already translated), inside three tilted
  * orbits of ecosystem logos. Pure CSS 3D; the pointer only leans the whole scene a little.
  * Decorative, so it is hidden from assistive technology.
  */
-export function HeroScene({ logos }: { logos: HeroSceneLogo[] }) {
+export function HeroScene({ logos, faces }: { logos: HeroSceneLogo[]; faces: string[] }) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -91,8 +89,8 @@ export function HeroScene({ logos }: { logos: HeroSceneLogo[] }) {
 
         <div className="cz-cube-wrap">
           <div className="cz-cube">
-            {FACES.map((word) => (
-              <span key={word} className="cz-cube-face">
+            {faces.map((word, i) => (
+              <span key={i} className="cz-cube-face">
                 {word}
               </span>
             ))}

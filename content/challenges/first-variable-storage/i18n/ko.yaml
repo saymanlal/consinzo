@@ -1,0 +1,16 @@
+title: "첫 번째 변수 저장하고 업데이트하기"
+description: "부호 없는 정수를 온체인에 저장하고, 다시 읽고, setter 함수로 업데이트하면서 상태 변수가 무엇인지 배웁니다."
+learning_objectives:
+  - "컨트랙트에 영구적인 uint256 상태 변수 선언하기"
+  - "상태를 수정하지 않고 읽는 getter 함수 작성하기"
+  - "상태를 업데이트하고 이벤트를 발생시키는 setter 함수 작성하기"
+common_mistakes:
+  - "함수 매개변수 이름을 밑줄 없이 상태 변수와 똑같이 지어 상태 변수를 가리는(shadowing) 것"
+  - "getter 함수를 view로 표시하지 않거나 returns 타입을 빠뜨리는 것"
+hints:
+  - order: 1
+    title: "생성자에서 초기화하기"
+    content: "생성자 안에서 `storedValue = initialValue;`를 대입해 컨트랙트가 호출자가 선택한 숫자로 시작하게 하세요."
+  - order: 2
+    title: "업데이트할 때 이벤트 발생시키기"
+    content: "`setNumber(uint256 nextValue)`에서 `storedValue = nextValue;`로 업데이트한 다음 `emit NumberUpdated(nextValue);`를 호출하세요."

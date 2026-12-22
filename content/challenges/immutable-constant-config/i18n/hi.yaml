@@ -1,0 +1,12 @@
+title: "Immutable और Constant फ़ीस कॉन्फ़िगरेशन"
+description: "एक फ़ीस कॉन्फ़िगरेशन कॉन्ट्रैक्ट बनाएँ, जिसकी सीमाएँ compile-time constant हों और जिसकी सेटिंग्स constructor में एक बार जाँचकर immutable के रूप में स्टोर हों, फिर उनसे निकलने वाले view फ़ंक्शन उपलब्ध कराएँ।"
+hints:
+  - order: 1
+    title: "असाइन करने से पहले जाँचें"
+    content: "पहले constructor के दोनों आर्ग्युमेंट जाँचें और संबंधित custom error के साथ revert करें। immutable को केवल constructor के दौरान असाइन किया जा सकता है, इसलिए गलत मान ठीक करने का दूसरा मौका नहीं मिलता।"
+  - order: 2
+    title: "भाग देने से पहले गुणा करें"
+    content: "feeFor को amount * feeBps / BPS_DENOMINATOR इसी क्रम में निकालना चाहिए। पहले भाग देने से वह सटीकता खो जाती है जिसकी छोटी राशियों को ज़रूरत होती है।"
+  - order: 3
+    title: "net राशि को फ़ीस से निकालें"
+    content: "netAmount का मान amount में से feeFor(amount) घटाने पर मिलता है। इसे दूसरे भाग से निकालने पर फ़ीस और net का जोड़ amount से एक wei अलग हो सकता है।"

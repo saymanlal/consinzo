@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/i18n/link";
+import { useRouter } from "@/i18n/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
@@ -27,6 +27,8 @@ import { CHALLENGE_CATEGORIES } from "@consinzo/shared";
 import { ECOSYSTEM_REGISTRY } from "@consinzo/ecosystem-registry";
 import { Card, Input } from "@consinzo/ui";
 
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import {
   SolveDeckLeftRail,
@@ -67,6 +69,13 @@ const PAGE_SIZES = [25, 50, 100] as const;
 
 type SortKey = "number" | "title" | "difficulty" | "points";
 type SortDir = "asc" | "desc";
+
+const SORT_LABELS: Record<SortKey, MessageKey> = {
+  number: "challenges.sort.number",
+  title: "challenges.sort.title",
+  difficulty: "challenges.sort.difficulty",
+  points: "challenges.sort.points",
+};
 
 const SELECT =
   "h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-slate-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
@@ -138,6 +147,7 @@ export function ChallengeCatalogueClient({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t, tx } = useI18n();
   const [query, setQuery] = useState("");
   const [ecosystem, setEcosystem] = useState("all");
   const [difficulty, setDifficulty] = useState<"all" | DifficultyTier>("all");
@@ -422,11 +432,11 @@ export function ChallengeCatalogueClient({
   );
 
   const TOPIC_PILLS: Array<{ id: KindFilter; label: string }> = [
-    { id: "all", label: "All Topics" },
-    { id: "problem-solving", label: `Logic Basics (${basicsCount})` },
-    { id: "engineering", label: "Smart Contracts" },
-    { id: "security", label: `Security (${securityCount})` },
-    { id: "multi-language", label: "Multi-Language" },
+    { id: "all", label: t("challenges.kind.all") },
+    { id: "problem-solving", label: t("challenges.kind.basicsCount", { count: basicsCount }) },
+    { id: "engineering", label: t("challenges.kind.engineering") },
+    { id: "security", label: t("challenges.kind.securityCount", { count: securityCount }) },
+    { id: "multi-language", label: t("challenges.kind.multiLanguage") },
   ];
 
   function SortHeader({ label, column, className }: { label: string; column: SortKey; className?: string }) {
@@ -483,7 +493,7 @@ export function ChallengeCatalogueClient({
       </div>
 
       {/* CENTER WORKBENCH: Topic Counts -> Kind/Language Pills -> Toolbar -> Difficulty -> Problems Table */}
-      <section aria-label="Problem set" className="order-1 min-w-0 space-y-4 lg:order-2">
+      <section aria-label={t("challenges.catalogue.aria")} className="order-1 min-w-0 space-y-4 lg:order-2">
         {/* Top Tag Count Bar (like LeetCode's Array 2281 · String 901 ... Expand) */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
           {visibleCategories.map((cat) => {
@@ -514,11 +524,11 @@ export function ChallengeCatalogueClient({
             >
               {showAllTopics ? (
                 <>
-                  Collapse <ChevronUp className="h-3.5 w-3.5" />
+                  {t("challenges.topics.collapse")} <ChevronUp className="h-3.5 w-3.5" />
                 </>
               ) : (
                 <>
-                  Expand <ChevronDown className="h-3.5 w-3.5" />
+                  {t("challenges.topics.expand")} <ChevronDown className="h-3.5 w-3.5" />
                 </>
               )}
             </button>
@@ -526,7 +536,7 @@ export function ChallengeCatalogueClient({
         </div>
 
         {/* Horizontal Pill Bar (All Topics, Basics, Smart Contracts, Security, plus Language quick chips) */}
-        <div role="tablist" aria-label="Problem type" className="flex gap-2 overflow-x-auto pb-1">
+        <div role="tablist" aria-label={t("challenges.kind.aria")} className="flex gap-2 overflow-x-auto pb-1">
           {TOPIC_PILLS.map((tab) => {
             const active = kind === tab.id;
             return (
@@ -574,8 +584,8 @@ export function ChallengeCatalogueClient({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search questions by #, title, tag…"
-                aria-label="Search problems"
+                placeholder={t("challenges.search.placeholder")}
+                aria-label={t("challenges.search.aria")}
                 className="h-8 rounded-full pl-8 text-xs"
               />
             </div>
@@ -583,11 +593,11 @@ export function ChallengeCatalogueClient({
             <button
               type="button"
               onClick={() => sortBy(sort)}
-              title="Toggle sort direction"
+              title={t("challenges.sort.toggleDirection")}
               className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
             >
               <ArrowUpDown className="h-3.5 w-3.5" />
-              <span className="capitalize">{sort}</span>
+              <span className="capitalize">{t(SORT_LABELS[sort])}</span>
             </button>
 
             <button
@@ -601,7 +611,7 @@ export function ChallengeCatalogueClient({
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Filters
+              {t("challenges.filters.title")}
               {activeFilterCount > 0 && (
                 <span className="rounded-full bg-white/20 px-1.5 font-mono text-[10px]">
                   {activeFilterCount}
@@ -612,13 +622,16 @@ export function ChallengeCatalogueClient({
             <div className="ml-auto flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                {passedSlugs.size}/{initialChallenges.length} Solved
+                {t("challenges.progress.solvedCount", {
+                  solved: passedSlugs.size,
+                  total: initialChallenges.length,
+                })}
               </span>
               <button
                 type="button"
                 onClick={pickRandom}
                 disabled={filtered.length === 0}
-                title="Pick a random unsolved challenge"
+                title={t("challenges.random.title")}
                 className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
               >
                 <Shuffle className="h-3.5 w-3.5" />
@@ -633,23 +646,23 @@ export function ChallengeCatalogueClient({
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as StatusFilter)}
-                  aria-label="Status"
+                  aria-label={t("common.label.status")}
                   className={SELECT}
                 >
-                  <option value="all">Status: All</option>
-                  <option value="todo">To do</option>
-                  <option value="attempted">Attempted</option>
-                  <option value="solved">Solved</option>
-                  <option value="saved">Saved</option>
+                  <option value="all">{t("challenges.filters.statusAll")}</option>
+                  <option value="todo">{t("challenges.status.todo")}</option>
+                  <option value="attempted">{t("challenges.status.attempted")}</option>
+                  <option value="solved">{t("challenges.status.solved")}</option>
+                  <option value="saved">{t("challenges.status.saved")}</option>
                 </select>
 
                 <select
                   value={ecosystem}
                   onChange={(e) => setEcosystem(e.target.value)}
-                  aria-label="Blockchain"
+                  aria-label={t("challenges.filters.blockchain")}
                   className={SELECT}
                 >
-                  <option value="all">All blockchains</option>
+                  <option value="all">{t("challenges.filters.allBlockchains")}</option>
                   {ECOSYSTEM_REGISTRY.filter((eco) => usedEcosystems.has(eco.id)).map((eco) => (
                     <option key={eco.id} value={eco.id}>
                       {eco.name}
@@ -660,10 +673,10 @@ export function ChallengeCatalogueClient({
                 <select
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  aria-label="Language"
+                  aria-label={t("common.label.language")}
                   className={SELECT}
                 >
-                  <option value="all">All languages</option>
+                  <option value="all">{t("challenges.filters.allLanguages")}</option>
                   {languages.map((l) => (
                     <option key={l} value={l}>
                       {l}
@@ -674,10 +687,10 @@ export function ChallengeCatalogueClient({
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  aria-label="Topic"
+                  aria-label={t("challenges.filters.topic")}
                   className={SELECT}
                 >
-                  <option value="all">All topics</option>
+                  <option value="all">{t("challenges.filters.allTopics")}</option>
                   {CHALLENGE_CATEGORIES.filter((cat) =>
                     categoryStats.some((s) => s.id === cat.id)
                   ).map((cat) => (
@@ -688,7 +701,7 @@ export function ChallengeCatalogueClient({
                 </select>
               </div>
 
-              <div role="group" aria-label="Difficulty" className="flex flex-wrap items-center gap-1.5">
+              <div role="group" aria-label={t("common.label.difficulty")} className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   aria-pressed={difficulty === "all"}
@@ -699,7 +712,7 @@ export function ChallengeCatalogueClient({
                       : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                   }`}
                 >
-                  All ({matchesOtherFilters.length})
+                  {t("challenges.filters.allCount", { count: matchesOtherFilters.length })}
                 </button>
                 {DIFFICULTY_TIERS.map((tier) => {
                   const meta = DIFFICULTY_META[tier];
@@ -717,7 +730,7 @@ export function ChallengeCatalogueClient({
                       }`}
                     >
                       <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden />
-                      {meta.label}
+                      {tx(`common.difficulty.${tier}`, undefined, meta.label)}
                       <span className="font-mono opacity-60">{tierCounts[tier]}</span>
                     </button>
                   );
@@ -730,7 +743,7 @@ export function ChallengeCatalogueClient({
                     className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline dark:text-cyan-300"
                   >
                     <X className="h-3 w-3" />
-                    Reset filters
+                    {t("challenges.filters.reset")}
                   </button>
                 )}
               </div>
@@ -742,17 +755,17 @@ export function ChallengeCatalogueClient({
         {filtered.length === 0 ? (
           <Card className="p-10 text-center">
             <p className="text-sm font-medium text-zinc-900 dark:text-white">
-              No matching problems
+              {t("challenges.empty.title")}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
-              Try adjusting your filters or clearing search keywords.
+              {t("challenges.empty.body")}
             </p>
             <button
               type="button"
               onClick={clearFilters}
               className="mt-4 cursor-pointer rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
             >
-              Clear filters
+              {t("challenges.empty.clear")}
             </button>
           </Card>
         ) : (
@@ -761,20 +774,20 @@ export function ChallengeCatalogueClient({
               <thead className="border-b border-zinc-200 text-[11px] text-zinc-500 dark:border-zinc-800">
                 <tr>
                   <th scope="col" className="w-10 py-2.5 pl-4 pr-1 font-semibold uppercase">
-                    <span className="sr-only">Status</span>
+                    <span className="sr-only">{t("common.label.status")}</span>
                   </th>
                   <SortHeader label="#" column="number" className="hidden w-12 px-2 py-2.5 sm:table-cell" />
-                  <SortHeader label="Title" column="title" className="px-2 py-2.5" />
+                  <SortHeader label={t("challenges.table.title")} column="title" className="px-2 py-2.5" />
                   <th scope="col" className="hidden px-2 py-2.5 font-semibold uppercase tracking-wider xl:table-cell">
-                    Chain
+                    {t("challenges.table.chain")}
                   </th>
                   <th scope="col" className="hidden px-2 py-2.5 font-semibold uppercase tracking-wider md:table-cell">
-                    Lang
+                    {t("challenges.table.lang")}
                   </th>
-                  <SortHeader label="Difficulty" column="difficulty" className="hidden px-2 py-2.5 sm:table-cell" />
-                  <SortHeader label="Pts" column="points" className="hidden px-2 py-2.5 text-right sm:table-cell" />
+                  <SortHeader label={t("common.label.difficulty")} column="difficulty" className="hidden px-2 py-2.5 sm:table-cell" />
+                  <SortHeader label={t("challenges.table.points")} column="points" className="hidden px-2 py-2.5 text-right sm:table-cell" />
                   <th scope="col" className="w-24 py-2.5 pl-2 pr-4 text-right font-semibold uppercase">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t("challenges.table.actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -783,7 +796,7 @@ export function ChallengeCatalogueClient({
                 {dailyChallenge && activeFilterCount === 0 && currentPage === 1 && (
                   <tr className="border-b border-zinc-200 bg-blue-50/50 dark:border-zinc-800 dark:bg-cyan-500/10">
                     <td className="py-2.5 pl-4 pr-1">
-                      <CalendarDays className="h-4 w-4 text-blue-600 dark:text-cyan-300" aria-label="Daily highlight" />
+                      <CalendarDays className="h-4 w-4 text-blue-600 dark:text-cyan-300" aria-label={t("challenges.daily.aria")} />
                     </td>
                     <td className="hidden px-2 py-2.5 font-mono text-xs text-blue-700 dark:text-cyan-300 sm:table-cell">
                       {dailyChallenge.number}
@@ -800,7 +813,7 @@ export function ChallengeCatalogueClient({
                           {dailyChallenge.title}
                         </span>
                         <span className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-blue-800 dark:bg-cyan-400/20 dark:text-cyan-200">
-                          Daily
+                          {t("challenges.daily.badge")}
                         </span>
                       </Link>
                     </td>
@@ -818,7 +831,7 @@ export function ChallengeCatalogueClient({
                     </td>
                     <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right">
                       <Link href={`/workspace/${dailyChallenge.slug}`} className="cz-mini cz-mini-solid">
-                        Solve
+                        {t("challenges.row.solve")}
                       </Link>
                     </td>
                   </tr>
@@ -836,15 +849,24 @@ export function ChallengeCatalogueClient({
                     >
                       <td className="py-2.5 pl-4 pr-1">
                         {passed ? (
-                          <span title="Solved">
-                            <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-label="Solved" />
+                          <span title={t("challenges.status.solved")}>
+                            <CheckCircle2
+                              className="h-4 w-4 text-emerald-500"
+                              aria-label={t("challenges.status.solved")}
+                            />
                           </span>
                         ) : attempted ? (
-                          <span title="Attempted">
-                            <CircleDashed className="h-4 w-4 text-amber-500" aria-label="Attempted" />
+                          <span title={t("challenges.status.attempted")}>
+                            <CircleDashed
+                              className="h-4 w-4 text-amber-500"
+                              aria-label={t("challenges.status.attempted")}
+                            />
                           </span>
                         ) : (
-                          <Circle className="h-4 w-4 text-zinc-300 dark:text-zinc-700" aria-label="Not started" />
+                          <Circle
+                            className="h-4 w-4 text-zinc-300 dark:text-zinc-700"
+                            aria-label={t("challenges.status.notStarted")}
+                          />
                         )}
                       </td>
                       <td className="hidden px-2 py-2.5 font-mono text-xs text-zinc-500 sm:table-cell">
@@ -863,13 +885,16 @@ export function ChallengeCatalogueClient({
                             {c.title}
                           </Link>
                           {c.is_security_mission && (
-                            <span title="Security mission" className="shrink-0">
-                              <Shield className="h-3.5 w-3.5 text-rose-500" aria-label="Security mission" />
+                            <span title={t("challenges.label.securityMission")} className="shrink-0">
+                              <Shield
+                                className="h-3.5 w-3.5 text-rose-500"
+                                aria-label={t("challenges.label.securityMission")}
+                              />
                             </span>
                           )}
                           {basics && (
                             <span className="hidden shrink-0 rounded border border-zinc-300 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-zinc-600 dark:border-zinc-700 dark:text-zinc-400 sm:inline">
-                              Basics
+                              {t("challenges.row.basics")}
                             </span>
                           )}
                         </div>
@@ -899,15 +924,19 @@ export function ChallengeCatalogueClient({
                           <button
                             type="button"
                             onClick={() => toggleBookmark(c.slug)}
-                            title={saved ? "Remove from saved" : "Save for later"}
-                            aria-label={`${saved ? "Remove bookmark from" : "Bookmark"} ${c.title}`}
+                            title={saved ? t("challenges.bookmark.removeTitle") : t("challenges.bookmark.saveTitle")}
+                            aria-label={
+                              saved
+                                ? t("challenges.bookmark.removeAria", { title: c.title })
+                                : t("challenges.bookmark.addAria", { title: c.title })
+                            }
                             aria-pressed={saved}
                             className="cursor-pointer rounded p-1 text-zinc-400 hover:text-violet-500"
                           >
                             <Bookmark className={`h-3.5 w-3.5 ${saved ? "fill-violet-500 text-violet-500" : ""}`} />
                           </button>
                           <Link href={`/workspace/${c.slug}`} className="cz-mini cz-mini-solid">
-                            {passed ? "Again" : "Solve"}
+                            {passed ? t("challenges.row.again") : t("challenges.row.solve")}
                           </Link>
                         </div>
                       </td>
@@ -922,11 +951,11 @@ export function ChallengeCatalogueClient({
         {/* Pagination */}
         {filtered.length > 0 && (
           <nav
-            aria-label="Pages"
+            aria-label={t("challenges.pagination.aria")}
             className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600 dark:text-zinc-400"
           >
             <div className="flex items-center gap-2">
-              <label htmlFor="cz-page-size">Per page</label>
+              <label htmlFor="cz-page-size">{t("challenges.pagination.perPage")}</label>
               <select
                 id="cz-page-size"
                 value={pageSize}
@@ -940,7 +969,11 @@ export function ChallengeCatalogueClient({
                 ))}
               </select>
               <span>
-                {firstShown}–{lastShown} of {filtered.length}
+                {t("challenges.pagination.range", {
+                  first: firstShown,
+                  last: lastShown,
+                  total: filtered.length,
+                })}
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -948,7 +981,7 @@ export function ChallengeCatalogueClient({
                 type="button"
                 onClick={() => setPage(currentPage - 1)}
                 disabled={currentPage <= 1}
-                aria-label="Previous page"
+                aria-label={t("challenges.pagination.previous")}
                 className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -976,7 +1009,7 @@ export function ChallengeCatalogueClient({
                 type="button"
                 onClick={() => setPage(currentPage + 1)}
                 disabled={currentPage >= pageCount}
-                aria-label="Next page"
+                aria-label={t("challenges.pagination.next")}
                 className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900"
               >
                 <ChevronRight className="h-4 w-4" />

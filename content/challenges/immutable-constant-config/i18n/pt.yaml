@@ -1,0 +1,12 @@
+title: "Configuração de taxa com immutable e constant"
+description: "Construa um contrato de configuração de taxa cujos limites são constantes de tempo de compilação e cujas configurações são validadas uma única vez no construtor e armazenadas como immutables, e depois exponha views derivadas delas."
+hints:
+  - order: 1
+    title: "Valide antes de atribuir"
+    content: "Verifique primeiro os dois argumentos do construtor e reverta com o erro personalizado correspondente. Uma immutable só pode receber valor durante a construção, então não há segunda chance de corrigir um valor ruim."
+  - order: 2
+    title: "Multiplique antes de dividir"
+    content: "feeFor deve calcular amount * feeBps / BPS_DENOMINATOR nessa ordem. Dividir primeiro joga fora a precisão de que valores pequenos precisam."
+  - order: 3
+    title: "Derive o valor líquido a partir da taxa"
+    content: "netAmount é amount menos feeFor(amount). Calculá-lo com uma segunda divisão pode fazer a soma da taxa com o líquido diferir de amount em um wei."

@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
-import { ChallengeManifestSchema, type ChallengeManifest } from "@consinzo/challenge-spec";
+import {
+  ChallengeManifestSchema,
+  ChallengeTranslationSchema,
+  findChallengeTranslationIssues,
+  type ChallengeManifest,
+} from "@consinzo/challenge-spec";
 import { ConsinzoError, FREE_TIER_LIMITS, type ProjectFile } from "@consinzo/shared";
 
 export interface ChallengeValidationResult {
@@ -181,6 +186,57 @@ export function validateChallengeDirectory(challengeDir: string): ChallengeValid
     errors,
     warnings,
   };
+}
+
+/**
+ * Validates a challenge package's `i18n/` directory: only known locales, YAML that matches
+ * the translation schema, list lengths and hint orders that line up with the manifest, and
+ * no empty translated statements. A package without `i18n/` is valid.
+ */
+export function validateChallengeTranslations(
+  challengeDir: string,
+  manifest: ChallengeManifest,
+  locales: readonly string[]
+): string[] {
+  const dir = path.join(challengeDir, "i18n");
+  if (!fs.existsSync(dir)) return [];
+  const known = new Set(locales);
+  const errors: string[] = [];
+
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name);
+    const overlay = /^([a-zA-Z-]+)\.yaml$/.exec(name);
+    const readme = /^README\.([a-zA-Z-]+)\.md$/.exec(name);
+    const locale = overlay?.[1] ?? readme?.[1];
+    if (!locale) {
+      errors.push(`i18n/${name}: expected <locale>.yaml or README.<locale>.md`);
+      continue;
+    }
+    if (!known.has(locale)) {
+      errors.push(`i18n/${name}: "${locale}" is not a registered locale`);
+      continue;
+    }
+    if (readme) {
+      if (!fs.readFileSync(file, "utf8").trim()) errors.push(`i18n/${name}: translated statement is empty`);
+      continue;
+    }
+    let raw: unknown;
+    try {
+      raw = YAML.parse(fs.readFileSync(file, "utf8"));
+    } catch (err) {
+      errors.push(`i18n/${name}: invalid YAML (${(err as Error).message})`);
+      continue;
+    }
+    const parsed = ChallengeTranslationSchema.safeParse(raw);
+    if (!parsed.success) {
+      errors.push(
+        ...parsed.error.issues.map((i) => `i18n/${name}: ${i.path.join(".") || "(root)"}: ${i.message}`)
+      );
+      continue;
+    }
+    errors.push(...findChallengeTranslationIssues(manifest, parsed.data).map((i) => `i18n/${name}: ${i}`));
+  }
+  return errors;
 }
 
 export const AuditFindingInputSchema = z.object({

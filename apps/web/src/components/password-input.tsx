@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { useI18n } from "@/i18n/client";
 
 export interface PasswordInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
@@ -20,6 +21,7 @@ export function PasswordInput({
   onKeyUp,
   ...rest
 }: PasswordInputProps) {
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
 
@@ -48,9 +50,9 @@ export function PasswordInput({
         <button
           type="button"
           onClick={() => setVisible((prev) => !prev)}
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={visible ? t("auth.password.hide") : t("auth.password.show")}
           aria-pressed={visible}
-          title={visible ? "Hide password" : "Show password"}
+          title={visible ? t("auth.password.hide") : t("auth.password.show")}
           className={`cz-focus absolute inset-y-0 right-1.5 my-auto flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${
             surface === "dark"
               ? "text-zinc-400 hover:bg-white/10 hover:text-white"
@@ -65,7 +67,7 @@ export function PasswordInput({
           role="status"
           className="mt-1 block text-[11px] font-medium text-amber-300"
         >
-          Caps Lock is on
+          {t("auth.password.capsLock")}
         </span>
       )}
     </div>

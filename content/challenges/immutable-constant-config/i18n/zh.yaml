@@ -1,0 +1,12 @@
+title: "不可变量与常量手续费配置"
+description: "构建一个手续费配置合约：限制值是编译期常量，配置值在构造函数中校验一次并存为不可变量（immutable），然后提供由它们派生的视图函数。"
+hints:
+  - order: 1
+    title: "先校验，再赋值"
+    content: "先检查两个构造函数参数，不合法时用对应的自定义错误回滚。不可变量只能在构造期间赋值，错误的值没有第二次修正机会。"
+  - order: 2
+    title: "先乘后除"
+    content: "feeFor 必须按此顺序计算 amount * feeBps / BPS_DENOMINATOR。先做除法会丢掉小额数值所需的精度。"
+  - order: 3
+    title: "由手续费推导净额"
+    content: "netAmount 等于 amount 减去 feeFor(amount)。如果用第二次除法来计算，手续费与净额之和可能与 amount 相差一个 wei。"

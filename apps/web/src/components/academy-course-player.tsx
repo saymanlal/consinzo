@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
@@ -23,6 +23,8 @@ import type { AcademyCourse } from "@/lib/academy";
 import type { PracticeChallenge } from "@/lib/academy-practice";
 import type { CourseLessonContent, LessonContent } from "@/lib/courses/catalog/content/types";
 import { lessonKey, readCourseProgress, saveCourseProgress } from "@/lib/course-progress";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import { Markdown } from "./markdown";
 
 type Step =
@@ -30,13 +32,13 @@ type Step =
   | { kind: "quiz"; key: string; moduleIndex: number; title: string }
   | { kind: "practice"; key: string; moduleIndex: number; title: string };
 
-const LEVEL_LABEL: Record<string, string> = {
-  beginner: "Beginner",
-  easy: "Easy",
-  normal: "Normal",
-  intermediate: "Intermediate",
-  hard: "Hard",
-  legend: "Legend",
+const LEVEL_LABEL: Record<string, MessageKey> = {
+  beginner: "common.difficulty.beginner",
+  easy: "common.difficulty.easy",
+  normal: "common.difficulty.normal",
+  intermediate: "common.difficulty.intermediate",
+  hard: "common.difficulty.hard",
+  legend: "common.difficulty.legend",
 };
 
 /** The id the server stores for a lesson of a lessons-only course. */
@@ -59,6 +61,7 @@ export function AcademyCoursePlayer({
   lessonContent: CourseLessonContent | null;
   practiceMeta?: Record<string, PracticeChallenge>;
 }) {
+  const { t, rich } = useI18n();
   const steps = useMemo<Step[]>(
     () =>
       course.modules.flatMap((mod, moduleIndex) => [
@@ -71,7 +74,7 @@ export function AcademyCoursePlayer({
             title,
           })
         ),
-        { kind: "quiz", key: lessonKey(mod.id, "quiz"), moduleIndex, title: "Module quiz" } as Step,
+        { kind: "quiz", key: lessonKey(mod.id, "quiz"), moduleIndex, title: t("academy.player.step.quiz") } as Step,
         ...(mod.challengeSlugs.length > 0
           ? [
             {
@@ -79,13 +82,13 @@ export function AcademyCoursePlayer({
               key: `${mod.id}:practice`,
               moduleIndex,
               title: mod.challengeSlugs.some((slug) => practiceMeta[slug]?.isSecurityMission)
-                ? "Code it: challenges and a bug hunt"
-                : "Code it: practice challenges",
+                ? t("academy.player.step.practiceBugHunt")
+                : t("academy.player.step.practice"),
             } as Step,
           ]
           : []),
       ]),
-    [course.modules, practiceMeta]
+    [course.modules, practiceMeta, t]
   );
 
   const queryClient = useQueryClient();
@@ -188,7 +191,7 @@ export function AcademyCoursePlayer({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setSyncError(json?.error?.message ?? "Could not save lesson completion to your account.");
+        setSyncError(json?.error?.message ?? t("academy.player.error.saveLesson"));
         return false;
       }
       await refetchProgress();
@@ -197,7 +200,7 @@ export function AcademyCoursePlayer({
       void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
       return true;
     } catch {
-      setSyncError("Network error while saving lesson progress.");
+      setSyncError(t("academy.player.error.network"));
       return false;
     } finally {
       setSavingStep(false);
@@ -258,19 +261,25 @@ export function AcademyCoursePlayer({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-zinc-950">
-                {finished ? "Course finished" : doneCount > 0 ? "Pick up where you left off" : "Ready to start?"}
+                {finished
+                  ? t("academy.player.heading.finished")
+                  : doneCount > 0
+                    ? t("academy.player.heading.resume")
+                    : t("academy.player.heading.start")}
               </h2>
               {finished && (
                 <Badge tone="green">
                   <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                  All lessons read
+                  {t("academy.player.allLessonsRead")}
                 </Badge>
               )}
             </div>
             <p className="mt-1 text-xs text-zinc-600">
-              {course.modules.length} modules · {steps.length - course.modules.length} lessons ·{" "}
-              {course.modules.length} quizzes. Read a lesson, press next, and your place is saved
-              on this device.
+              {t("academy.player.summary", {
+                modules: course.modules.length,
+                lessons: steps.length - course.modules.length,
+                quizzes: course.modules.length,
+              })}
             </p>
           </div>
           <button
@@ -279,7 +288,11 @@ export function AcademyCoursePlayer({
             className="cz-mini cz-mini-solid cursor-pointer px-5 py-2.5 text-sm"
           >
             <Play className="h-4 w-4" />
-            {finished ? "Read again" : doneCount > 0 ? "Continue course" : "Start course"}
+            {finished
+              ? t("academy.action.readAgain")
+              : doneCount > 0
+                ? t("academy.action.continueCourse")
+                : t("academy.action.startCourse")}
           </button>
         </div>
         <div className="mt-4 flex items-center gap-3">
@@ -299,13 +312,14 @@ export function AcademyCoursePlayer({
               <Award className={`h-4 w-4 ${noCodeCompleted ? "text-sky-600" : "text-emerald-600"}`} />
               {noCodeCompleted ? (
                 <span>
-                  All modules &amp; lessons completed{" "}
-                  <strong className="font-mono text-xs uppercase text-sky-800">(No Code)</strong>.
-                  Your No Code certificate is ready — pass the coding challenges anytime to upgrade
-                  it.
+                  {rich("academy.player.noCodeReady", {
+                    tag: (chunks) => (
+                      <strong className="font-mono text-xs uppercase text-sky-800">{chunks}</strong>
+                    ),
+                  })}
                 </span>
               ) : (
-                <span>You finished this course. Your verified certificate is ready.</span>
+                <span>{t("academy.player.verifiedReady")}</span>
               )}
             </div>
             <Link
@@ -316,14 +330,14 @@ export function AcademyCoursePlayer({
               }
               className="cz-mini cz-mini-solid"
             >
-              {noCodeCompleted ? "View Certificate (No Code)" : "View certificate"}
+              {noCodeCompleted ? t("academy.certificate.viewNoCode") : t("academy.certificate.view")}
             </Link>
           </div>
         ) : (
           <p className="mt-3 text-xs text-zinc-500">
             {username
-              ? "Finish every lesson for your No Code certificate, or pass every coding challenge too for full verified mastery."
-              : "Sign in to save your progress and earn a verified certificate when you finish."}
+              ? t("academy.player.certificateHintSignedIn")
+              : t("academy.player.certificateHintSignedOut")}
           </p>
         )}
       </Card>
@@ -333,7 +347,7 @@ export function AcademyCoursePlayer({
         <Card className="h-fit p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
           <div className="flex items-center gap-1.5 px-2 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-zinc-500">
             <ListChecks className="h-3.5 w-3.5" />
-            Course contents
+            {t("academy.player.contents")}
           </div>
           <ol className="space-y-3">
             {course.modules.map((mod, moduleIndex) => (
@@ -385,7 +399,9 @@ export function AcademyCoursePlayer({
           {!active || !activeModule ? (
             <Card className="p-6 sm:p-8">
               <BookOpen className="h-6 w-6 text-violet-500" />
-              <h2 className="mt-3 text-lg font-semibold text-zinc-950">What you will learn</h2>
+              <h2 className="mt-3 text-lg font-semibold text-zinc-950">
+                {t("academy.player.whatYouWillLearn")}
+              </h2>
               <ol className="mt-4 space-y-4">
                 {course.modules.map((mod, i) => (
                   <li key={mod.id} className="flex gap-3">
@@ -405,7 +421,9 @@ export function AcademyCoursePlayer({
                 className="cz-mini cz-mini-solid mt-6 cursor-pointer px-5 py-2.5 text-sm"
               >
                 <Play className="h-4 w-4" />
-                {doneCount > 0 && !finished ? "Continue course" : "Start course"}
+                {doneCount > 0 && !finished
+                  ? t("academy.action.continueCourse")
+                  : t("academy.action.startCourse")}
               </button>
             </Card>
           ) : (
@@ -414,11 +432,14 @@ export function AcademyCoursePlayer({
                 <span>
                   {/^module\b/i.test(activeModule.title)
                     ? activeModule.title
-                    : `Module ${active.moduleIndex + 1} · ${activeModule.title}`}
+                    : t("academy.player.moduleHeading", {
+                        number: active.moduleIndex + 1,
+                        title: activeModule.title,
+                      })}
                 </span>
                 <div className="flex items-center gap-2">
                   <span>
-                    Step {activeIndex! + 1} of {steps.length}
+                    {t("academy.player.stepOf", { current: activeIndex! + 1, total: steps.length })}
                   </span>
                   {active.kind === "lesson" && (
                     <button
@@ -432,10 +453,10 @@ export function AcademyCoursePlayer({
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       {savingStep
-                        ? "Saving..."
+                        ? t("common.action.saving")
                         : isDone(active)
-                          ? "Completed"
-                          : "Mark as completed"}
+                          ? t("academy.status.completed")
+                          : t("academy.player.markCompleted")}
                     </button>
                   )}
                 </div>
@@ -475,7 +496,7 @@ export function AcademyCoursePlayer({
                   className="cz-mini cz-mini-ghost cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  Previous
+                  {t("common.action.previous")}
                 </button>
                 {activeIndex! < steps.length - 1 ? (
                   <button
@@ -487,10 +508,10 @@ export function AcademyCoursePlayer({
                     className="cz-mini cz-mini-solid cursor-pointer"
                   >
                     {active.kind === "lesson"
-                      ? "Done, next"
+                      ? t("academy.player.next.lesson")
                       : steps[activeIndex! + 1]?.kind === "practice"
-                        ? "Next: code it"
-                        : "Next module"}
+                        ? t("academy.player.next.practice")
+                        : t("academy.player.next.module")}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 ) : (
@@ -503,7 +524,7 @@ export function AcademyCoursePlayer({
                         className="cz-mini cz-mini-solid cursor-pointer"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Mark course completed
+                        {t("academy.player.markCourseCompleted")}
                       </button>
                     )}
                     <Link
@@ -518,9 +539,9 @@ export function AcademyCoursePlayer({
                     >
                       {hasCertificate && username
                         ? noCodeCompleted
-                          ? "View Certificate (No Code)"
-                          : "View Certificate"
-                        : "Finish and pick another course"}
+                          ? t("academy.certificate.viewNoCode")
+                          : t("academy.certificate.viewTitle")
+                        : t("academy.player.finishAndPick")}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -535,6 +556,7 @@ export function AcademyCoursePlayer({
 }
 
 function LessonView({ title, body }: { title: string; body: LessonContent | null }) {
+  const { t } = useI18n();
   return (
     <article>
       <h2 className="mt-3 text-xl font-semibold text-zinc-950 sm:text-2xl">{title}</h2>
@@ -553,7 +575,7 @@ function LessonView({ title, body }: { title: string; body: LessonContent | null
             <div className="mt-6 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
                 <Lightbulb className="h-4 w-4 text-amber-500" />
-                Remember
+                {t("academy.player.lesson.remember")}
               </div>
               <Markdown source={body.keyPoints.map((p) => `- ${p}`).join("\n")} className="mt-2" />
             </div>
@@ -561,8 +583,7 @@ function LessonView({ title, body }: { title: string; body: LessonContent | null
         </>
       ) : (
         <p className="mt-4 text-sm leading-relaxed text-zinc-600">
-          The notes for this lesson are still being written. Carry on to the next one; your place
-          is kept.
+          {t("academy.player.lesson.notesPending")}
         </p>
       )}
     </article>
@@ -578,6 +599,7 @@ function QuizView({
   picked: number | undefined;
   onPick: (index: number) => void;
 }) {
+  const { t } = useI18n();
   const isCorrect = picked === mod.quiz.correctIndex;
   return (
     <div
@@ -588,7 +610,7 @@ function QuizView({
     >
       <h2 className="mt-3 flex items-center gap-2 text-xl font-semibold text-zinc-950">
         <HelpCircle className="h-5 w-5 text-violet-500" />
-        Check what you learned
+        {t("academy.player.quiz.title")}
       </h2>
       <p className="mt-3 text-sm font-medium text-zinc-800">{mod.quiz.prompt}</p>
       <div className="mt-4 space-y-2">
@@ -621,11 +643,11 @@ function QuizView({
           <div className="flex items-center gap-1.5 font-semibold">
             {isCorrect ? (
               <>
-                <CheckCircle2 className="h-4 w-4" /> Correct
+                <CheckCircle2 className="h-4 w-4" /> {t("academy.player.quiz.correct")}
               </>
             ) : (
               <>
-                <XCircle className="h-4 w-4" /> Not quite, try another answer
+                <XCircle className="h-4 w-4" /> {t("academy.player.quiz.incorrect")}
               </>
             )}
           </div>
@@ -648,26 +670,29 @@ function PracticeView({
   passedSlugs: ReadonlySet<string>;
   signedIn: boolean;
 }) {
+  const { t } = useI18n();
   const passed = mod.challengeSlugs.filter((slug) => passedSlugs.has(slug)).length;
   return (
     <div>
       <h2 className="mt-3 flex items-center gap-2 text-xl font-semibold text-zinc-950">
         <Code2 className="h-5 w-5 text-zinc-500" />
-        Put it into code
+        {t("academy.player.practice.title")}
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-        Each challenge opens in the editor with starter code and tests. Write the solution, run
-        the tests, and submit; it counts once every public and hidden test passes. A bug hunt
-        gives you code with a real vulnerability to find and fix.
+        {t("academy.player.practice.intro")}
       </p>
       <p className="mt-3 font-mono text-[11px] text-zinc-500">
-        {passed}/{mod.challengeSlugs.length} passed
-        {signedIn ? "" : " · sign in so passes count toward your certificate"}
+        {t(signedIn ? "academy.player.practice.passed" : "academy.player.practice.passedSignIn", {
+          passed,
+          total: mod.challengeSlugs.length,
+        })}
       </p>
       <ul className="mt-4 divide-y divide-zinc-200 border-y border-zinc-200">
         {mod.challengeSlugs.map((slug) => {
           const info = meta[slug];
           const done = passedSlugs.has(slug);
+          const levelKey = LEVEL_LABEL[info?.difficulty ?? ""];
+          const level = levelKey ? t(levelKey) : (info?.difficulty ?? "");
           return (
             <li key={slug}>
               <Link
@@ -687,13 +712,17 @@ function PracticeView({
                       {info?.title ?? slug}
                     </span>
                     <span className="mt-0.5 block font-mono text-[11px] text-zinc-500">
-                      {info?.isSecurityMission ? "Bug hunt · " : "Challenge · "}
-                      {LEVEL_LABEL[info?.difficulty ?? ""] ?? info?.difficulty ?? ""}
+                      {t(
+                        info?.isSecurityMission
+                          ? "academy.player.practice.bugHunt"
+                          : "academy.player.practice.challenge",
+                        { level }
+                      )}
                     </span>
                   </span>
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-zinc-700">
-                  {done ? "Solved" : "Open editor"}
+                  {done ? t("academy.player.practice.solved") : t("academy.player.practice.openEditor")}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </Link>

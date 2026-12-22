@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bookmark,
@@ -13,6 +13,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Badge, Button, Card } from "@consinzo/ui";
+import { useI18n } from "@/i18n/client";
 
 interface HintItem {
   order: number;
@@ -32,6 +33,7 @@ export function ChallengeDetailActions({
   hints: HintItem[];
 }) {
   const queryClient = useQueryClient();
+  const { t, rich } = useI18n();
   const [bookmarkMsg, setBookmarkMsg] = useState<string | null>(null);
   const [revealedHints, setRevealedHints] = useState<number[]>([]);
   const [solutionState, setSolutionState] = useState<{
@@ -68,7 +70,7 @@ export function ChallengeDetailActions({
       body: JSON.stringify({ challengeSlug: slug }),
     });
     if (res.status === 401) {
-      setBookmarkMsg("Sign in to save bookmarks.");
+      setBookmarkMsg(t("challenges.detail.bookmark.signInRequired"));
       return;
     }
     if (res.ok) {
@@ -91,8 +93,8 @@ export function ChallengeDetailActions({
           loading: false,
           error:
             res.status === 401
-              ? "Sign in to open solutions."
-              : (json?.error?.message ?? "This solution is locked."),
+              ? t("challenges.detail.solution.signInRequired")
+              : (json?.error?.message ?? t("challenges.detail.solution.locked")),
           credits: json?.credits,
         });
         return;
@@ -102,7 +104,7 @@ export function ChallengeDetailActions({
       setSolutionState({
         open: true,
         loading: false,
-        error: "Network error checking solution unlock status.",
+        error: t("challenges.detail.solution.statusNetworkError"),
       });
     }
   }
@@ -116,7 +118,7 @@ export function ChallengeDetailActions({
         setSolutionState({
           open: true,
           loading: false,
-          error: json?.error?.message ?? "Could not use a credit.",
+          error: json?.error?.message ?? t("challenges.detail.solution.creditFailed"),
         });
         return;
       }
@@ -125,11 +127,19 @@ export function ChallengeDetailActions({
       setSolutionState(
         solution.ok
           ? { open: true, loading: false, data }
-          : { open: true, loading: false, error: data?.error?.message ?? "Solution unavailable." }
+          : {
+              open: true,
+              loading: false,
+              error: data?.error?.message ?? t("challenges.detail.solution.unavailable"),
+            }
       );
       await queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     } catch {
-      setSolutionState({ open: true, loading: false, error: "Network error. Try again." });
+      setSolutionState({
+        open: true,
+        loading: false,
+        error: t("challenges.detail.solution.networkError"),
+      });
     }
   }
 
@@ -137,20 +147,27 @@ export function ChallengeDetailActions({
     <div className="space-y-4">
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-zinc-500">Your Progress</span>
+          <span className="font-medium text-zinc-500">{t("challenges.progress.title")}</span>
           {progress ? (
             <Badge tone={progress.passed ? "green" : "amber"}>
               {progress.passed ? (
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" />
-                  Passed ({progress.bestScore}/{maxPoints})
+                  {t("challenges.detail.progress.passed", {
+                    score: progress.bestScore,
+                    max: maxPoints,
+                  })}
                 </span>
               ) : (
-                `${progress.attempts} attempt(s) · Best ${progress.bestScore}/${maxPoints}`
+                t("challenges.detail.progress.attempts", {
+                  count: progress.attempts,
+                  score: progress.bestScore,
+                  max: maxPoints,
+                })
               )}
             </Badge>
           ) : (
-            <Badge tone="neutral">Not started</Badge>
+            <Badge tone="neutral">{t("challenges.status.notStarted")}</Badge>
           )}
         </div>
 
@@ -159,18 +176,18 @@ export function ChallengeDetailActions({
           className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
         >
           <Code2 className="h-4 w-4" />
-          Start Coding
+          {t("challenges.detail.actions.startCoding")}
           <ArrowRight className="h-4 w-4" />
         </Link>
 
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="sm" onClick={handleToggleBookmark}>
             <Bookmark className={`h-3.5 w-3.5 ${isBookmarked ? "fill-zinc-900" : ""}`} />
-            {isBookmarked ? "Bookmarked" : "Bookmark"}
+            {isBookmarked ? t("challenges.detail.actions.bookmarked") : t("challenges.detail.actions.bookmark")}
           </Button>
           <Button variant="outline" size="sm" onClick={handleViewSolution}>
             <KeyRound className="h-3.5 w-3.5" />
-            Solution
+            {t("challenges.detail.actions.solution")}
           </Button>
         </div>
 
@@ -178,14 +195,14 @@ export function ChallengeDetailActions({
           <p className="text-[11px] text-amber-800">
             {bookmarkMsg}{" "}
             <Link href="/auth" className="underline font-medium">
-              Sign in →
+              {t("challenges.detail.bookmark.signInLink")}
             </Link>
           </p>
         )}
 
         {solutionState.open && (
           <div className="rounded border border-zinc-200 bg-zinc-50 p-3 text-xs space-y-2">
-            {solutionState.loading && <p className="text-zinc-500">Checking…</p>}
+            {solutionState.loading && <p className="text-zinc-500">{t("challenges.detail.solution.checking")}</p>}
             {solutionState.error && (
               <div className="space-y-2.5 text-zinc-700">
                 <div className="flex items-start gap-2">
@@ -195,22 +212,24 @@ export function ChallengeDetailActions({
                 {solutionState.credits && (
                   <>
                     <p className="leading-relaxed text-zinc-600">
-                      Solve one, unlock one: every challenge you pass yourself gives you one
-                      credit to open the solution of another. You have{" "}
-                      <strong className="text-zinc-900">
-                        {solutionState.credits.available} credit
-                        {solutionState.credits.available === 1 ? "" : "s"}
-                      </strong>
-                      .
+                      {rich(
+                        "challenges.detail.solution.credits",
+                        {
+                          strong: (children) => (
+                            <strong className="text-zinc-900">{children}</strong>
+                          ),
+                        },
+                        { count: solutionState.credits.available }
+                      )}
                     </p>
                     {solutionState.credits.available > 0 ? (
                       <Button size="sm" onClick={handleSpendCredit} disabled={solutionState.loading}>
                         <KeyRound className="h-3.5 w-3.5" />
-                        Use 1 credit to open this solution
+                        {t("challenges.detail.solution.useCredit")}
                       </Button>
                     ) : (
                       <Link href="/challenges?difficulty=beginner" className="cz-mini cz-mini-ghost">
-                        Earn a credit: solve a beginner challenge
+                        {t("challenges.detail.solution.earnCredit")}
                       </Link>
                     )}
                   </>
@@ -219,7 +238,7 @@ export function ChallengeDetailActions({
             )}
             {solutionState.data && (
               <div className="space-y-2">
-                <p className="font-medium text-emerald-800">Solution unlocked</p>
+                <p className="font-medium text-emerald-800">{t("challenges.detail.solution.unlocked")}</p>
                 <p className="text-zinc-700">{solutionState.data.explanationMarkdown}</p>
                 {solutionState.data.files.map((f) => (
                   <pre
@@ -239,7 +258,7 @@ export function ChallengeDetailActions({
         <Card className="p-5 space-y-3 text-xs">
           <h3 className="font-semibold text-zinc-950 flex items-center gap-1.5">
             <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
-            Stuck? Hints ({hints.length})
+            {t("challenges.detail.hints.title", { count: hints.length })}
           </h3>
           <div className="space-y-2">
             {hints.map((h) => {
@@ -256,7 +275,7 @@ export function ChallengeDetailActions({
                         onClick={() => setRevealedHints((p) => [...p, h.order])}
                         className="text-blue-700 hover:underline cursor-pointer"
                       >
-                        Reveal
+                        {t("challenges.detail.hints.reveal")}
                       </button>
                     )}
                   </div>

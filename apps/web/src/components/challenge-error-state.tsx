@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/i18n/link";
+import { useRouter } from "@/i18n/navigation";
+import { useI18n } from "@/i18n/client";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button, Card } from "@consinzo/ui";
 
@@ -18,6 +19,7 @@ export function ChallengeErrorState({
   code: string;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-16">
@@ -32,14 +34,14 @@ export function ChallengeErrorState({
           {recoverable && (
             <Button onClick={() => router.refresh()}>
               <RefreshCw className="h-3.5 w-3.5" />
-              Retry Loading
+              {t("challenges.error.retry")}
             </Button>
           )}
           <Link
             href="/challenges"
             className="inline-flex items-center rounded-md border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-900 hover:bg-zinc-50"
           >
-            Back to SolveDeck
+            {t("challenges.error.back")}
           </Link>
         </div>
       </Card>

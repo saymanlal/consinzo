@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 
@@ -13,6 +13,18 @@ export interface DeckChallenge {
   language: string;
   difficulty: string;
   points: number;
+  /** Translated "{points} pts · {language}" line. */
+  metaLabel: string;
+  /** Translated accessible name of this challenge's dot button. */
+  showLabel: string;
+}
+
+/** Translated interface strings, supplied by the server page. */
+export interface DeckLabels {
+  carousel: string;
+  start: string;
+  previous: string;
+  next: string;
 }
 
 const AUTO_ADVANCE_MS = 4500;
@@ -22,7 +34,13 @@ const AUTO_ADVANCE_MS = 4500;
  * both sides. Click a side card, use the arrows or the arrow keys to bring one forward.
  * It turns on its own until the visitor touches it.
  */
-export function ChallengeDeck({ challenges }: { challenges: DeckChallenge[] }) {
+export function ChallengeDeck({
+  challenges,
+  labels,
+}: {
+  challenges: DeckChallenge[];
+  labels: DeckLabels;
+}) {
   const count = challenges.length;
   const [active, setActive] = useState(0);
   const [auto, setAuto] = useState(true);
@@ -49,7 +67,7 @@ export function ChallengeDeck({ challenges }: { challenges: DeckChallenge[] }) {
     <div
       role="group"
       aria-roledescription="carousel"
-      aria-label="Featured challenges"
+      aria-label={labels.carousel}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onKeyDown={(e) => {
@@ -87,11 +105,9 @@ export function ChallengeDeck({ challenges }: { challenges: DeckChallenge[] }) {
                   </p>
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-                  <span className="font-mono text-xs text-zinc-400">
-                    {c.points} pts · {c.language}
-                  </span>
+                  <span className="font-mono text-xs text-zinc-400">{c.metaLabel}</span>
                   <Link href={`/workspace/${c.slug}`} className="cz-btn cz-btn-primary !px-3.5 !py-2 text-xs">
-                    Start
+                    {labels.start}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
@@ -105,7 +121,7 @@ export function ChallengeDeck({ challenges }: { challenges: DeckChallenge[] }) {
         <button
           type="button"
           className="cz-deck-nav cz-focus"
-          aria-label="Previous challenge"
+          aria-label={labels.previous}
           onClick={() => go(active - 1)}
         >
           <ArrowLeft className="h-4 w-4" />
@@ -115,7 +131,7 @@ export function ChallengeDeck({ challenges }: { challenges: DeckChallenge[] }) {
             <button
               key={c.slug}
               type="button"
-              aria-label={`Show ${c.title}`}
+              aria-label={c.showLabel}
               aria-current={i === active}
               className={`cz-deck-dot cz-focus ${i === active ? "is-active" : ""}`}
               onClick={() => go(i)}
@@ -125,7 +141,7 @@ export function ChallengeDeck({ challenges }: { challenges: DeckChallenge[] }) {
         <button
           type="button"
           className="cz-deck-nav cz-focus"
-          aria-label="Next challenge"
+          aria-label={labels.next}
           onClick={() => go(active + 1)}
         >
           <ArrowRight className="h-4 w-4" />

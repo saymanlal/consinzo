@@ -1,0 +1,16 @@
+title: "存储并更新你的第一个变量"
+description: "通过在链上存储一个无符号整数、读回它并用 setter 函数更新它，学习什么是状态变量。"
+learning_objectives:
+  - "在合约中声明一个持久化的 uint256 状态变量"
+  - "编写一个只读取状态而不修改它的 getter 函数"
+  - "编写一个更新状态并触发事件的 setter 函数"
+common_mistakes:
+  - "函数参数与状态变量同名且未加下划线，导致状态变量被遮蔽"
+  - "未将 getter 函数标记为 view，或遗漏 returns 类型"
+hints:
+  - order: 1
+    title: "在构造函数中初始化"
+    content: "在构造函数内赋值 `storedValue = initialValue;`，让合约以调用者选定的数字作为初始值。"
+  - order: 2
+    title: "更新时触发事件"
+    content: "在 `setNumber(uint256 nextValue)` 中，先执行 `storedValue = nextValue;`，再调用 `emit NumberUpdated(nextValue);`。"

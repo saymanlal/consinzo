@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { useI18n } from "@/i18n/client";
 
 /**
  * Shows a recovery phrase as a numbered grid that is blurred until the user chooses to
@@ -16,6 +17,7 @@ export function SecretPhrase({
   autoHideSeconds?: number;
   surface?: "dark" | "light";
 }) {
+  const { t } = useI18n();
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
   const words = mnemonic.split(" ");
@@ -23,8 +25,8 @@ export function SecretPhrase({
 
   useEffect(() => {
     if (!revealed) return;
-    const t = setTimeout(() => setRevealed(false), autoHideSeconds * 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setRevealed(false), autoHideSeconds * 1000);
+    return () => clearTimeout(timer);
   }, [revealed, autoHideSeconds]);
 
   async function copy() {
@@ -44,7 +46,7 @@ export function SecretPhrase({
   return (
     <div>
       <ol
-        aria-label="Recovery phrase"
+        aria-label={t("auth.phrase.label")}
         aria-hidden={!revealed}
         className={`grid grid-cols-2 gap-2 rounded-xl border p-3 font-mono text-sm transition sm:grid-cols-3 ${
           dark ? "border-white/10 bg-black/40" : "border-zinc-200 bg-zinc-50"
@@ -70,7 +72,7 @@ export function SecretPhrase({
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${btn}`}
         >
           {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-          {revealed ? "Hide" : "Reveal phrase"}
+          {revealed ? t("auth.phrase.hide") : t("auth.phrase.reveal")}
         </button>
         <button
           type="button"
@@ -78,12 +80,11 @@ export function SecretPhrase({
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${btn}`}
         >
           {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("common.action.copied") : t("common.action.copy")}
         </button>
       </div>
       <p className={`mt-2 text-[11px] ${dark ? "text-zinc-500" : "text-zinc-500"}`}>
-        Make sure nobody can see your screen. The phrase hides again after {autoHideSeconds}{" "}
-        seconds.
+        {t("auth.phrase.hint", { seconds: autoHideSeconds })}
       </p>
     </div>
   );

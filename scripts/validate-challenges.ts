@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { ECOSYSTEM_REGISTRY } from "../packages/ecosystem-registry/src/index";
 import { CHALLENGE_CATEGORIES, type ProjectFile } from "../packages/shared/src/index";
-import { validateChallengeDirectory } from "../packages/validators/src/index";
+import { validateChallengeDirectory, validateChallengeTranslations } from "../packages/validators/src/index";
+import { LOCALE_CODES } from "../apps/web/src/i18n/config";
 import { ContractSimRunner } from "../runners/contract-sim/src/index";
 import { EvmRunner } from "../runners/evm/src/index";
 import { NearRunner } from "../runners/near/src/index";
@@ -107,6 +108,13 @@ async function main() {
     }
     seenIds.add(m.id);
     seenSlugs.add(m.slug);
+
+    const translationErrors = validateChallengeTranslations(dir, m, LOCALE_CODES);
+    if (translationErrors.length > 0) {
+      console.error(`[FAIL] ${slug} translations invalid:`, translationErrors);
+      failures++;
+      continue;
+    }
 
     const runner =
       m.ecosystem === "near"

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "@/i18n/link";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -25,7 +25,9 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { BrandLogo } from "@/components/brand-logo";
-import { useI18n } from "@/components/i18n-provider";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import { ProfileSearchBar } from "@/components/profile-search-bar";
 import { formatDeveloperHandle } from "@/lib/handle-extensions";
 
@@ -43,64 +45,71 @@ interface MeResponse {
   } | null;
 }
 
-const PRIMARY_NAV = [
-  { href: "/challenges", label: "SolveDeck", icon: Code2 },
-  { href: "/academy", label: "Academy", icon: GraduationCap },
-  { href: "/security", label: "Security", icon: Shield },
-  { href: "/protocols", label: "Protocols", icon: Layers },
-  { href: "/competitions", label: "Competitions", icon: Trophy },
+interface NavItem {
+  href: string;
+  label: MessageKey;
+  desc?: MessageKey;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const PRIMARY_NAV: NavItem[] = [
+  { href: "/challenges", label: "shell.nav.solveDeck", icon: Code2 },
+  { href: "/academy", label: "shell.nav.academy", icon: GraduationCap },
+  { href: "/security", label: "shell.nav.security", icon: Shield },
+  { href: "/protocols", label: "shell.nav.protocols", icon: Layers },
+  { href: "/competitions", label: "shell.nav.competitions", icon: Trophy },
 ];
 
-const EXPLORE_NAV = [
-  { href: "/leaderboard", label: "Leaderboard", desc: "Daily to all-time rankings", icon: Medal },
-  { href: "/ecosystems", label: "Ecosystems", desc: "Every blockchain we cover", icon: Cpu },
-  { href: "/knowledge", label: "Knowledge", desc: "Short notes on key ideas", icon: BookOpen },
-  { href: "/", label: "Overview", desc: "What CONSINZO is", icon: Terminal },
+const EXPLORE_NAV: NavItem[] = [
+  { href: "/leaderboard", label: "shell.nav.leaderboard", desc: "shell.nav.leaderboardDesc", icon: Medal },
+  { href: "/ecosystems", label: "shell.nav.ecosystems", desc: "shell.nav.ecosystemsDesc", icon: Cpu },
+  { href: "/knowledge", label: "shell.nav.knowledge", desc: "shell.nav.knowledgeDesc", icon: BookOpen },
+  { href: "/", label: "shell.nav.overview", desc: "shell.nav.overviewDesc", icon: Terminal },
 ];
 
 const ALL_NAV_ITEMS = [...PRIMARY_NAV, ...EXPLORE_NAV];
 
-const FOOTER_GROUPS = [
+const FOOTER_GROUPS: Array<{ title: MessageKey; links: Array<{ href: string; label: MessageKey }> }> = [
   {
-    title: "Platform",
+    title: "shell.footer.platform",
     links: [
-      { href: "/challenges", label: "SolveDeck" },
-      { href: "/studio", label: "Studio" },
-      { href: "/security", label: "Security Arena" },
-      { href: "/protocols", label: "Protocol Lab" },
-      { href: "/competitions", label: "Competitions" },
-      { href: "/leaderboard", label: "Leaderboard" },
+      { href: "/challenges", label: "shell.nav.solveDeck" },
+      { href: "/studio", label: "shell.footer.studio" },
+      { href: "/security", label: "shell.footer.securityArena" },
+      { href: "/protocols", label: "shell.footer.protocolLab" },
+      { href: "/competitions", label: "shell.nav.competitions" },
+      { href: "/leaderboard", label: "shell.nav.leaderboard" },
     ],
   },
   {
-    title: "Solutions",
+    title: "shell.footer.solutions",
     links: [
-      { href: "/enterprise", label: "Enterprise" },
-      { href: "/institutions", label: "Institutions" },
-      { href: "/talent", label: "Talent" },
-      { href: "/partnerships", label: "Ecosystem Programs" },
-      { href: "/pricing", label: "Pricing" },
+      { href: "/enterprise", label: "shell.footer.enterprise" },
+      { href: "/institutions", label: "shell.footer.institutions" },
+      { href: "/talent", label: "shell.footer.talent" },
+      { href: "/partnerships", label: "shell.footer.ecosystemPrograms" },
+      { href: "/pricing", label: "shell.footer.pricing" },
     ],
   },
   {
-    title: "Learn & Research",
+    title: "shell.footer.learn",
     links: [
-      { href: "/academy", label: "Academy" },
-      { href: "/knowledge", label: "Knowledge Hub" },
-      { href: "/ecosystems", label: "Ecosystem Hub" },
-      { href: "/research", label: "Research" },
-      { href: "/docs", label: "Documentation" },
+      { href: "/academy", label: "shell.nav.academy" },
+      { href: "/knowledge", label: "shell.footer.knowledgeHub" },
+      { href: "/ecosystems", label: "shell.footer.ecosystemHub" },
+      { href: "/research", label: "shell.footer.research" },
+      { href: "/docs", label: "shell.footer.documentation" },
     ],
   },
   {
-    title: "Company",
+    title: "shell.footer.company",
     links: [
-      { href: "/about", label: "About" },
-      { href: "/contact", label: "Contact" },
-      { href: "/feedback", label: "Report a bug" },
-      { href: "/legal/security", label: "Security Policy" },
-      { href: "/legal/privacy", label: "Privacy Policy" },
-      { href: "/legal/terms", label: "Terms of Service" },
+      { href: "/about", label: "shell.footer.about" },
+      { href: "/contact", label: "shell.footer.contact" },
+      { href: "/feedback", label: "shell.footer.reportBug" },
+      { href: "/legal/security", label: "shell.footer.securityPolicy" },
+      { href: "/legal/privacy", label: "shell.footer.privacyPolicy" },
+      { href: "/legal/terms", label: "shell.footer.terms" },
     ],
   },
 ];
@@ -177,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-zinc-950"
       >
-        Skip to content
+        {t("shell.skipToContent")}
       </a>
 
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#09090B]/95 text-white">
@@ -186,13 +195,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex min-w-0 items-center gap-3 lg:gap-5">
             <Link
               href="/"
-              aria-label="CONSINZO home"
+              aria-label={t("shell.homeAria")}
               className="cz-focus flex shrink-0 items-center rounded text-white"
             >
               <BrandLogo />
             </Link>
 
-            <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+            <nav aria-label={t("shell.nav.primary")} className="hidden items-center gap-1 lg:flex">
               {PRIMARY_NAV.map((item) => {
                 const Icon = item.icon;
                 const active = pathname?.startsWith(item.href);
@@ -208,7 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
-                    {item.label}
+                    {t(item.label)}
                   </Link>
                 );
               })}
@@ -225,12 +234,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       : "text-zinc-400 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <span>Explore</span>
+                  <span>{t("shell.nav.explore")}</span>
                   <ChevronDown className={`h-3.5 w-3.5 transition ${exploreOpen ? "rotate-180" : ""}`} />
                 </button>
 
                 {exploreOpen && (
-                  <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-xl border border-white/15 bg-[#0d0e14] p-2 shadow-2xl">
+                  <div className="absolute start-0 top-full z-50 mt-2 w-72 rounded-xl border border-white/15 bg-[#0d0e14] p-2 shadow-2xl">
                     <div className="space-y-1">
                       {EXPLORE_NAV.map((item) => {
                         const Icon = item.icon;
@@ -248,8 +257,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           >
                             <Icon className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
                             <div className="min-w-0">
-                              <div className="text-xs font-semibold text-white">{item.label}</div>
-                              <div className="text-[11px] text-zinc-400">{item.desc}</div>
+                              <div className="text-xs font-semibold text-white">{t(item.label)}</div>
+                              <div className="text-[11px] text-zinc-400">{item.desc ? t(item.desc) : null}</div>
                             </div>
                           </Link>
                         );
@@ -265,10 +274,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex shrink-0 items-center gap-2">
             <ProfileSearchBar />
 
+            <LanguageSwitcher />
+
             <Link
               href="/settings"
-              aria-label={t("nav.settings")}
-              title={t("nav.settings")}
+              aria-label={t("shell.nav.settings")}
+              title={t("shell.nav.settings")}
               aria-current={pathname === "/settings" ? "page" : undefined}
               className={`cz-focus inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                 pathname === "/settings"
@@ -303,12 +314,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
 
                 {accountOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-white/15 bg-[#0d0e14] p-1.5 shadow-2xl">
+                  <div className="absolute end-0 top-full z-50 mt-2 w-60 rounded-xl border border-white/15 bg-[#0d0e14] p-1.5 shadow-2xl">
                     <div className="border-b border-white/10 px-3 py-2">
                       <p className="truncate text-xs font-semibold text-white">{user.displayName}</p>
                       <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
                         {formatDeveloperHandle(user.username, user.handleExtension)} ·{" "}
-                        {user.totalPoints.toLocaleString("en-US")} pts
+                        {t("shell.account.points", { points: user.totalPoints })}
                       </p>
                     </div>
                     <div className="mt-1 space-y-0.5">
@@ -317,21 +328,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
                       >
                         <LayoutDashboard className="h-3.5 w-3.5 text-cyan-300" />
-                        Dashboard
+                        {t("shell.nav.dashboard")}
                       </Link>
                       <Link
                         href="/profile"
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
                       >
                         <User className="h-3.5 w-3.5 text-cyan-300" />
-                        Profile
+                        {t("shell.nav.profile")}
                       </Link>
                       <Link
                         href="/settings"
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
                       >
                         <Settings className="h-3.5 w-3.5 text-zinc-400" />
-                        {t("nav.settings")}
+                        {t("shell.nav.settings")}
                       </Link>
                       {isAdmin && (
                         <Link
@@ -339,7 +350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/15"
                         >
                           <Shield className="h-3.5 w-3.5" />
-                          Admin Console
+                          {t("shell.nav.adminConsole")}
                         </Link>
                       )}
                     </div>
@@ -350,7 +361,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-rose-300 hover:bg-rose-500/10"
                       >
                         <LogOut className="h-3.5 w-3.5" />
-                        Sign out
+                        {t("shell.nav.signOut")}
                       </button>
                     </div>
                   </div>
@@ -362,13 +373,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/auth"
                   className="cz-focus whitespace-nowrap rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-white/10"
                 >
-                  Sign In
+                  {t("shell.nav.signIn")}
                 </Link>
                 <Link
                   href="/auth?mode=register"
                   className="cz-focus whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
                 >
-                  Get Started
+                  {t("shell.nav.getStarted")}
                 </Link>
               </div>
             )}
@@ -377,7 +388,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
               className="cz-focus inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-zinc-200 lg:hidden"
-              aria-label="Toggle navigation"
+              aria-label={t("shell.nav.toggle")}
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
             >
@@ -391,7 +402,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             id="mobile-nav"
             className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-white/10 bg-[#09090B] px-4 py-3 lg:hidden"
           >
-            <nav aria-label="Mobile" className="grid grid-cols-2 gap-1.5">
+            <nav aria-label={t("shell.nav.mobile")} className="grid grid-cols-2 gap-1.5">
               {ALL_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -405,7 +416,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">{t(item.label)}</span>
                   </Link>
                 );
               })}
@@ -418,7 +429,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href="/dashboard"
                     className="rounded-lg bg-white px-3 py-2 text-center text-xs font-semibold text-zinc-950"
                   >
-                    Dashboard
+                    {t("shell.nav.dashboard")}
                   </Link>
                   <Link
                     href="/profile"
@@ -438,14 +449,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href="/settings"
                     className="rounded-lg border border-white/15 px-3 py-2 text-center text-xs font-medium text-zinc-200"
                   >
-                    {t("nav.settings")}
+                    {t("shell.nav.settings")}
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
                     className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-center text-xs font-medium text-rose-300"
                   >
-                    Sign out
+                    {t("shell.nav.signOut")}
                   </button>
                 </>
               ) : (
@@ -454,13 +465,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href="/auth"
                     className="rounded-lg border border-white/15 px-3 py-2 text-center text-xs font-medium text-white"
                   >
-                    Sign In
+                    {t("shell.nav.signIn")}
                   </Link>
                   <Link
                     href="/auth?mode=register"
                     className="rounded-lg bg-white px-3 py-2 text-center text-xs font-semibold text-zinc-950"
                   >
-                    Get Started
+                    {t("shell.nav.getStarted")}
                   </Link>
                 </>
               )}
@@ -479,19 +490,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div>
               <BrandLogo className="text-white" markClassName="h-8 w-8" wordmarkClassName="text-base" />
               <p className="mt-4 max-w-xs text-sm leading-relaxed">
-                The Engineering Platform. Build. Test. Break. Master.
+                {t("shell.footer.tagline")}
               </p>
             </div>
             {FOOTER_GROUPS.map((group) => (
-              <nav key={group.title} aria-label={group.title}>
+              <nav key={group.title} aria-label={t(group.title)}>
                 <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-500">
-                  {group.title}
+                  {t(group.title)}
                 </h2>
                 <ul className="mt-4 space-y-2.5 text-sm">
                   {group.links.map((l) => (
                     <li key={l.href}>
                       <Link href={l.href} className="cz-focus rounded hover:text-white">
-                        {l.label}
+                        {t(l.label)}
                       </Link>
                     </li>
                   ))}
@@ -502,14 +513,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="border-t border-white/10">
             <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-5 text-xs text-zinc-500 sm:px-6">
               <span>
-                © {new Date().getFullYear()} CONSINZO. Proprietary software. All rights reserved.
+                {t("shell.footer.copyright", { year: String(new Date().getFullYear()) })}
               </span>
               <Link
                 href="/feedback"
                 className="cz-focus inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 font-medium text-zinc-200 transition hover:border-cyan-400/60 hover:bg-cyan-400/10 hover:text-white"
               >
                 <Bug className="h-3.5 w-3.5 text-cyan-300" />
-                Report a bug or rate us
+                {t("shell.footer.feedbackCta")}
               </Link>
             </div>
           </div>

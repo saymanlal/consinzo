@@ -1,0 +1,16 @@
+title: "Stockez et mettez à jour votre première variable"
+description: "Découvrez ce qu'est une variable d'état en stockant un entier non signé sur la chaîne, en le relisant et en le mettant à jour avec une fonction setter."
+learning_objectives:
+  - "Déclarer une variable d'état persistante de type uint256 dans un contrat"
+  - "Écrire une fonction getter qui lit l'état sans le modifier"
+  - "Écrire une fonction setter qui met à jour l'état et émet un événement"
+common_mistakes:
+  - "Masquer la variable d'état en donnant au paramètre de la fonction le même nom, sans trait de soulignement"
+  - "Ne pas marquer la fonction getter comme view ou oublier le type de retour (returns)"
+hints:
+  - order: 1
+    title: "Initialisez dans le constructeur"
+    content: "Affectez `storedValue = initialValue;` dans le constructeur afin que le contrat démarre avec le nombre choisi par l'appelant."
+  - order: 2
+    title: "Émettez l'événement lors de la mise à jour"
+    content: "Dans `setNumber(uint256 nextValue)`, mettez à jour `storedValue = nextValue;` puis appelez `emit NumberUpdated(nextValue);`."
