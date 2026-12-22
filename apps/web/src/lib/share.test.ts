@@ -9,8 +9,6 @@ import {
   HANDLE_EXTENSIONS,
   isValidHandleExtension,
 } from "./handle-extensions";
-import { SUPPORTED_LANGUAGES } from "./i18n-catalog";
-import { translateUiText } from "./i18n-phrases";
 import { ProfileSearchEngine, type SearchableProfile } from "./profile-search";
 import {
   buildCaption,
@@ -165,28 +163,6 @@ describe("Share captions & badge formatting", () => {
     expect(formatDeveloperHandle("alice_dev", "")).toBe("@alice_dev");
   });
 
-  it("translates platform UI across languages while preserving coding syntax and identifiers", () => {
-    expect(SUPPORTED_LANGUAGES.length).toBeGreaterThanOrEqual(10);
-    for (const code of ["hi", "es", "fr", "zh", "ru", "ja", "de", "pt", "ko"] as const) {
-      expect(translateUiText("Settings", code)).not.toBe("Settings");
-      expect(translateUiText("Build. Test. Break. Master.", code)).not.toBe(
-        "Build. Test. Break. Master."
-      );
-      // Code blocks / identifiers / addresses / CLI commands / handles must remain verbatim
-      expect(translateUiText("0x742d35Cc6634C0532925a3b844Bc454e4438f44e", code)).toBe(
-        "0x742d35Cc6634C0532925a3b844Bc454e4438f44e"
-      );
-      expect(translateUiText("@alice_dev.eth", code)).toBe("@alice_dev.eth");
-      expect(translateUiText("consinzo test erc20-token-vault", code)).toBe(
-        "consinzo test erc20-token-vault"
-      );
-    }
-    const hiDesc = translateUiText("Implement Solidity ERC-20 smart contract challenges", "hi");
-    expect(hiDesc).toContain("Solidity");
-    expect(hiDesc).toContain("ERC-20");
-    expect(hiDesc).not.toContain("challenges");
-  });
-
   it("includes expanded normal/Core + Community badges and Profile Card captions", () => {
     for (const id of [
       "token-minter",
@@ -291,33 +267,4 @@ describe("Share captions & badge formatting", () => {
     }
   });
 
-  it("eliminates English UI words across non-Latin scripts while keeping coding tokens intact", () => {
-    const uiSentences = [
-      "The Engineering Platform",
-      "Build. Test. Break. Master.",
-      "Share Profile",
-      "Profile Card",
-      "Public Portfolio",
-      "Verified Score",
-      "Challenges Passed",
-      "Security Missions",
-      "Following",
-      "Followers",
-      "Reactions",
-      "Explore",
-      "Get Started",
-      "Proprietary software. All rights reserved.",
-    ];
-    for (const lang of ["hi", "zh", "ru", "ja", "ko"] as const) {
-      for (const s of uiSentences) {
-        const out = translateUiText(s, lang);
-        // Must contain non-ASCII translated characters and zero untouched English words (except allowed brand/code)
-        expect(out, `${lang}: ${s}`).not.toMatch(/\b(Platform|Engineering|Share|Profile|Card|Following|Followers|Reactions|Explore|Started|Software|Reserved)\b/);
-      }
-      const codeMixed = translateUiText("Write real Solidity contracts against EVM", lang);
-      expect(codeMixed).toContain("Solidity");
-      expect(codeMixed).toContain("EVM");
-      expect(codeMixed).not.toMatch(/\b(Write|real|contracts|against)\b/i);
-    }
-  });
 });

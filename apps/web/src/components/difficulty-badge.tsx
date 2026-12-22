@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useI18n } from "@/i18n/client";
 import { getDifficultyMeta } from "@/lib/difficulty";
 
 export function DifficultyBadge({
@@ -10,6 +13,7 @@ export function DifficultyBadge({
   surface?: "light" | "dark";
   className?: string;
 }) {
+  const { tx } = useI18n();
   const meta = getDifficultyMeta(difficulty);
   return (
     <span
@@ -18,7 +22,7 @@ export function DifficultyBadge({
       } ${className}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden />
-      {meta.label}
+      {tx(`common.difficulty.${meta.id}`, undefined, meta.label)}
     </span>
   );
 }

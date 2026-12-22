@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import { ArrowRightLeft } from "lucide-react";
 import type { LanguageVariantRef } from "@consinzo/challenge-spec";
 

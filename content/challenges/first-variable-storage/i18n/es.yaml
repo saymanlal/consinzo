@@ -1,0 +1,16 @@
+title: "Guarda y actualiza tu primera variable"
+description: "Aprende qué es una variable de estado guardando un entero sin signo en la cadena, leyéndolo y actualizándolo con una función setter."
+learning_objectives:
+  - "Declarar una variable de estado uint256 persistente en un contrato"
+  - "Escribir una función getter que lea el estado sin modificarlo"
+  - "Escribir una función setter que actualice el estado y emita un evento"
+common_mistakes:
+  - "Ocultar (shadowing) la variable de estado al nombrar el parámetro de la función de forma idéntica, sin guion bajo"
+  - "No marcar la función getter como view u olvidar el tipo en returns"
+hints:
+  - order: 1
+    title: "Inicializa en el constructor"
+    content: "Asigna `storedValue = initialValue;` dentro del constructor para que el contrato empiece con el número que elija quien lo despliega."
+  - order: 2
+    title: "Emite el evento al actualizar"
+    content: "En `setNumber(uint256 nextValue)`, actualiza `storedValue = nextValue;` y después llama a `emit NumberUpdated(nextValue);`."

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Crown, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
@@ -38,12 +40,38 @@ async function fetchBoard(range: Range): Promise<BoardResponse> {
   return res.json();
 }
 
-const RANGES: Array<{ id: Range; label: string; empty: string }> = [
-  { id: "daily", label: "Today", empty: "in the last 24 hours" },
-  { id: "weekly", label: "This week", empty: "in the last 7 days" },
-  { id: "monthly", label: "This month", empty: "in the last 30 days" },
-  { id: "yearly", label: "This year", empty: "in the last 12 months" },
-  { id: "overall", label: "All time", empty: "yet" },
+/** `fallback` is the notice shown when a range is empty and the all-time board stands in. */
+const RANGES: Array<{ id: Range; label: MessageKey; empty: MessageKey; fallback: MessageKey | null }> = [
+  {
+    id: "daily",
+    label: "dashboard.leaderboard.range.daily",
+    empty: "dashboard.leaderboard.empty.daily",
+    fallback: "dashboard.leaderboard.fallback.daily",
+  },
+  {
+    id: "weekly",
+    label: "dashboard.leaderboard.range.weekly",
+    empty: "dashboard.leaderboard.empty.weekly",
+    fallback: "dashboard.leaderboard.fallback.weekly",
+  },
+  {
+    id: "monthly",
+    label: "dashboard.leaderboard.range.monthly",
+    empty: "dashboard.leaderboard.empty.monthly",
+    fallback: "dashboard.leaderboard.fallback.monthly",
+  },
+  {
+    id: "yearly",
+    label: "dashboard.leaderboard.range.yearly",
+    empty: "dashboard.leaderboard.empty.yearly",
+    fallback: "dashboard.leaderboard.fallback.yearly",
+  },
+  {
+    id: "overall",
+    label: "dashboard.leaderboard.range.overall",
+    empty: "dashboard.leaderboard.empty.overall",
+    fallback: null,
+  },
 ];
 
 /** Podium order on screen is 2nd, 1st, 3rd, so the winner stands in the middle. */
@@ -54,6 +82,7 @@ const PODIUM_SLOTS = [
 ];
 
 export function LeaderboardBoard() {
+  const { t, rich, number } = useI18n();
   const [range, setRange] = useState<Range>("weekly");
   const active = RANGES.find((r) => r.id === range)!;
 
@@ -98,7 +127,7 @@ export function LeaderboardBoard() {
     <div>
       <div
         role="tablist"
-        aria-label="Time range"
+        aria-label={t("dashboard.leaderboard.rangeAria")}
         className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-white/10 bg-white/[0.04] p-1"
       >
         {RANGES.map((r) => (
@@ -114,33 +143,33 @@ export function LeaderboardBoard() {
                 : "text-zinc-300 hover:bg-white/10 hover:text-white"
             }`}
           >
-            {r.label}
+            {t(r.label)}
           </button>
         ))}
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0 lg:order-1">
-      {showingFallback ? (
+      {showingFallback && active.fallback ? (
         <p className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-zinc-300">
-          Nobody has scored {active.empty} yet. Showing the all-time standings instead.
+          {t(active.fallback)}
         </p>
       ) : null}
       {isLoading ? (
-        <p className="mt-10 text-sm text-zinc-400">Loading standings…</p>
+        <p className="mt-10 text-sm text-zinc-400">{t("dashboard.leaderboard.loading")}</p>
       ) : isError ? (
         <p className="mt-10 text-sm text-rose-300">
-          The standings could not be loaded. Refresh the page to try again.
+          {t("dashboard.leaderboard.error")}
         </p>
       ) : entries.length === 0 ? (
         <div className="cz-card px-6 py-14 text-center">
           <Trophy className="mx-auto h-8 w-8 text-cyan-300" />
-          <h2 className="mt-4 text-lg font-semibold text-white">No verified passes {active.empty}</h2>
+          <h2 className="mt-4 text-lg font-semibold text-white">{t(active.empty)}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-            Pass a challenge and submit it to take the first place on this board.
+            {t("dashboard.leaderboard.empty.body")}
           </p>
           <Link href="/challenges" className="cz-btn cz-btn-primary mt-6">
-            Solve a challenge
+            {t("dashboard.leaderboard.solveCta")}
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -174,10 +203,10 @@ export function LeaderboardBoard() {
                       className={`cz-podium-block mt-3 flex ${slot.height} flex-col items-center justify-center rounded-t-2xl border border-b-0 border-white/15 bg-gradient-to-b ${slot.tone}`}
                     >
                       <span className="font-mono text-2xl font-semibold text-white">
-                        #{slot.place}
+                        {t("dashboard.leaderboard.rank", { rank: slot.place })}
                       </span>
                       <span className="font-mono text-xs text-zinc-200">
-                        {entry.totalPoints.toLocaleString("en-US")} pts
+                        {t("shell.account.points", { points: entry.totalPoints })}
                       </span>
                     </span>
                   </Link>
@@ -194,7 +223,7 @@ export function LeaderboardBoard() {
                     href={`/u/${entry.username}`}
                     className="cz-focus cz-row flex items-center gap-4 px-2 py-3 sm:px-4"
                   >
-                    <span className="w-8 shrink-0 font-mono text-sm text-zinc-500">#{i + 4}</span>
+                    <span className="w-8 shrink-0 font-mono text-sm text-zinc-500">{t("dashboard.leaderboard.rank", { rank: i + 4 })}</span>
                     <Avatar
                       username={entry.username}
                       displayName={entry.displayName}
@@ -210,10 +239,10 @@ export function LeaderboardBoard() {
                       </span>
                     </span>
                     <span className="hidden font-mono text-xs text-zinc-400 sm:block">
-                      {entry.challengesCompleted} solved
+                      {t("dashboard.leaderboard.solved", { count: entry.challengesCompleted })}
                     </span>
                     <span className="w-24 shrink-0 text-right font-mono text-sm font-semibold text-white">
-                      {entry.totalPoints.toLocaleString("en-US")} pts
+                      {t("shell.account.points", { points: entry.totalPoints })}
                     </span>
                   </Link>
                 </li>
@@ -227,58 +256,59 @@ export function LeaderboardBoard() {
         <aside className="lg:order-2">
           <div className="cz-card p-6 lg:sticky lg:top-20">
             <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300">
-              Your standing · {active.label}
+              {t("dashboard.leaderboard.standing.title", { range: t(active.label) })}
             </h2>
             {me ? (
               <>
                 <p className="mt-4 font-mono text-5xl font-semibold text-white">
-                  #{me.rank.toLocaleString("en-IN")}
+                  {t("dashboard.leaderboard.rank", { rank: me.rank })}
                 </p>
                 <p className="mt-1 text-sm text-zinc-400">
-                  of {me.totalDevelopers.toLocaleString("en-IN")} developers
+                  {t("dashboard.leaderboard.standing.of", { count: me.totalDevelopers })}
                 </p>
                 <dl className="mt-6 grid grid-cols-2 gap-3">
                   <div className="rounded-xl bg-white/[0.05] p-3">
                     <dd className="font-mono text-xl font-semibold text-white">
-                      {me.totalPoints.toLocaleString("en-IN")}
+                      {number(me.totalPoints)}
                     </dd>
-                    <dt className="mt-0.5 text-xs text-zinc-400">Verified points</dt>
+                    <dt className="mt-0.5 text-xs text-zinc-400">{t("dashboard.leaderboard.standing.points")}</dt>
                   </div>
                   <div className="rounded-xl bg-white/[0.05] p-3">
                     <dd className="font-mono text-xl font-semibold text-white">
-                      {me.challengesCompleted}
+                      {number(me.challengesCompleted)}
                     </dd>
-                    <dt className="mt-0.5 text-xs text-zinc-400">Solved</dt>
+                    <dt className="mt-0.5 text-xs text-zinc-400">{t("dashboard.leaderboard.standing.solved")}</dt>
                   </div>
                 </dl>
                 {me.totalPoints === 0 ? (
                   <p className="mt-4 text-sm leading-relaxed text-zinc-300">
-                    No points in this range yet. Pass one challenge to move up.
+                    {t("dashboard.leaderboard.standing.noPoints")}
                   </p>
                 ) : null}
                 <Link href="/challenges" className="cz-btn cz-btn-primary mt-5 w-full">
-                  Solve a challenge
+                  {t("dashboard.leaderboard.solveCta")}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </>
             ) : (
               <>
                 <p className="mt-4 text-sm leading-relaxed text-zinc-300">
-                  Sign in to see your rank and your verified points here.
+                  {t("dashboard.leaderboard.standing.signInPrompt")}
                 </p>
                 <Link href="/auth" className="cz-btn cz-btn-primary mt-5 w-full">
-                  Sign in
+                  {t("common.action.signIn")}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </>
             )}
             <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-zinc-400">
-              This is the platform-wide ranking. Each contest keeps its own separate ranking
-              on the{" "}
-              <Link href="/competitions" className="text-cyan-300 hover:text-white">
-                Competitions
-              </Link>{" "}
-              page.
+              {rich("dashboard.leaderboard.standing.note", {
+                link: (chunks) => (
+                  <Link href="/competitions" className="text-cyan-300 hover:text-white">
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </p>
           </div>
         </aside>

@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Play } from "lucide-react";
 import { Badge, Card } from "@consinzo/ui";
 import { readAllCourseProgress } from "@/lib/course-progress";
 import { ACADEMY_TRACK_LABELS, type AcademyCourse, type AcademyTrackType } from "@/lib/academy";
+import { useI18n } from "@/i18n/client";
 
 interface CourseSummaryItem {
   slug: string;
@@ -22,6 +23,7 @@ interface CourseSummaryItem {
 }
 
 export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }) {
+  const { t, tx } = useI18n();
   const [trackFilter, setTrackFilter] = useState<"all" | AcademyTrackType>("all");
 
   const { data: meData } = useQuery<{
@@ -71,7 +73,7 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
             : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
             }`}
         >
-          All Courses ({courses.length})
+          {t("academy.tracks.filterAll", { count: courses.length })}
         </button>
         {(Object.entries(ACADEMY_TRACK_LABELS) as Array<[AcademyTrackType, string]>).map(
           ([key, label]) => (
@@ -84,7 +86,7 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                 : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
                 }`}
             >
-              {label}
+              {tx(`academy.track.${key}`, undefined, label)}
             </button>
           )
         )}
@@ -118,21 +120,24 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
           return (
             <Card key={course.slug} className="flex flex-col p-5">
               <div className="flex items-center justify-between gap-2">
-                <Badge tone="blue">{ACADEMY_TRACK_LABELS[course.trackType]}</Badge>
+                <Badge tone="blue">
+                  {tx(`academy.track.${course.trackType}`, undefined, ACADEMY_TRACK_LABELS[course.trackType])}
+                </Badge>
                 {isFullDone ? (
                   <Badge tone="green">
                     <CheckCircle2 className="mr-1 h-3 w-3" />
-                    Completed
+                    {t("academy.status.completed")}
                   </Badge>
                 ) : isNoCodeDone ? (
                   <Badge tone="blue">
                     <CheckCircle2 className="mr-1 h-3 w-3" />
-                    Completed · No Code
+                    {t("academy.status.completedNoCode")}
                   </Badge>
                 ) : (
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
                     <Clock className="h-3 w-3" />
-                    {course.durationLabel ?? `~${course.estimatedHours}h`}
+                    {course.durationLabel ??
+                      t("academy.course.estimatedHoursShort", { hours: course.estimatedHours })}
                   </span>
                 )}
               </div>
@@ -148,9 +153,9 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
 
               <dl className="mt-4 grid grid-cols-3 divide-x divide-zinc-200 rounded-xl border border-zinc-200 text-center">
                 {[
-                  { label: "Modules", value: course.modules.length },
-                  { label: "Lessons", value: lessonCount },
-                  { label: "Challenges", value: allSlugs.length },
+                  { label: t("academy.tracks.stat.modules"), value: course.modules.length },
+                  { label: t("academy.tracks.stat.lessons"), value: lessonCount },
+                  { label: t("academy.tracks.stat.challenges"), value: allSlugs.length },
                 ].map((stat) => (
                   <div key={stat.label} className="px-2 py-2">
                     <dd className="font-mono text-sm font-semibold text-zinc-950">{stat.value}</dd>
@@ -168,8 +173,14 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
               <div className="mt-auto pt-4">
                 <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
                   <span>
-                    {lessonsDone}/{lessonCount} lessons
-                    {totalChallenges > 0 ? ` · ${completedCount}/${totalChallenges} coding` : ""}
+                    {totalChallenges > 0
+                      ? t("academy.tracks.progressLessonsCoding", {
+                          done: lessonsDone,
+                          total: lessonCount,
+                          passed: completedCount,
+                          challenges: totalChallenges,
+                        })
+                      : t("academy.tracks.progressLessons", { done: lessonsDone, total: lessonCount })}
                   </span>
                   <span>{pct}%</span>
                 </div>
@@ -191,10 +202,10 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                   >
                     <Play className="h-3.5 w-3.5" />
                     {isFullDone || isNoCodeDone
-                      ? "Review course"
+                      ? t("academy.action.reviewCourse")
                       : lessonsDone > 0 || completedCount > 0
-                        ? "Continue course"
-                        : "Start course"}
+                        ? t("academy.action.continueCourse")
+                        : t("academy.action.startCourse")}
                   </Link>
                   {(isFullDone || isNoCodeDone) && meData?.user?.username && (
                     <Link
@@ -205,7 +216,7 @@ export function AcademyTracks({ courses }: { courses: readonly AcademyCourse[] }
                       }
                       className="cz-mini cz-mini-ghost shrink-0"
                     >
-                      Certificate
+                      {t("academy.certificate.link")}
                     </Link>
                   )}
                 </div>

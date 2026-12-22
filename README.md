@@ -22,7 +22,7 @@ built on a zero-paid-infrastructure-first architecture.
 - `content/` — Challenges, security missions, protocol labs, ecosystem references, learning paths
 - `supabase/` — Versioned PostgreSQL migrations, RLS policies, and seed data
 - `scripts/` — Challenge package validator, license inventory, and infrastructure checks
-- `docs/` — Deployment guide, free-tier infrastructure cost register, and API reference
+- `docs/` — Deployment guide, free-tier infrastructure cost register, API reference, and the languages guide (`docs/I18N.md`)
 
 ## Quick Start (Local Development)
 
@@ -45,6 +45,21 @@ built on a zero-paid-infrastructure-first architecture.
   share dialog with caption drafts for X, LinkedIn, Farcaster, Reddit and other networks.
 - **SEO/AEO**: per-page metadata and canonicals, JSON-LD, `sitemap.xml`, `robots.txt`,
   `/llms.txt`, and a brand kit under `apps/web/public/brand`.
+
+## Languages
+
+The interface, page metadata, and learning content are language-independent. English keeps
+bare URLs (`/academy`); every other language is prefixed (`/hi/academy`). Ten languages are
+registered: English, Hindi, Spanish, French, German, Portuguese, Russian, Chinese, Japanese,
+and Korean. Code, contract syntax, and terminal output are never translated.
+
+- UI strings: `apps/web/src/i18n/messages/<locale>/<namespace>.json`, English as the source.
+- Challenge text: `content/challenges/<slug>/i18n/<locale>.yaml` and `i18n/README.<locale>.md`.
+- Course text: `apps/web/src/lib/courses/i18n/<locale>/<course-slug>.ts`.
+- `pnpm i18n:sync` scaffolds catalogs, `pnpm i18n:check` validates them and prints coverage.
+
+Anything not translated yet falls back to English. Adding a language is one entry in
+`apps/web/src/i18n/config.ts`; see `docs/I18N.md`.
 
 ## Authoring challenges
 

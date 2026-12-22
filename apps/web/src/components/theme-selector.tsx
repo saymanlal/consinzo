@@ -2,18 +2,18 @@
 
 import React from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useI18n } from "@/components/i18n-provider";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import { useTheme, type ThemePreference } from "@/components/theme-provider";
 
 const OPTIONS: Array<{
   value: ThemePreference;
-  labelKey: string;
-  fallback: string;
+  labelKey: MessageKey;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { value: "light", labelKey: "theme.light", fallback: "Light", icon: Sun },
-  { value: "dark", labelKey: "theme.dark", fallback: "Dark", icon: Moon },
-  { value: "system", labelKey: "theme.system", fallback: "System", icon: Monitor },
+  { value: "light", labelKey: "shell.theme.light", icon: Sun },
+  { value: "dark", labelKey: "shell.theme.dark", icon: Moon },
+  { value: "system", labelKey: "shell.theme.system", icon: Monitor },
 ];
 
 export function ThemeSelector({
@@ -30,7 +30,7 @@ export function ThemeSelector({
   return (
     <div
       role="group"
-      aria-label="Theme preference"
+      aria-label={t("shell.theme.label")}
       className={
         variant === "compact"
           ? "inline-flex items-center rounded-md border border-white/15 bg-white/5 p-0.5"
@@ -40,7 +40,7 @@ export function ThemeSelector({
       {OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const active = preference === opt.value;
-        const label = t(opt.labelKey, opt.fallback);
+        const label = t(opt.labelKey);
         return (
           <button
             key={opt.value}

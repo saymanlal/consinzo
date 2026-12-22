@@ -1,0 +1,16 @@
+title: "初めての変数を保存して更新する"
+description: "符号なし整数をオンチェーンに保存し、読み戻し、セッター関数で更新することで、状態変数とは何かを学びます。"
+learning_objectives:
+  - "コントラクトで永続的な uint256 状態変数を宣言する"
+  - "状態を変更せずに読み取るゲッター関数を書く"
+  - "状態を更新してイベントを発行するセッター関数を書く"
+common_mistakes:
+  - "関数のパラメータにアンダースコアを付けず状態変数と同じ名前にして、状態変数をシャドーイングする"
+  - "ゲッター関数を view にしない、または returns の型を書き忘れる"
+hints:
+  - order: 1
+    title: "コンストラクタで初期化する"
+    content: "コンストラクタ内で `storedValue = initialValue;` と代入すると、コントラクトは呼び出し元が指定した数値を持って開始します。"
+  - order: 2
+    title: "更新時にイベントを発行する"
+    content: "`setNumber(uint256 nextValue)` では、`storedValue = nextValue;` で更新してから `emit NumberUpdated(nextValue);` を呼び出します。"

@@ -2,6 +2,8 @@
  * Single source of truth for brand + SEO/AEO metadata (layout metadata, JSON-LD,
  * manifest, robots, sitemap, llms.txt).
  */
+import { getLocaleDefinition, languageAlternates, localizePath, type Locale } from "@/i18n/config";
+
 export const SITE = {
   name: "Consinzo",
   brandUpper: "CONSINZO",
@@ -60,23 +62,34 @@ export const CONTACT = {
 export function pageMetadata(input: {
   title: string;
   description: string;
+  /** Locale-free path, e.g. `/academy`. */
   path: string;
   keywords?: string[];
   noIndex?: boolean;
+  /**
+   * Language the page is rendered in. When given, the canonical URL points at that
+   * language's own address and `hreflang` alternates list every other language. Leave it
+   * out on pages that are not translated yet: they keep canonicalising to English.
+   */
+  locale?: Locale;
 }) {
   const fullTitle = `${input.title} | ${SITE.brandUpper}`;
+  const url = input.locale ? localizePath(input.path || "/", input.locale) : input.path;
+  const ogLocale = input.locale ? getLocaleDefinition(input.locale).og : SITE.locale;
   return {
     title: input.title,
     description: input.description,
     ...(input.keywords ? { keywords: input.keywords } : {}),
-    alternates: { canonical: input.path },
+    alternates: input.locale
+      ? { canonical: url, languages: languageAlternates(input.path) }
+      : { canonical: url },
     openGraph: {
       type: "website" as const,
       siteName: SITE.name,
       title: fullTitle,
       description: input.description,
-      url: input.path,
-      locale: SITE.locale,
+      url,
+      locale: ogLocale,
       images: [
         {
           url: "/opengraph-image.png",

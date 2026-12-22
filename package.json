@@ -14,7 +14,9 @@
     "verify:licenses": "tsx scripts/license-inventory.ts",
     "sync:supabase": "tsx scripts/sync-private-challenges-to-supabase.ts",
     "admin:create": "tsx scripts/create-admin.ts",
-    "cli": "tsx scripts/cli.ts"
+    "cli": "tsx scripts/cli.ts",
+    "i18n:sync": "tsx scripts/i18n.ts sync",
+    "i18n:check": "tsx scripts/i18n.ts check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

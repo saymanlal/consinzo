@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Code2, Sparkles } from "lucide-react";
+import { useI18n } from "@/i18n/client";
 
 export type ReadingLevel = "simple" | "technical";
 
@@ -38,12 +39,13 @@ export function ReadingLevelSwitch({
   level: ReadingLevel;
   onChange: (level: ReadingLevel) => void;
 }) {
+  const { t } = useI18n();
   return (
-    <div className="cz-seg" role="group" aria-label="Reading level">
+    <div className="cz-seg" role="group" aria-label={t("explore.level.label")}>
       <button type="button" aria-pressed={level === "simple"} onClick={() => onChange("simple")}>
         <span className="inline-flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
-          Simple
+          {t("explore.level.simple")}
         </span>
       </button>
       <button
@@ -53,7 +55,7 @@ export function ReadingLevelSwitch({
       >
         <span className="inline-flex items-center gap-1.5">
           <Code2 className="h-3.5 w-3.5" />
-          Technical
+          {t("explore.level.technical")}
         </span>
       </button>
     </div>

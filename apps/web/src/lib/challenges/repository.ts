@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import type { ChallengeManifest, PublicChallengeView } from "@consinzo/challenge-spec";
 import type { ProjectFile } from "@consinzo/shared";
+import { localizeManifest, readLocalizedReadme } from "./localization";
 import { normalizeSlug } from "./normalization";
 import {
   getChallengesRootOrThrow,
@@ -31,12 +32,18 @@ export function getPublishedChallengesResult(): ChallengeListResult {
   }
 }
 
-export function getPublishedChallenges(): ChallengeManifest[] {
+/**
+ * Published challenges. Pass `locale` to get titles, descriptions and hints in that
+ * language where a translation exists; the order is always the English catalogue order, so
+ * "previous / next" and deep links are the same in every language.
+ */
+export function getPublishedChallenges(locale?: string): ChallengeManifest[] {
   const res = getPublishedChallengesResult();
-  return res.status === "ok" ? res.challenges : [];
+  if (res.status !== "ok") return [];
+  return locale ? res.challenges.map((m) => localizeManifest(m, locale)) : res.challenges;
 }
 
-export function getChallengeBySlug(rawSlug: string): ChallengeLoadResult {
+export function getChallengeBySlug(rawSlug: string, locale?: string): ChallengeLoadResult {
   const slug = normalizeSlug(rawSlug);
   if (!slug) {
     return {
@@ -88,8 +95,8 @@ export function getChallengeBySlug(rawSlug: string): ChallengeLoadResult {
     return {
       status: "ok",
       data: {
-        manifest: pkg.manifest,
-        readmeMarkdown: pkg.readmeMarkdown ?? "",
+        manifest: localizeManifest(pkg.manifest, locale),
+        readmeMarkdown: readLocalizedReadme(slug, locale) ?? pkg.readmeMarkdown ?? "",
         starterFiles: pkg.starterFiles ?? [],
         publicTests: pkg.publicTests ?? [],
         hasHiddenTests: Boolean(pkg.hasHiddenTests),
@@ -148,7 +155,11 @@ export function searchChallenges(query: string): ChallengeManifest[] {
   );
 }
 
-export function getRelatedChallenges(challengeId: string, limit = 3): RelatedChallengeSummary[] {
+export function getRelatedChallenges(
+  challengeId: string,
+  limit = 3,
+  locale?: string
+): RelatedChallengeSummary[] {
   const all = getPublishedChallenges();
   const target = all.find((c) => c.id === challengeId);
   if (!target) return [];
@@ -167,7 +178,8 @@ export function getRelatedChallenges(challengeId: string, limit = 3): RelatedCha
     })
     .sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title))
     .slice(0, limit)
-    .map(({ item }) => ({
+    .map(({ item }) => localizeManifest(item, locale))
+    .map((item) => ({
       id: item.id,
       slug: item.slug,
       title: item.title,
@@ -178,7 +190,10 @@ export function getRelatedChallenges(challengeId: string, limit = 3): RelatedCha
     }));
 }
 
-export function getAdjacentChallenges(slug: string): {
+export function getAdjacentChallenges(
+  slug: string,
+  locale?: string
+): {
   previous: RelatedChallengeSummary | null;
   next: RelatedChallengeSummary | null;
 } {
@@ -189,7 +204,7 @@ export function getAdjacentChallenges(slug: string): {
   const toSummary = (c: ChallengeManifest): RelatedChallengeSummary => ({
     id: c.id,
     slug: c.slug,
-    title: c.title,
+    title: localizeManifest(c, locale).title,
     ecosystem: c.ecosystem,
     difficulty: c.difficulty,
     category: c.category,
@@ -205,8 +220,8 @@ export function getAdjacentChallenges(slug: string): {
 // Backwards-compatible aliases
 export const listPublishedChallenges = getPublishedChallenges;
 
-export function getPublicChallengeBySlug(slug: string): PublicChallengeView | null {
-  const res = getChallengeBySlug(slug);
+export function getPublicChallengeBySlug(slug: string, locale?: string): PublicChallengeView | null {
+  const res = getChallengeBySlug(slug, locale);
   return res.status === "ok" ? res.data : null;
 }
 

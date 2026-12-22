@@ -1,0 +1,12 @@
+title: "Configuration de frais avec immutable et constant"
+description: "Construisez un contrat de configuration de frais dont les limites sont des constantes à la compilation et dont les réglages sont validés une seule fois dans le constructeur puis stockés en immutable, et exposez des fonctions view qui en découlent."
+hints:
+  - order: 1
+    title: "Validez avant d'affecter"
+    content: "Vérifiez d'abord les deux arguments du constructeur et effectuez un revert avec l'erreur personnalisée correspondante. Une variable immutable ne peut être affectée que pendant la construction : il n'y a pas de seconde chance pour corriger une mauvaise valeur."
+  - order: 2
+    title: "Multipliez avant de diviser"
+    content: "feeFor doit calculer amount * feeBps / BPS_DENOMINATOR dans cet ordre. Diviser d'abord fait perdre la précision dont les petits montants ont besoin."
+  - order: 3
+    title: "Déduisez le montant net des frais"
+    content: "netAmount vaut amount moins feeFor(amount). Le calculer avec une seconde division peut faire que la somme des frais et du net diffère de amount d'un wei."

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useI18n } from "@/i18n/client";
 
 /**
  * Dialog shell floating above the page: portal, dimmed backdrop, Escape and backdrop-click to
@@ -25,6 +26,7 @@ export function Modal({
   footer?: React.ReactNode;
   maxWidth?: string;
 }) {
+  const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -73,7 +75,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.action.close")}
             className="cz-focus grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />

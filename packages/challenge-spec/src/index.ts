@@ -128,3 +128,86 @@ export interface PublicChallengeView {
   // Notice: hiddenTests and referenceSolution are NEVER present on PublicChallengeView
   hasHiddenTests: boolean;
 }
+
+/**
+ * Human-language translation of a challenge's learner-facing text. Lives next to the
+ * manifest as `i18n/<locale>.yaml`; the translated statement is `i18n/README.<locale>.md`.
+ * Every field is optional: whatever is missing is shown in English. Nothing that affects
+ * grading (toolchain, files, tests, scoring) can be translated.
+ */
+export const ChallengeTranslationSchema = z
+  .object({
+    title: z.string().min(2).max(160).optional(),
+    description: z.string().min(10).max(1400).optional(),
+    learning_objectives: z.array(z.string().min(2)).optional(),
+    common_mistakes: z.array(z.string().min(2)).optional(),
+    hints: z
+      .array(
+        z
+          .object({
+            /** Matches `hints[].order` in the manifest. */
+            order: z.number().int().positive(),
+            title: z.string().min(1).optional(),
+            content: z.string().min(1).optional(),
+          })
+          .strict()
+      )
+      .optional(),
+  })
+  .strict();
+
+export type ChallengeTranslation = z.infer<typeof ChallengeTranslationSchema>;
+
+/** File names of a challenge package's translation overlay for one locale. */
+export function challengeTranslationPaths(locale: string): { manifest: string; readme: string } {
+  return { manifest: `i18n/${locale}.yaml`, readme: `i18n/README.${locale}.md` };
+}
+
+/**
+ * Returns the manifest with its learner-facing text replaced by the translation. List
+ * fields are replaced only when the translation has the same number of items, so a stale
+ * translation can never drop or misalign an objective; hints are matched by `order`.
+ */
+export function applyChallengeTranslation(
+  manifest: ChallengeManifest,
+  translation: ChallengeTranslation
+): ChallengeManifest {
+  const sameLength = (translated: string[] | undefined, original: string[]) =>
+    translated && translated.length === original.length ? translated : original;
+  const hintsByOrder = new Map((translation.hints ?? []).map((hint) => [hint.order, hint]));
+  return {
+    ...manifest,
+    title: translation.title ?? manifest.title,
+    description: translation.description ?? manifest.description,
+    learning_objectives: sameLength(translation.learning_objectives, manifest.learning_objectives),
+    common_mistakes: sameLength(translation.common_mistakes, manifest.common_mistakes),
+    hints: manifest.hints.map((hint) => {
+      const translated = hintsByOrder.get(hint.order);
+      return translated
+        ? { ...hint, title: translated.title ?? hint.title, content: translated.content ?? hint.content }
+        : hint;
+    }),
+  };
+}
+
+/** Problems with a translation that would silently fall back to English. */
+export function findChallengeTranslationIssues(
+  manifest: ChallengeManifest,
+  translation: ChallengeTranslation
+): string[] {
+  const issues: string[] = [];
+  const lists = [
+    ["learning_objectives", translation.learning_objectives, manifest.learning_objectives],
+    ["common_mistakes", translation.common_mistakes, manifest.common_mistakes],
+  ] as const;
+  for (const [name, translated, original] of lists) {
+    if (translated && translated.length !== original.length) {
+      issues.push(`${name} has ${translated.length} item(s) but the manifest has ${original.length}`);
+    }
+  }
+  const orders = new Set(manifest.hints.map((hint) => hint.order));
+  for (const hint of translation.hints ?? []) {
+    if (!orders.has(hint.order)) issues.push(`hint order ${hint.order} does not exist in the manifest`);
+  }
+  return issues;
+}

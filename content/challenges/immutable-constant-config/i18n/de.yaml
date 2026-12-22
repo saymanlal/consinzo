@@ -1,0 +1,12 @@
+title: "Gebührenkonfiguration mit immutable und constant"
+description: "Baue einen Contract zur Gebührenkonfiguration, dessen Grenzen Konstanten zur Kompilierzeit sind und dessen Einstellungen einmalig im Konstruktor geprüft und als immutable gespeichert werden, und stelle daraus abgeleitete View-Funktionen bereit."
+hints:
+  - order: 1
+    title: "Erst prüfen, dann zuweisen"
+    content: "Prüfe zuerst beide Konstruktorargumente und brich mit dem passenden Custom Error ab. Eine immutable-Variable kann nur während der Konstruktion zugewiesen werden, es gibt also keine zweite Chance, einen falschen Wert zu korrigieren."
+  - order: 2
+    title: "Erst multiplizieren, dann dividieren"
+    content: "feeFor muss amount * feeBps / BPS_DENOMINATOR in dieser Reihenfolge berechnen. Wer zuerst dividiert, verliert die Genauigkeit, die kleine Beträge brauchen."
+  - order: 3
+    title: "Den Nettobetrag aus der Gebühr ableiten"
+    content: "netAmount ist amount minus feeFor(amount). Berechnest du ihn mit einer zweiten Division, kann die Summe aus Gebühr und Nettobetrag um ein wei von amount abweichen."

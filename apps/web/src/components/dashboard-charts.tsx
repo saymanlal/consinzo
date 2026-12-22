@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 
 /**
  * Small hand-built SVG charts for the dashboard. Colours come from --cz-series-* tokens
@@ -23,6 +25,7 @@ export function DonutChart({
   emptyText: string;
   className?: string;
 }) {
+  const { t, number, list } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
   const total = slices.reduce((a, s) => a + s.value, 0);
   const size = 132;
@@ -49,7 +52,7 @@ export function DonutChart({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         role="img"
-        aria-label={slices.map((s) => `${s.label}: ${s.value}`).join(", ")}
+        aria-label={list(slices.map((s) => t("dashboard.charts.pair", { label: s.label, value: s.value })))}
         className="shrink-0"
       >
         <circle
@@ -78,7 +81,7 @@ export function DonutChart({
                 onMouseLeave={() => setHover(null)}
                 style={{ transition: "stroke-width 120ms" }}
               >
-                <title>{`${a.label}: ${a.value}`}</title>
+                <title>{t("dashboard.charts.pair", { label: a.label, value: a.value })}</title>
               </circle>
             ) : null
           )}
@@ -88,10 +91,10 @@ export function DonutChart({
           textAnchor="middle"
           className="fill-zinc-950 font-mono text-[22px] font-semibold"
         >
-          {shown ? shown.value : total}
+          {number(shown ? shown.value : total)}
         </text>
         <text x="50%" y="62%" textAnchor="middle" className="fill-zinc-500 text-[10px]">
-          {shown ? shown.label : "solved"}
+          {shown ? shown.label : t("dashboard.charts.solved.center")}
         </text>
       </svg>
       {total === 0 ? (
@@ -107,9 +110,14 @@ export function DonutChart({
             >
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
               <span className="text-zinc-700">{s.label}</span>
-              <span className="font-mono text-zinc-950">{s.value}</span>
+              <span className="font-mono text-zinc-950">{number(s.value)}</span>
               <span className="font-mono text-zinc-500">
-                {total > 0 ? `${Math.round((s.value / total) * 100)}%` : ""}
+                {total > 0
+                  ? number(Math.round((s.value / total) * 100) / 100, {
+                      style: "percent",
+                      maximumFractionDigits: 0,
+                    })
+                  : ""}
               </span>
             </li>
           ))}
@@ -119,22 +127,22 @@ export function DonutChart({
   );
 }
 
-const LEVEL_NAMES: Record<string, string> = {
-  beginner: "Beginner",
-  easy: "Easy",
-  normal: "Normal",
-  intermediate: "Intermediate",
-  hard: "Hard",
-  legend: "Legend",
+const LEVEL_NAMES: Record<string, MessageKey> = {
+  beginner: "common.difficulty.beginner",
+  easy: "common.difficulty.easy",
+  normal: "common.difficulty.normal",
+  intermediate: "common.difficulty.intermediate",
+  hard: "common.difficulty.hard",
+  legend: "common.difficulty.legend",
 };
 
-const SHORT_LEVEL: Record<string, string> = {
-  beginner: "Beginner",
-  easy: "Easy",
-  normal: "Normal",
-  intermediate: "Interm.",
-  hard: "Hard",
-  legend: "Legend",
+const SHORT_LEVEL: Record<string, MessageKey> = {
+  beginner: "dashboard.charts.levelShort.beginner",
+  easy: "dashboard.charts.levelShort.easy",
+  normal: "dashboard.charts.levelShort.normal",
+  intermediate: "dashboard.charts.levelShort.intermediate",
+  hard: "dashboard.charts.levelShort.hard",
+  legend: "dashboard.charts.levelShort.legend",
 };
 
 /** Vertical bars, one per level, in level order. One series, one colour. */
@@ -145,7 +153,16 @@ export function LevelBars({
   data: Array<{ level: string; count: number }>;
   className?: string;
 }) {
+  const { t, number } = useI18n();
   const max = Math.max(1, ...data.map((d) => d.count));
+  const levelName = (level: string) => {
+    const key = LEVEL_NAMES[level];
+    return key ? t(key) : level;
+  };
+  const shortLevel = (level: string) => {
+    const key = SHORT_LEVEL[level];
+    return key ? t(key) : level;
+  };
   return (
     <div className={className}>
       <div className="flex h-32 items-end gap-2 border-b border-zinc-200">
@@ -153,9 +170,9 @@ export function LevelBars({
           <div
             key={d.level}
             className="group relative flex h-full flex-1 flex-col items-center justify-end"
-            title={`${LEVEL_NAMES[d.level] ?? d.level}: ${d.count}`}
+            title={t("dashboard.charts.pair", { label: levelName(d.level), value: d.count })}
           >
-            <span className="mb-1 font-mono text-[10px] text-zinc-600">{d.count || ""}</span>
+            <span className="mb-1 font-mono text-[10px] text-zinc-600">{d.count ? number(d.count) : ""}</span>
             <div
               className="w-full max-w-[28px] rounded-t-[4px] transition-opacity group-hover:opacity-80"
               style={{
@@ -170,7 +187,7 @@ export function LevelBars({
       <div className="mt-1.5 flex gap-2">
         {data.map((d) => (
           <span key={d.level} className="min-w-0 flex-1 text-center text-[9px] leading-tight text-zinc-500 sm:text-[10px]">
-            {SHORT_LEVEL[d.level] ?? d.level}
+            {shortLevel(d.level)}
           </span>
         ))}
       </div>
@@ -188,18 +205,19 @@ export function RankedBars({
   emptyText: string;
   className?: string;
 }) {
+  const { t, number } = useI18n();
   if (data.length === 0) return <p className={`text-xs text-zinc-500 ${className}`}>{emptyText}</p>;
   const top = data.slice(0, 5);
   const rest = data.slice(5).reduce((a, d) => a + d.value, 0);
-  const rows = rest > 0 ? [...top, { label: "Other", value: rest }] : top;
+  const rows = rest > 0 ? [...top, { label: t("dashboard.charts.other"), value: rest }] : top;
   const max = Math.max(1, ...rows.map((d) => d.value));
   return (
     <ul className={`space-y-2.5 ${className}`}>
       {rows.map((d) => (
-        <li key={d.label} title={`${d.label}: ${d.value}`}>
+        <li key={d.label} title={t("dashboard.charts.pair", { label: d.label, value: d.value })}>
           <div className="flex items-center justify-between text-xs">
             <span className="truncate text-zinc-700">{d.label}</span>
-            <span className="font-mono text-zinc-950">{d.value}</span>
+            <span className="font-mono text-zinc-950">{number(d.value)}</span>
           </div>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-zinc-100">
             <div

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/i18n/client";
 
 function prefersReducedMotion() {
   return (
@@ -64,6 +65,7 @@ export function CountUp({
   suffix?: string;
   duration?: number;
 }) {
+  const { number } = useI18n();
   const ref = useRef<HTMLSpanElement | null>(null);
   const [display, setDisplay] = useState(value);
 
@@ -96,7 +98,7 @@ export function CountUp({
 
   return (
     <span ref={ref} className="tabular-nums">
-      {display.toLocaleString("en-US")}
+      {number(display)}
       {suffix}
     </span>
   );

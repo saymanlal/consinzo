@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import {
   ArrowRight,
   Bookmark,
@@ -23,6 +23,7 @@ import {
   type KnowledgeTopicId,
 } from "@/components/explore/knowledge-topics";
 import { ReadingLevelSwitch, useReadingLevel } from "@/components/explore/reading-level";
+import { useI18n } from "@/i18n/client";
 
 const READ_STORAGE_KEY = "consinzo.knowledge.read.v1";
 const BOOKMARK_STORAGE_KEY = "consinzo.knowledge.bookmarks.v1";
@@ -31,6 +32,7 @@ const selectClass =
   "h-9 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800";
 
 export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntry[] }) {
+  const { t, tx, rich } = useI18n();
   const [level, setLevel] = useReadingLevel();
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<"all" | KnowledgeTopicId>("all");
@@ -87,8 +89,8 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
   const topicCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const e of entries) {
-      const t = knowledgeTopicOf(e);
-      counts[t] = (counts[t] ?? 0) + 1;
+      const id = knowledgeTopicOf(e);
+      counts[id] = (counts[id] ?? 0) + 1;
     }
     return counts;
   }, [entries]);
@@ -117,9 +119,9 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
 
   const readCount = readSlugs.filter((s) => entries.some((e) => e.slug === s)).length;
   const readPct = entries.length > 0 ? Math.round((readCount / entries.length) * 100) : 0;
-  const groups = KNOWLEDGE_TOPICS.map((t) => ({
-    topic: t,
-    items: filtered.filter((e) => knowledgeTopicOf(e) === t.id),
+  const groups = KNOWLEDGE_TOPICS.map((item) => ({
+    topic: item,
+    items: filtered.filter((e) => knowledgeTopicOf(e) === item.id),
   })).filter((g) => g.items.length > 0);
 
   return (
@@ -132,21 +134,25 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
           aria-pressed={topic === "all"}
           onClick={() => setTopic("all")}
         >
-          <span className="cz-xpick-count">{entries.length} notes</span>
-          <span className="cz-xpick-title">Everything</span>
-          <span className="cz-xpick-lead">All notes, grouped by topic.</span>
+          <span className="cz-xpick-count">
+            {t("explore.explorer.noteCount", { count: entries.length })}
+          </span>
+          <span className="cz-xpick-title">{t("explore.explorer.everything")}</span>
+          <span className="cz-xpick-lead">{t("explore.explorer.everythingLead")}</span>
         </button>
-        {KNOWLEDGE_TOPICS.map((t) => (
+        {KNOWLEDGE_TOPICS.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
             className="cz-pick"
-            aria-pressed={topic === t.id}
-            onClick={() => setTopic(t.id)}
+            aria-pressed={topic === item.id}
+            onClick={() => setTopic(item.id)}
           >
-            <span className="cz-xpick-count">{topicCounts[t.id] ?? 0} notes</span>
-            <span className="cz-xpick-title">{t.title}</span>
-            <span className="cz-xpick-lead">{t.lead}</span>
+            <span className="cz-xpick-count">
+              {t("explore.explorer.noteCount", { count: topicCounts[item.id] ?? 0 })}
+            </span>
+            <span className="cz-xpick-title">{item.title}</span>
+            <span className="cz-xpick-lead">{item.lead}</span>
           </button>
         ))}
       </div>
@@ -159,18 +165,20 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search a word, e.g. vault, proof, Solana"
-              aria-label="Search notes"
+              placeholder={t("explore.explorer.search.placeholder")}
+              aria-label={t("explore.explorer.search.label")}
               className="pl-9"
             />
           </div>
           <select
             value={ecosystem}
             onChange={(e) => setEcosystem(e.target.value)}
-            aria-label="Filter by blockchain"
+            aria-label={t("explore.explorer.filter.blockchainLabel")}
             className={`${selectClass} sm:w-48`}
           >
-            <option value="all">Any blockchain ({ecosystems.length})</option>
+            <option value="all">
+              {t("explore.explorer.filter.anyBlockchain", { count: ecosystems.length })}
+            </option>
             {ecosystems.map((eco) => (
               <option key={eco} value={eco}>
                 {ecosystemName(eco)}
@@ -180,13 +188,13 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
           <select
             value={entryType}
             onChange={(e) => setEntryType(e.target.value)}
-            aria-label="Filter by kind of note"
+            aria-label={t("explore.explorer.filter.kindLabel")}
             className={`${selectClass} sm:w-44`}
           >
-            <option value="all">Any kind of note</option>
-            {entryTypes.map((t) => (
-              <option key={t} value={t}>
-                {ENTRY_TYPE_LABELS[t]}
+            <option value="all">{t("explore.explorer.filter.anyKind")}</option>
+            {entryTypes.map((type) => (
+              <option key={type} value={type}>
+                {ENTRY_TYPE_LABELS[type]}
               </option>
             ))}
           </select>
@@ -196,12 +204,13 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <span>
-              <span className="font-mono font-semibold text-zinc-950">
-                {readCount} / {entries.length}
-              </span>{" "}
-              read ·{" "}
-              <span className="font-mono font-semibold text-zinc-950">{bookmarkedSlugs.length}</span>{" "}
-              saved
+              {rich(
+                "explore.explorer.progress",
+                {
+                  num: (c) => <span className="font-mono font-semibold text-zinc-950">{c}</span>,
+                },
+                { read: readCount, total: entries.length, saved: bookmarkedSlugs.length }
+              )}
             </span>
             <span className="cz-xmeter" aria-hidden>
               <span style={{ width: `${readPct}%` }} />
@@ -218,7 +227,7 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
             }`}
           >
             <Bookmark className="h-3.5 w-3.5" fill={onlyBookmarked ? "currentColor" : "none"} />
-            Saved only
+            {t("explore.explorer.savedOnly")}
           </button>
         </div>
       </div>
@@ -226,7 +235,7 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
       {/* ── notes ── */}
       {filtered.length === 0 ? (
         <Card className="p-8 text-center text-sm text-zinc-600">
-          No note matches that. Try a shorter word, or clear the filters.
+          {t("explore.explorer.empty")}
         </Card>
       ) : (
         groups.map(({ topic: group, items }) => (
@@ -270,13 +279,17 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
                         {isRead && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Read
+                            {t("explore.explorer.card.read")}
                           </span>
                         )}
                         <button
                           type="button"
                           onClick={() => toggleBookmark(entry.slug)}
-                          aria-label={isBookmarked ? "Remove from saved" : "Save this note"}
+                          aria-label={
+                            isBookmarked
+                              ? t("explore.explorer.card.unsave")
+                              : t("explore.explorer.card.save")
+                          }
                           aria-pressed={isBookmarked}
                           className={`cursor-pointer rounded p-1.5 ${
                             isBookmarked ? "text-violet-600" : "text-zinc-400 hover:text-zinc-700"
@@ -312,15 +325,19 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
                         <p className="text-xs leading-relaxed text-zinc-700">{entry.summary}</p>
                         <dl className="cz-xfacts">
                           <div>
-                            <dt>Version</dt>
+                            <dt>{t("explore.explorer.card.version")}</dt>
                             <dd className="font-mono">{entry.applicableVersion}</dd>
                           </div>
                           <div>
-                            <dt>Checked</dt>
+                            <dt>{t("explore.explorer.card.checked")}</dt>
                             <dd className="flex flex-wrap items-center gap-2 font-mono">
                               {entry.lastVerifiedAt}
                               <Badge tone={entry.reviewStatus === "verified" ? "green" : "amber"}>
-                                {entry.reviewStatus.replace("_", " ")}
+                                {tx(
+                                  `explore.reviewStatus.${entry.reviewStatus}`,
+                                  undefined,
+                                  entry.reviewStatus.replace("_", " ")
+                                )}
                               </Badge>
                             </dd>
                           </div>
@@ -334,14 +351,14 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
                         onClick={() => markRead(entry.slug)}
                         className="cz-mini cz-mini-solid"
                       >
-                        Read the note
+                        {t("explore.explorer.card.readNote")}
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         {practice > 0 && (
                           <span className="inline-flex items-center gap-1 text-zinc-600">
                             <Terminal className="h-3 w-3" />
-                            {practice} to practise
+                            {t("explore.explorer.card.practice", { count: practice })}
                           </span>
                         )}
                         <a
@@ -350,7 +367,7 @@ export function KnowledgeExplorer({ entries }: { entries: readonly KnowledgeEntr
                           rel="noreferrer"
                           className="cz-xlink"
                         >
-                          Source
+                          {t("explore.explorer.card.source")}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>

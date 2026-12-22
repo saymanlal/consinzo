@@ -1,0 +1,12 @@
+title: "immutable と constant による手数料設定"
+description: "上限値をコンパイル時定数とし、設定値をコンストラクタで一度だけ検証して immutable として保存する手数料設定コントラクトを作り、そこから導出した値を view 関数で公開します。"
+hints:
+  - order: 1
+    title: "代入する前に検証する"
+    content: "最初にコンストラクタの両方の引数を確認し、対応するカスタムエラーでリバートします。immutable はコンストラクタ内でしか代入できないため、不正な値を後から直すことはできません。"
+  - order: 2
+    title: "割る前に掛ける"
+    content: "feeFor は amount * feeBps / BPS_DENOMINATOR の順に計算する必要があります。先に割ると、少額の場合に必要な精度が失われます。"
+  - order: 3
+    title: "手数料から差引後の金額を求める"
+    content: "netAmount は amount から feeFor(amount) を引いた値です。2 回目の割り算で計算すると、手数料と差引後の金額の合計が amount と 1 wei ずれることがあります。"

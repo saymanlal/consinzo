@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import {
   ArrowRight,
   BookOpen,
@@ -27,6 +27,8 @@ import { Badge, Card } from "@consinzo/ui";
 import { ECOSYSTEM_OFFICIAL_SITES, ecosystemLogoPath } from "@/lib/ecosystem-links";
 import { CHAIN_GUIDES, academyCourseHref, chainStatus } from "@/components/explore/chain-guide";
 import { ReadingLevelSwitch, useReadingLevel } from "@/components/explore/reading-level";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 
 interface Props {
   challengeCounts: Record<string, number>;
@@ -39,6 +41,7 @@ const selectClass =
   "h-9 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800";
 
 export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
+  const { t, rich } = useI18n();
   const [level, setLevel] = useReadingLevel();
   const [query, setQuery] = useState("");
   const [languageFilter, setLanguageFilter] = useState("all");
@@ -102,62 +105,68 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
     ecoA && ecoB
       ? [
           {
-            label: "In one line",
-            hint: "what it is",
+            label: t("explore.hub.compare.oneLine"),
+            hint: t("explore.hub.compare.oneLineHint"),
             a: CHAIN_GUIDES[ecoA.id]?.tagline ?? ecoA.architectureNotes,
             b: CHAIN_GUIDES[ecoB.id]?.tagline ?? ecoB.architectureNotes,
             plain: true,
           },
           {
-            label: "You write",
-            hint: "the programming language",
+            label: t("explore.hub.card.youWrite"),
+            hint: t("explore.hub.compare.youWriteHint"),
             a: ecoA.primaryLanguages.join(", "),
             b: ecoB.primaryLanguages.join(", "),
             plain: true,
           },
           {
-            label: "Code it here?",
-            hint: "challenges on this site",
+            label: t("explore.hub.compare.codeHere"),
+            hint: t("explore.hub.compare.codeHereHint"),
             a: chainStatus(challengeCounts[ecoA.id] ?? 0).label,
             b: chainStatus(challengeCounts[ecoB.id] ?? 0).label,
             plain: true,
           },
           {
-            label: "Mostly used for",
-            hint: "typical apps",
+            label: t("explore.hub.compare.usedFor"),
+            hint: t("explore.hub.compare.usedForHint"),
             a: CHAIN_GUIDES[ecoA.id]?.goodFor ?? "—",
             b: CHAIN_GUIDES[ecoB.id]?.goodFor ?? "—",
             plain: true,
           },
           {
-            label: "Virtual machine",
-            hint: "the engine that runs the code",
+            label: t("explore.tech.vm"),
+            hint: t("explore.hub.compare.vmHint"),
             a: profileA?.vm ?? "—",
             b: profileB?.vm ?? "—",
           },
           {
-            label: "Account model",
-            hint: "how ownership is recorded",
+            label: t("explore.tech.accountModel"),
+            hint: t("explore.tech.accountModelHint"),
             a: profileA?.accountModel ?? "—",
             b: profileB?.accountModel ?? "—",
           },
           {
-            label: "Storage model",
-            hint: "where data lives",
+            label: t("explore.tech.storageModel"),
+            hint: t("explore.hub.compare.storageHint"),
             a: profileA?.storageModel ?? "—",
             b: profileB?.storageModel ?? "—",
           },
           {
-            label: "Security model",
-            hint: "what you must check yourself",
+            label: t("explore.tech.securityModel"),
+            hint: t("explore.tech.securityModelHint"),
             a: profileA?.securityModel ?? "—",
             b: profileB?.securityModel ?? "—",
           },
           {
-            label: "Support level",
-            hint: "what this site can run",
-            a: `Level ${ecoA.supportLevel}: ${SUPPORT_LEVEL_LABELS[ecoA.supportLevel].name}`,
-            b: `Level ${ecoB.supportLevel}: ${SUPPORT_LEVEL_LABELS[ecoB.supportLevel].name}`,
+            label: t("explore.hub.compare.supportLevel"),
+            hint: t("explore.hub.compare.supportLevelHint"),
+            a: t("explore.supportLevel.full", {
+              level: ecoA.supportLevel,
+              name: SUPPORT_LEVEL_LABELS[ecoA.supportLevel].name,
+            }),
+            b: t("explore.supportLevel.full", {
+              level: ecoB.supportLevel,
+              name: SUPPORT_LEVEL_LABELS[ecoB.supportLevel].name,
+            }),
           },
         ]
       : [];
@@ -174,18 +183,20 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search a chain, a language or a use, e.g. payments"
-              aria-label="Search blockchains"
+              placeholder={t("explore.hub.search.placeholder")}
+              aria-label={t("explore.hub.search.label")}
               className="h-9 w-full rounded-md border border-zinc-300 bg-white pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-violet-600 focus:outline-none"
             />
           </div>
           <select
             value={languageFilter}
             onChange={(e) => setLanguageFilter(e.target.value)}
-            aria-label="Filter by programming language"
+            aria-label={t("explore.hub.filter.languageLabel")}
             className={`${selectClass} sm:w-52`}
           >
-            <option value="all">Any language ({LANGUAGE_REGISTRY.length})</option>
+            <option value="all">
+              {t("explore.hub.filter.anyLanguage", { count: LANGUAGE_REGISTRY.length })}
+            </option>
             {LANGUAGE_REGISTRY.map((lang) => (
               <option key={lang.id} value={lang.id}>
                 {lang.name}
@@ -196,12 +207,15 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="cz-seg" role="group" aria-label="Filter by status">
+          <div className="cz-seg" role="group" aria-label={t("explore.hub.filter.statusLabel")}>
             {(
               [
-                ["all", `All chains (${ECOSYSTEM_REGISTRY.length})`],
-                ["live", `Code it here now (${liveCount})`],
-                ["lessons", `Lessons only (${ECOSYSTEM_REGISTRY.length - liveCount})`],
+                ["all", t("explore.hub.filter.allChains", { count: ECOSYSTEM_REGISTRY.length })],
+                ["live", t("explore.hub.filter.live", { count: liveCount })],
+                [
+                  "lessons",
+                  t("explore.hub.filter.lessons", { count: ECOSYSTEM_REGISTRY.length - liveCount }),
+                ],
               ] as Array<[StatusFilter, string]>
             ).map(([key, label]) => (
               <button
@@ -218,20 +232,20 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
             href="/languages"
             className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:underline"
           >
-            Compare the languages instead
+            {t("explore.hub.compareLanguages")}
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         <p className="text-xs text-zinc-600">
           {level === "simple"
-            ? "Showing the simple view: plain words, no jargon. Switch to Technical for virtual machines, toolchain versions and support levels."
-            : "Showing the technical view: execution model, pinned toolchains and what this platform can compile and test."}
+            ? t("explore.hub.viewSimple")
+            : t("explore.hub.viewTechnical")}
         </p>
 
         {filteredCore.length === 0 ? (
           <Card className="p-8 text-center text-sm text-zinc-600">
-            No blockchain matches that search. Try a shorter word, or clear the filters.
+            {t("explore.hub.empty")}
           </Card>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -277,12 +291,12 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                       </p>
                       <dl className="cz-xfacts">
                         <div>
-                          <dt>You write</dt>
+                          <dt>{t("explore.hub.card.youWrite")}</dt>
                           <dd>{eco.primaryLanguages.join(", ")}</dd>
                         </div>
                         {guide && (
                           <div>
-                            <dt>Used for</dt>
+                            <dt>{t("explore.hub.card.usedFor")}</dt>
                             <dd>{guide.goodFor}</dd>
                           </div>
                         )}
@@ -291,7 +305,11 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                         <p className="cz-xsay">
                           <Lightbulb aria-hidden />
                           <span>
-                            <b>Think of it as:</b> {guide.analogy}
+                            {rich(
+                              "explore.thinkOfItAs",
+                              { b: (c) => <b>{c}</b> },
+                              { analogy: guide.analogy }
+                            )}
                           </span>
                         </p>
                       )}
@@ -300,7 +318,10 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                     <div className="mt-3 space-y-3">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge tone={eco.supportLevel >= 3 ? "green" : "neutral"}>
-                          L{eco.supportLevel} · {SUPPORT_LEVEL_LABELS[eco.supportLevel].name}
+                          {t("explore.supportLevel.short", {
+                            level: eco.supportLevel,
+                            name: SUPPORT_LEVEL_LABELS[eco.supportLevel].name,
+                          })}
                         </Badge>
                         <span className="font-mono text-[11px] text-zinc-500">
                           {eco.shortName} · {eco.adapterId}
@@ -310,14 +331,14 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                       <dl className="cz-xfacts">
                         {profile && (
                           <div>
-                            <dt>VM</dt>
+                            <dt>{t("explore.hub.card.vm")}</dt>
                             <dd>{profile.vm}</dd>
                           </div>
                         )}
                         <div>
-                          <dt>Toolchain</dt>
+                          <dt>{t("explore.hub.card.toolchain")}</dt>
                           <dd className="font-mono">
-                            {eco.toolchains.map((t) => `${t.id} ${t.pinnedVersion}`).join(" · ")}
+                            {eco.toolchains.map((tool) => `${tool.id} ${tool.pinnedVersion}`).join(" · ")}
                           </dd>
                         </div>
                       </dl>
@@ -338,11 +359,11 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-zinc-600">
                         {(
                           [
-                            ["Editor syntax", eco.capabilities.editorSyntax],
-                            ["Local compile", eco.capabilities.localCliCompile],
-                            ["Test execution", eco.capabilities.localCliTest],
-                            ["Hidden evaluation", eco.capabilities.remoteHiddenEval],
-                          ] as Array<[string, boolean]>
+                            ["explore.capability.editorSyntax", eco.capabilities.editorSyntax],
+                            ["explore.hub.card.localCompile", eco.capabilities.localCliCompile],
+                            ["explore.capability.testExecution", eco.capabilities.localCliTest],
+                            ["explore.capability.hiddenEvaluation", eco.capabilities.remoteHiddenEval],
+                          ] as Array<[MessageKey, boolean]>
                         ).map(([label, on]) => (
                           <span key={label} className="inline-flex items-center gap-1">
                             {on ? (
@@ -350,7 +371,7 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                             ) : (
                               <XCircle className="h-3.5 w-3.5 text-zinc-400" />
                             )}
-                            {label}
+                            {t(label)}
                           </span>
                         ))}
                       </div>
@@ -362,7 +383,7 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                       {status.live ? (
                         <Link href={`/challenges?ecosystem=${eco.id}`} className="cz-mini cz-mini-solid">
                           <Terminal className="h-3.5 w-3.5" />
-                          {count} {count === 1 ? "challenge" : "challenges"}
+                          {t("common.unit.challenges", { count })}
                         </Link>
                       ) : null}
                       {courseHref && (
@@ -371,18 +392,18 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                           className={`cz-mini ${status.live ? "cz-mini-ghost" : "cz-mini-solid"}`}
                         >
                           <GraduationCap className="h-3.5 w-3.5" />
-                          Course
+                          {t("explore.hub.card.course")}
                         </Link>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
                       <Link href={`/ecosystems/${eco.id}`} className="cz-xlink">
-                        Details
+                        {t("explore.hub.card.details")}
                       </Link>
                       {guideSlug && (
                         <Link href={`/knowledge/${guideSlug}`} className="cz-xlink">
                           <BookOpen className="h-3 w-3" />
-                          Note
+                          {t("explore.hub.card.note")}
                         </Link>
                       )}
                       <a
@@ -391,7 +412,7 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                         rel="noreferrer"
                         className="cz-xlink"
                       >
-                        Official site
+                        {t("explore.link.officialSite")}
                         <ExternalLink className="h-3 w-3" />
                       </a>
                       {level === "technical" && (
@@ -401,7 +422,7 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                           rel="noreferrer"
                           className="cz-xlink"
                         >
-                          Docs
+                          {t("explore.link.docs")}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
@@ -419,13 +440,12 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
         <div>
           <h2 className="cz-section-title">
             <GitCompare className="h-4 w-4 text-zinc-500" />
-            Compare two chains side by side
+            {t("explore.hub.compare.title")}
           </h2>
           <p className="cz-section-lead">
-            Not sure which one to learn? Pick any two.{" "}
             {level === "simple"
-              ? "The simple view shows the four things that matter first."
-              : "The technical view adds the execution, storage and security models."}
+              ? t("explore.hub.compare.leadSimple")
+              : t("explore.hub.compare.leadTechnical")}
           </p>
         </div>
 
@@ -434,8 +454,8 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
             <span className="hidden sm:block" />
             {(
               [
-                [compareA, setCompareA, ecoA, "First chain"],
-                [compareB, setCompareB, ecoB, "Second chain"],
+                [compareA, setCompareA, ecoA, t("explore.hub.compare.first")],
+                [compareB, setCompareB, ecoB, t("explore.hub.compare.second")],
               ] as const
             ).map(([value, setter, eco, label]) => (
               <div key={label} className="flex min-w-0 items-center gap-2">
@@ -476,11 +496,9 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
       {filteredDiscovery.length > 0 && (
         <section className="space-y-4">
           <div>
-            <h2 className="cz-section-title">More networks, for reference</h2>
+            <h2 className="cz-section-title">{t("explore.hub.more.title")}</h2>
             <p className="cz-section-lead">
-              {DISCOVERY_ECOSYSTEM_REGISTRY.length} other blockchains you may hear about. There is
-              nothing to code for them here yet. Each one has a short description and a link to
-              its official documentation.
+              {t("explore.hub.more.lead", { count: DISCOVERY_ECOSYSTEM_REGISTRY.length })}
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -505,7 +523,7 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                   </p>
                   <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px]">
                     <span className="truncate text-zinc-500">
-                      You write {net.primaryLanguages.join(", ")}
+                      {t("explore.hub.more.youWrite", { languages: net.primaryLanguages.join(", ") })}
                     </span>
                     <a
                       href={net.officialDocsUrl}
@@ -513,7 +531,7 @@ export function EcosystemHub({ challengeCounts, guideSlugs }: Props) {
                       rel="noreferrer"
                       className="cz-xlink shrink-0"
                     >
-                      Docs
+                      {t("explore.link.docs")}
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>

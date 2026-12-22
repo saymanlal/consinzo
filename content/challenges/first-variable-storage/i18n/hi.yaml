@@ -1,0 +1,16 @@
+title: "अपना पहला वेरिएबल स्टोर और अपडेट करें"
+description: "एक unsigned integer को ऑन-चेन स्टोर करके, उसे वापस पढ़कर और setter फ़ंक्शन से अपडेट करके सीखें कि स्टेट वेरिएबल क्या होता है।"
+learning_objectives:
+  - "कॉन्ट्रैक्ट में एक स्थायी uint256 स्टेट वेरिएबल घोषित करें"
+  - "ऐसा getter फ़ंक्शन लिखें जो स्टेट को बदले बिना पढ़े"
+  - "ऐसा setter फ़ंक्शन लिखें जो स्टेट अपडेट करे और इवेंट emit करे"
+common_mistakes:
+  - "फ़ंक्शन पैरामीटर को बिना underscore के स्टेट वेरिएबल जैसा ही नाम देकर उसे shadow करना"
+  - "getter फ़ंक्शन को view चिह्नित न करना या returns टाइप लिखना भूल जाना"
+hints:
+  - order: 1
+    title: "constructor में initialize करें"
+    content: "constructor के अंदर `storedValue = initialValue;` असाइन करें, ताकि कॉन्ट्रैक्ट कॉल करने वाले की चुनी हुई संख्या से शुरू हो।"
+  - order: 2
+    title: "अपडेट पर इवेंट emit करें"
+    content: "`setNumber(uint256 nextValue)` में `storedValue = nextValue;` अपडेट करें और फिर `emit NumberUpdated(nextValue);` कॉल करें।"

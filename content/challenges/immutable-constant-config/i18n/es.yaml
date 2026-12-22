@@ -1,0 +1,12 @@
+title: "Configuración de comisiones con immutable y constant"
+description: "Construye un contrato de configuración de comisiones cuyos límites sean constantes de compilación y cuyos ajustes se validen una sola vez en el constructor y se guarden como immutables; luego expón funciones view derivadas de ellos."
+hints:
+  - order: 1
+    title: "Valida antes de asignar"
+    content: "Comprueba primero los dos argumentos del constructor y revierte con el error personalizado correspondiente. Un immutable solo puede asignarse durante la construcción, así que no hay una segunda oportunidad para corregir un valor incorrecto."
+  - order: 2
+    title: "Multiplica antes de dividir"
+    content: "feeFor debe calcular amount * feeBps / BPS_DENOMINATOR en ese orden. Si divides primero, pierdes la precisión que necesitan las cantidades pequeñas."
+  - order: 3
+    title: "Deriva la cantidad neta de la comisión"
+    content: "netAmount es amount menos feeFor(amount). Calcularlo con una segunda división puede hacer que la comisión más el neto difieran de amount en un wei."

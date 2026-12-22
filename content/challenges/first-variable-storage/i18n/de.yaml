@@ -1,0 +1,16 @@
+title: "Speichere und ändere deine erste Variable"
+description: "Lerne, was eine Zustandsvariable ist, indem du eine vorzeichenlose Ganzzahl on-chain speicherst, wieder ausliest und mit einer Setter-Funktion änderst."
+learning_objectives:
+  - "Eine persistente uint256-Zustandsvariable in einem Contract deklarieren"
+  - "Eine Getter-Funktion schreiben, die den Zustand liest, ohne ihn zu verändern"
+  - "Eine Setter-Funktion schreiben, die den Zustand ändert und ein Event auslöst"
+common_mistakes:
+  - "Die Zustandsvariable verdecken, indem der Funktionsparameter ohne Unterstrich genauso benannt wird"
+  - "Die Getter-Funktion nicht als view markieren oder den returns-Typ vergessen"
+hints:
+  - order: 1
+    title: "Im Konstruktor initialisieren"
+    content: "Weise im Konstruktor `storedValue = initialValue;` zu, damit der Contract mit der vom Aufrufer gewählten Zahl startet."
+  - order: 2
+    title: "Beim Ändern das Event auslösen"
+    content: "Setze in `setNumber(uint256 nextValue)` erst `storedValue = nextValue;` und rufe dann `emit NumberUpdated(nextValue);` auf."

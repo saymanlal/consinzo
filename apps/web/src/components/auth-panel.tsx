@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "@/i18n/link";
+import { useRouter, useSearchParams } from "@/i18n/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { PasswordInput } from "@/components/password-input";
 import { WalletCreateFlow } from "@/components/wallet-create-flow";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import {
   getInjectedProvider,
   shortAddress,
@@ -44,14 +46,14 @@ const FIELD =
 const METHOD_BTN =
   "cz-focus flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-3 text-sm font-medium text-white transition hover:border-white/30 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50";
 
-const CALLBACK_ERRORS: Record<string, string> = {
-  provider_unavailable: "That sign-in method is not enabled on this deployment.",
-  unknown_provider: "Unknown sign-in provider.",
-  oauth_start_failed: "Could not reach the sign-in provider. Try again.",
-  access_denied: "Sign-in was cancelled.",
-  callback_failed: "Sign-in could not be completed. Try again.",
-  link_expired: "That sign-in link has expired. Request a new one.",
-  profile_failed: "You are signed in, but your profile could not be created. Contact support.",
+const CALLBACK_ERRORS: Record<string, MessageKey> = {
+  provider_unavailable: "auth.error.providerUnavailable",
+  unknown_provider: "auth.error.unknownProvider",
+  oauth_start_failed: "auth.error.oauthStartFailed",
+  access_denied: "auth.error.accessDenied",
+  callback_failed: "auth.error.callbackFailed",
+  link_expired: "auth.error.linkExpired",
+  profile_failed: "auth.error.profileFailed",
 };
 
 function GoogleIcon() {
@@ -69,6 +71,7 @@ export function AuthPanel() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t, rich } = useI18n();
 
   const rawNext = searchParams.get("next") ?? "";
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
@@ -80,9 +83,10 @@ export function AuthPanel() {
   const [view, setView] = useState<View>(initialView);
   const [tab, setTab] = useState<Tab>("password");
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(
-    CALLBACK_ERRORS[searchParams.get("error") ?? ""] ?? null
-  );
+  const [error, setError] = useState<string | null>(() => {
+    const callbackError = CALLBACK_ERRORS[searchParams.get("error") ?? ""];
+    return callbackError ? t(callbackError) : null;
+  });
   const [notice, setNotice] = useState<string | null>(null);
 
   // password & confirm
@@ -140,7 +144,7 @@ export function AuthPanel() {
       await fn();
     } catch (e) {
       setError(
-        e instanceof WalletError || e instanceof Error ? e.message : "Something went wrong."
+        e instanceof WalletError || e instanceof Error ? e.message : t("common.state.error")
       );
     } finally {
       setBusy(null);
@@ -157,7 +161,7 @@ export function AuthPanel() {
     if (!res.ok) {
       const fields = json?.error?.details?.fieldErrors as Record<string, string[]> | undefined;
       const firstField = fields ? Object.values(fields).flat()[0] : undefined;
-      throw new Error(firstField ?? json?.error?.message ?? "Request failed.");
+      throw new Error(firstField ?? json?.error?.message ?? t("auth.error.requestFailed"));
     }
     return json;
   }
@@ -165,7 +169,7 @@ export function AuthPanel() {
   const submitPassword = (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === "register" && password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("auth.error.passwordsMismatch"));
       return;
     }
     void run("password", async () => {
@@ -191,14 +195,12 @@ export function AuthPanel() {
         setView("reset-password");
         setNotice(
           json.devCode
-            ? "Development mode recovery code generated below."
-            : "If an account exists for that email, enter its 6-digit recovery code."
+            ? t("auth.reset.devNotice")
+            : t("auth.reset.codeNotice")
         );
       } else {
         setResetSent(true);
-        setNotice(
-          `If an account exists for ${resetEmail.trim()}, a password reset link is on the way. Check your inbox and spam folder.`
-        );
+        setNotice(t("auth.forgot.sentNotice", { email: resetEmail.trim() }));
       }
     });
   };
@@ -207,11 +209,11 @@ export function AuthPanel() {
     e.preventDefault();
     setNotice(null);
     if (newPassword.length < 8) {
-      setError("New password must be at least 8 characters.");
+      setError(t("auth.error.newPasswordLength"));
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      setError("Passwords do not match.");
+      setError(t("auth.error.passwordsMismatch"));
       return;
     }
     void run("reset-password", async () => {
@@ -261,8 +263,8 @@ export function AuthPanel() {
     });
   };
 
-  function switchTab(t: Tab) {
-    setTab(t);
+  function switchTab(nextTab: Tab) {
+    setTab(nextTab);
     setError(null);
     setCodeSentTo(null);
     setDevCode(null);
@@ -271,9 +273,9 @@ export function AuthPanel() {
   }
 
   const tabs: Array<{ id: Tab; label: string; icon: typeof Mail; show: boolean }> = [
-    { id: "password", label: "Password", icon: KeyRound, show: true },
-    { id: "email-code", label: "Email code", icon: Mail, show: Boolean(methods?.emailCode) },
-    { id: "phone", label: "Phone", icon: Smartphone, show: Boolean(methods?.phone) },
+    { id: "password", label: t("auth.field.password"), icon: KeyRound, show: true },
+    { id: "email-code", label: t("auth.tab.emailCode"), icon: Mail, show: Boolean(methods?.emailCode) },
+    { id: "phone", label: t("auth.tab.phone"), icon: Smartphone, show: Boolean(methods?.phone) },
   ];
 
   return (
@@ -290,12 +292,11 @@ export function AuthPanel() {
             }}
             className="cz-focus cursor-pointer rounded text-xs text-zinc-400 hover:text-white"
           >
-            ← Other sign-in options
+            {t("auth.nav.backToOptions")}
           </button>
-          <h2 className="mt-4 text-xl font-semibold text-white">Wallet saved on this device</h2>
+          <h2 className="mt-4 text-xl font-semibold text-white">{t("auth.saved.title")}</h2>
           <p className="mt-2 text-sm text-zinc-400">
-            Enter the wallet password you chose when you created it. It is checked on this
-            device and never sent to us.
+            {t("auth.saved.body")}
           </p>
           {vaults.map((v) => (
             <form key={v.address} onSubmit={unlockSavedWallet(v)} className="mt-5 space-y-3">
@@ -305,13 +306,13 @@ export function AuthPanel() {
                 required
                 value={vaultPassword}
                 onChange={(e) => setVaultPassword(e.target.value)}
-                placeholder="Wallet password"
-                aria-label="Wallet password"
+                placeholder={t("auth.wallet.password")}
+                aria-label={t("auth.wallet.password")}
                 inputClassName={FIELD}
               />
               <button type="submit" disabled={busy !== null} className="cz-btn cz-btn-primary w-full disabled:opacity-60">
                 {busy === "saved-wallet" && <Loader2 className="h-4 w-4 animate-spin" />}
-                Unlock and sign in
+                {t("auth.saved.submit")}
               </button>
             </form>
           ))}
@@ -328,11 +329,11 @@ export function AuthPanel() {
             }}
             className="cz-focus cursor-pointer rounded text-xs text-zinc-400 hover:text-white"
           >
-            ← Back to sign in
+            {t("auth.nav.backToSignIn")}
           </button>
-          <h2 className="mt-4 text-xl font-semibold text-white">Reset your password</h2>
+          <h2 className="mt-4 text-xl font-semibold text-white">{t("auth.forgot.title")}</h2>
           <p className="mt-2 text-sm text-zinc-400">
-            Enter your account email and we will send password recovery instructions.
+            {t("auth.forgot.body")}
           </p>
 
           {resetSent ? (
@@ -340,7 +341,7 @@ export function AuthPanel() {
               <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-xs leading-relaxed text-emerald-100">
                 <div className="flex items-center gap-2 font-semibold">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  Recovery email requested
+                  {t("auth.forgot.requested")}
                 </div>
                 <p className="mt-1.5">{notice}</p>
               </div>
@@ -352,20 +353,20 @@ export function AuthPanel() {
                 }}
                 className="cz-btn cz-btn-ghost w-full text-xs"
               >
-                Send to a different email
+                {t("auth.forgot.differentEmail")}
               </button>
             </div>
           ) : (
             <form onSubmit={requestPasswordReset} className="mt-5 space-y-3.5">
               <label className="block text-xs font-medium text-zinc-300">
-                Account email
+                {t("auth.field.accountEmail")}
                 <input
                   type="email"
                   required
                   autoComplete="email"
                   value={resetEmail}
                   onChange={(e) => setResetEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder={t("auth.field.emailPlaceholder")}
                   className={`${FIELD} mt-1.5`}
                 />
               </label>
@@ -375,7 +376,7 @@ export function AuthPanel() {
                 className="cz-btn cz-btn-primary w-full disabled:opacity-60"
               >
                 {busy === "forgot-password" && <Loader2 className="h-4 w-4 animate-spin" />}
-                Send reset instructions
+                {t("auth.forgot.submit")}
               </button>
             </form>
           )}
@@ -392,11 +393,11 @@ export function AuthPanel() {
             }}
             className="cz-focus cursor-pointer rounded text-xs text-zinc-400 hover:text-white"
           >
-            ← Back to sign in
+            {t("auth.nav.backToSignIn")}
           </button>
-          <h2 className="mt-4 text-xl font-semibold text-white">Choose a new password</h2>
+          <h2 className="mt-4 text-xl font-semibold text-white">{t("auth.reset.title")}</h2>
           <p className="mt-2 text-sm text-zinc-400">
-            Use at least 8 characters. Avoid reusing passwords from other sites.
+            {t("auth.reset.body")}
           </p>
 
           {notice && (
@@ -406,15 +407,18 @@ export function AuthPanel() {
           )}
           {resetDevCode && (
             <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100">
-              Development mode: recovery code is{" "}
-              <span className="font-mono text-sm font-semibold">{resetDevCode}</span>.
+              {rich(
+                "auth.reset.devCode",
+                { code: (c) => <span className="font-mono text-sm font-semibold">{c}</span> },
+                { code: resetDevCode }
+              )}
             </p>
           )}
 
           <form onSubmit={submitPasswordReset} className="mt-5 space-y-3.5">
             {resetCodeRequired && (
               <label className="block text-xs font-medium text-zinc-300">
-                6-digit recovery code
+                {t("auth.field.recoveryCode")}
                 <input
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -429,7 +433,7 @@ export function AuthPanel() {
               </label>
             )}
             <label className="block text-xs font-medium text-zinc-300">
-              New password
+              {t("auth.field.newPassword")}
               <PasswordInput
                 required
                 minLength={8}
@@ -437,13 +441,13 @@ export function AuthPanel() {
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="At least 8 characters"
+                placeholder={t("auth.field.passwordMin")}
                 inputClassName={FIELD}
                 className="mt-1.5"
               />
             </label>
             <label className="block text-xs font-medium text-zinc-300">
-              Confirm new password
+              {t("auth.field.confirmNewPassword")}
               <PasswordInput
                 required
                 minLength={8}
@@ -451,7 +455,7 @@ export function AuthPanel() {
                 autoComplete="new-password"
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
-                placeholder="Re-enter your new password"
+                placeholder={t("auth.field.confirmNewPlaceholder")}
                 inputClassName={FIELD}
                 className="mt-1.5"
               />
@@ -462,22 +466,22 @@ export function AuthPanel() {
               className="cz-btn cz-btn-primary w-full disabled:opacity-60"
             >
               {busy === "reset-password" && <Loader2 className="h-4 w-4 animate-spin" />}
-              Update password &amp; sign in
+              {t("auth.reset.submit")}
             </button>
           </form>
         </div>
       ) : (
         <>
           <h2 className="text-2xl font-semibold tracking-tight text-white">
-            {mode === "login" ? "Welcome back" : "Create your account"}
+            {mode === "login" ? t("auth.methods.titleLogin") : t("auth.methods.titleRegister")}
           </h2>
           <p className="mt-1.5 text-sm text-zinc-400">
             {mode === "login"
-              ? "Sign in to keep your scores and badges."
-              : "Pick any method. You can start solving in under a minute."}
+              ? t("auth.methods.subtitleLogin")
+              : t("auth.methods.subtitleRegister")}
           </p>
 
-          <div role="tablist" aria-label="Sign in or register" className="mt-5 grid grid-cols-2 rounded-xl border border-white/10 bg-white/[0.03] p-1 text-sm font-medium">
+          <div role="tablist" aria-label={t("auth.methods.modeLabel")} className="mt-5 grid grid-cols-2 rounded-xl border border-white/10 bg-white/[0.03] p-1 text-sm font-medium">
             {(["login", "register"] as const).map((m) => (
               <button
                 key={m}
@@ -492,7 +496,7 @@ export function AuthPanel() {
                   mode === m ? "bg-white text-zinc-950" : "text-zinc-400 hover:text-white"
                 }`}
               >
-                {m === "login" ? "Sign in" : "Register"}
+                {m === "login" ? t("common.action.signIn") : t("auth.methods.register")}
               </button>
             ))}
           </div>
@@ -500,66 +504,69 @@ export function AuthPanel() {
           <div className="mt-5 space-y-2.5">
             <button type="button" onClick={connectWallet} disabled={busy !== null} className={METHOD_BTN}>
               {busy === "wallet" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4 text-cyan-300" />}
-              {hasInjected ? "Continue with wallet" : "Connect a browser wallet"}
+              {hasInjected ? t("auth.methods.wallet") : t("auth.methods.connectWallet")}
             </button>
             {vaults.length > 0 && (
               <button type="button" onClick={() => setView("saved-wallet")} disabled={busy !== null} className={METHOD_BTN}>
                 <KeyRound className="h-4 w-4 text-violet-300" />
-                Use the wallet saved on this device
+                {t("auth.methods.savedWallet")}
               </button>
             )}
             {methods?.google && (
               <a href={`/api/v1/auth/oauth/google?next=${encodeURIComponent(next)}`} className={METHOD_BTN}>
                 <GoogleIcon />
-                Continue with Google
+                {t("auth.methods.google")}
               </a>
             )}
             {methods?.github && (
               <a href={`/api/v1/auth/oauth/github?next=${encodeURIComponent(next)}`} className={METHOD_BTN}>
                 <Github className="h-4 w-4" />
-                Continue with GitHub
+                {t("auth.methods.github")}
               </a>
             )}
             <p className="pt-1 text-center text-xs text-zinc-500">
-              No wallet yet?{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setView("create-wallet");
-                  setError(null);
-                }}
-                className="cz-focus cursor-pointer rounded font-medium text-cyan-300 underline-offset-2 hover:underline"
-              >
-                Create one in 30 seconds
-              </button>
+              {rich("auth.methods.noWallet", {
+                action: (c) => (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView("create-wallet");
+                      setError(null);
+                    }}
+                    className="cz-focus cursor-pointer rounded font-medium text-cyan-300 underline-offset-2 hover:underline"
+                  >
+                    {c}
+                  </button>
+                ),
+              })}
             </p>
           </div>
 
           <div className="my-6 flex items-center gap-3 text-[11px] uppercase tracking-widest text-zinc-600">
             <span className="h-px flex-1 bg-white/10" />
-            or
+            {t("auth.methods.or")}
             <span className="h-px flex-1 bg-white/10" />
           </div>
 
-          {tabs.filter((t) => t.show).length > 1 && (
-            <div role="tablist" aria-label="Sign-in method" className="mb-4 flex gap-1.5">
+          {tabs.filter((item) => item.show).length > 1 && (
+            <div role="tablist" aria-label={t("auth.methods.tabsLabel")} className="mb-4 flex gap-1.5">
               {tabs
-                .filter((t) => t.show)
-                .map((t) => (
+                .filter((item) => item.show)
+                .map((item) => (
                   <button
-                    key={t.id}
+                    key={item.id}
                     type="button"
                     role="tab"
-                    aria-selected={tab === t.id}
-                    onClick={() => switchTab(t.id)}
+                    aria-selected={tab === item.id}
+                    onClick={() => switchTab(item.id)}
                     className={`cz-focus inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-medium transition ${
-                      tab === t.id
+                      tab === item.id
                         ? "border-cyan-400/50 bg-cyan-400/10 text-white"
                         : "border-white/10 text-zinc-400 hover:text-white"
                     }`}
                   >
-                    <t.icon className="h-3.5 w-3.5" />
-                    {t.label}
+                    <item.icon className="h-3.5 w-3.5" />
+                    {item.label}
                   </button>
                 ))}
             </div>
@@ -568,24 +575,24 @@ export function AuthPanel() {
           {tab === "password" && (
             <form onSubmit={submitPassword} className="space-y-3.5">
               <label className="block text-xs font-medium text-zinc-300">
-                Email
-                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={`${FIELD} mt-1.5`} />
+                {t("auth.field.email")}
+                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("auth.field.emailPlaceholder")} className={`${FIELD} mt-1.5`} />
               </label>
               {mode === "register" && (
                 <div className="grid gap-3.5 sm:grid-cols-2">
                   <label className="block text-xs font-medium text-zinc-300">
-                    Username
-                    <input required pattern="[a-zA-Z0-9_\-]{3,32}" title="3 to 32 letters, numbers, _ or -" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="sol_architect" className={`${FIELD} mt-1.5`} />
+                    {t("auth.field.username")}
+                    <input required pattern="[a-zA-Z0-9_\-]{3,32}" title={t("auth.field.usernameHint")} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t("auth.field.usernamePlaceholder")} className={`${FIELD} mt-1.5`} />
                   </label>
                   <label className="block text-xs font-medium text-zinc-300">
-                    Display name
-                    <input required minLength={2} maxLength={60} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Alex Rivera" className={`${FIELD} mt-1.5`} />
+                    {t("auth.field.displayName")}
+                    <input required minLength={2} maxLength={60} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t("auth.field.displayNamePlaceholder")} className={`${FIELD} mt-1.5`} />
                   </label>
                 </div>
               )}
               <div className="block text-xs font-medium text-zinc-300">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="auth-password-input">Password</label>
+                  <label htmlFor="auth-password-input">{t("auth.field.password")}</label>
                   {mode === "login" && (
                     <button
                       type="button"
@@ -598,7 +605,7 @@ export function AuthPanel() {
                       }}
                       className="cz-focus cursor-pointer rounded text-[11px] font-medium text-cyan-300 hover:underline"
                     >
-                      Forgot password?
+                      {t("auth.methods.forgot")}
                     </button>
                   )}
                 </div>
@@ -610,7 +617,7 @@ export function AuthPanel() {
                   autoComplete={mode === "login" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === "register" ? "At least 8 characters" : "Enter password"}
+                  placeholder={mode === "register" ? t("auth.field.passwordMin") : t("auth.field.passwordEnter")}
                   inputClassName={FIELD}
                   className="mt-1.5"
                 />
@@ -618,7 +625,7 @@ export function AuthPanel() {
               {mode === "register" && (
                 <>
                   <label className="block text-xs font-medium text-zinc-300">
-                    Confirm password
+                    {t("auth.field.confirmPassword")}
                     <PasswordInput
                       required
                       minLength={8}
@@ -626,21 +633,21 @@ export function AuthPanel() {
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Re-enter your password"
+                      placeholder={t("auth.field.confirmPlaceholder")}
                       inputClassName={FIELD}
                       className="mt-1.5"
                     />
                   </label>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
                     <span className={password.length >= 8 ? "text-emerald-300" : ""}>
-                      • 8+ chars
+                      • {t("auth.hint.length")}
                     </span>
                     <span className={/\d/.test(password) || /[^A-Za-z0-9]/.test(password) ? "text-emerald-300" : ""}>
-                      • Number or symbol recommended
+                      • {t("auth.hint.symbol")}
                     </span>
                     {confirmPassword.length > 0 && (
                       <span className={password === confirmPassword ? "text-emerald-300" : "text-rose-300"}>
-                        • {password === confirmPassword ? "Passwords match" : "Passwords do not match"}
+                        • {password === confirmPassword ? t("auth.hint.match") : t("auth.hint.mismatch")}
                       </span>
                     )}
                   </div>
@@ -648,7 +655,7 @@ export function AuthPanel() {
               )}
               <button type="submit" disabled={busy !== null} className="cz-btn cz-btn-primary w-full disabled:opacity-60">
                 {busy === "password" && <Loader2 className="h-4 w-4 animate-spin" />}
-                {mode === "login" ? "Sign in" : "Create account"}
+                {mode === "login" ? t("common.action.signIn") : t("common.action.createAccount")}
               </button>
             </form>
           )}
@@ -657,46 +664,50 @@ export function AuthPanel() {
             (codeSentTo ? (
               <form onSubmit={verifyCode} className="space-y-3.5">
                 <p className="text-sm text-zinc-400">
-                  Enter the 6-digit code sent to <span className="break-all text-white">{codeSentTo}</span>.
+                  {rich(
+                    "auth.code.prompt",
+                    { target: (c) => <span className="break-all text-white">{c}</span> },
+                    { target: codeSentTo }
+                  )}
                 </p>
                 {devCode && (
                   <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100">
-                    Development mode: no message was sent. Your code is{" "}
-                    <span className="font-mono text-sm font-semibold">{devCode}</span>.
+                    {rich(
+                      "auth.code.dev",
+                      { code: (c) => <span className="font-mono text-sm font-semibold">{c}</span> },
+                      { code: devCode }
+                    )}
                   </p>
                 )}
-                <input inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="000000" aria-label="6-digit code" className={`${FIELD} text-center font-mono text-lg tracking-[0.5em]`} />
+                <input inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="000000" aria-label={t("auth.code.label")} className={`${FIELD} text-center font-mono text-lg tracking-[0.5em]`} />
                 <button type="submit" disabled={busy !== null || code.length !== 6} className="cz-btn cz-btn-primary w-full disabled:opacity-60">
                   {busy === "code" && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Verify and continue
+                  {t("auth.code.verify")}
                 </button>
                 <button type="button" onClick={() => setCodeSentTo(null)} className="cz-focus w-full cursor-pointer rounded text-xs text-zinc-400 hover:text-white">
-                  Use a different {tab === "phone" ? "number" : "email"}
+                  {tab === "phone" ? t("auth.code.differentNumber") : t("auth.code.differentEmail")}
                 </button>
               </form>
             ) : (
               <form onSubmit={sendCode} className="space-y-3.5">
                 <label className="block text-xs font-medium text-zinc-300">
-                  {tab === "phone" ? "Mobile number" : "Email"}
+                  {tab === "phone" ? t("auth.field.mobile") : t("auth.field.email")}
                   <input
                     type={tab === "phone" ? "tel" : "email"}
                     required
                     autoComplete={tab === "phone" ? "tel" : "email"}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={tab === "phone" ? "+14155552671" : "you@example.com"}
+                    placeholder={tab === "phone" ? "+14155552671" : t("auth.field.emailPlaceholder")}
                     className={`${FIELD} mt-1.5`}
                   />
                 </label>
                 <p className="text-xs text-zinc-500">
-                  {tab === "phone"
-                    ? "Include the country code. We text you a one-time code; no password needed."
-                    : "We email you a one-time code; no password needed."}{" "}
-                  New here? This creates your account.
+                  {tab === "phone" ? t("auth.code.helpPhone") : t("auth.code.helpEmail")}
                 </p>
                 <button type="submit" disabled={busy !== null} className="cz-btn cz-btn-primary w-full disabled:opacity-60">
                   {busy === "code" && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Send code
+                  {t("auth.code.send")}
                 </button>
               </form>
             ))}
@@ -713,10 +724,10 @@ export function AuthPanel() {
         <div className="mt-6 border-t border-white/10 pt-5 text-center">
           <Link href="/challenges" className="cz-focus inline-flex items-center gap-2 rounded text-sm font-medium text-zinc-300 hover:text-white">
             <UserRound className="h-4 w-4" />
-            Continue as guest
+            {t("auth.guest.cta")}
           </Link>
           <p className="mt-1.5 text-xs text-zinc-500">
-            Run public tests without an account. Scores and badges need one.
+            {t("auth.guest.note")}
           </p>
         </div>
       )}

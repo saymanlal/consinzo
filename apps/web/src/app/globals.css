@@ -1538,3 +1538,11 @@ pre,
     transition: none;
   }
 }
+
+/*
+ * Scripts whose letters join into clusters (Devanagari) break apart when tracked out, so
+ * the wide letter-spacing used on Latin eyebrows and labels is switched off for them.
+ */
+html:lang(hi) * {
+  letter-spacing: normal !important;
+}

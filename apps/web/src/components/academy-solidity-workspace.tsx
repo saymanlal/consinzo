@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -32,28 +32,46 @@ import type {
   TheoryDifficulty,
   TheoryFormat,
 } from "@/lib/courses/complete-solidity-1/types";
+import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 
 type WorkspaceTab = "curriculum" | "theory" | "challenges" | "projects";
 
-const FORMAT_LABELS: Record<TheoryFormat, string> = {
-  mcq: "Multiple Choice",
-  "true-false": "True / False",
-  "fill-blank": "Fill in the Blank",
-  "predict-output": "Predict the Output",
-  "find-error": "Find the Error",
-  "explain-concept": "Explain the Concept",
-  "real-world-scenario": "Real-World Scenario",
+const FORMAT_LABELS: Record<TheoryFormat, MessageKey> = {
+  mcq: "academy.workspace.format.mcq",
+  "true-false": "academy.workspace.format.trueFalse",
+  "fill-blank": "academy.workspace.format.fillBlank",
+  "predict-output": "academy.workspace.format.predictOutput",
+  "find-error": "academy.workspace.format.findError",
+  "explain-concept": "academy.workspace.format.explainConcept",
+  "real-world-scenario": "academy.workspace.format.realWorldScenario",
 };
 
+const THEORY_FILTER_LABELS: Record<"all" | TheoryDifficulty, MessageKey> = {
+  all: "academy.workspace.theory.filter.all",
+  easy: "academy.workspace.theory.filter.easy",
+  medium: "academy.workspace.theory.filter.medium",
+  hard: "academy.workspace.theory.filter.hard",
+};
+
+const THEORY_DIFFICULTY_LABELS: Record<TheoryDifficulty, MessageKey> = {
+  easy: "academy.workspace.theory.difficulty.easy",
+  medium: "academy.workspace.theory.difficulty.medium",
+  hard: "academy.workspace.theory.difficulty.hard",
+};
+
+/** The prerequisite course's own title, shown as written. */
+const PREREQUISITE_COURSE_TITLE = "Programming & Smart Contracts from Zero";
+
 const CHALLENGE_TIER_MAP: Array<{
-  title: string;
-  difficultyLabel: string;
+  title: MessageKey;
+  difficultyLabel: MessageKey;
   tone: "green" | "blue" | "amber" | "red";
   slugs: readonly string[];
 }> = [
     {
-      title: "1–10: Solidity Basics",
-      difficultyLabel: "Easy",
+      title: "academy.workspace.tier.basics",
+      difficultyLabel: "academy.workspace.tierLevel.easy",
       tone: "green",
       slugs: [
         "cs1-hello-solidity",
@@ -69,8 +87,8 @@ const CHALLENGE_TIER_MAP: Array<{
       ],
     },
     {
-      title: "11–20: Variables & Functions",
-      difficultyLabel: "Easy + Advanced Beginner",
+      title: "academy.workspace.tier.variablesFunctions",
+      difficultyLabel: "academy.workspace.tierLevel.easyAdvanced",
       tone: "blue",
       slugs: [
         "cs1-student-information",
@@ -86,8 +104,8 @@ const CHALLENGE_TIER_MAP: Array<{
       ],
     },
     {
-      title: "21–30: Data Structures",
-      difficultyLabel: "Medium",
+      title: "academy.workspace.tier.dataStructures",
+      difficultyLabel: "academy.workspace.tierLevel.medium",
       tone: "amber",
       slugs: [
         "cs1-student-marks-array",
@@ -103,8 +121,8 @@ const CHALLENGE_TIER_MAP: Array<{
       ],
     },
     {
-      title: "31–40: Intermediate Development",
-      difficultyLabel: "Medium",
+      title: "academy.workspace.tier.intermediate",
+      difficultyLabel: "academy.workspace.tierLevel.medium",
       tone: "amber",
       slugs: [
         "cs1-basic-bank-account",
@@ -120,8 +138,8 @@ const CHALLENGE_TIER_MAP: Array<{
       ],
     },
     {
-      title: "41–50: Real-World Web3 Development",
-      difficultyLabel: "Hard",
+      title: "academy.workspace.tier.realWorld",
+      difficultyLabel: "academy.workspace.tierLevel.hard",
       tone: "red",
       slugs: [
         "cs1-basic-erc20-token",
@@ -145,6 +163,7 @@ export function AcademySolidityWorkspace({
   course: AcademyCourse;
   publicTheoryQuestions: readonly PublicTheoryQuestion[];
 }) {
+  const { t, rich } = useI18n();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("curriculum");
   const [selectedModuleId, setSelectedModuleId] = useState<string>(course.modules[0]?.id ?? "");
@@ -194,7 +213,7 @@ export function AcademySolidityWorkspace({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.error?.message ?? "Unable to save lesson progress");
+        throw new Error(json?.error?.message ?? t("academy.workspace.error.saveLesson"));
       }
       return json as { progress: AcademyCourseProgressSnapshot };
     },
@@ -219,7 +238,7 @@ export function AcademySolidityWorkspace({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.error?.message ?? "Unable to grade theory submission");
+        throw new Error(json?.error?.message ?? t("academy.workspace.error.gradeTheory"));
       }
       return json as { progress: AcademyCourseProgressSnapshot };
     },
@@ -283,23 +302,32 @@ export function AcademySolidityWorkspace({
               )}
               <div>
                 <span className="font-semibold text-zinc-950">
-                  Prerequisite:{" "}
-                  <Link
-                    href="/academy/programming-from-zero"
-                    className="text-blue-700 hover:underline"
-                  >
-                    Programming &amp; Smart Contracts from Zero
-                  </Link>
+                  {rich(
+                    "academy.workspace.prerequisite.label",
+                    {
+                      link: (chunks) => (
+                        <Link
+                          href="/academy/programming-from-zero"
+                          className="text-blue-700 hover:underline"
+                        >
+                          {chunks}
+                        </Link>
+                      ),
+                    },
+                    { course: PREREQUISITE_COURSE_TITLE }
+                  )}
                 </span>
                 <p className="text-zinc-600 mt-0.5">
                   {progress?.prerequisitesCompleted
-                    ? "Prerequisite verified! All foundational EVM challenges have been passed."
-                    : "Recommended starting track before diving deep into Solidity. You can still browse and learn at your own pace."}
+                    ? t("academy.workspace.prerequisite.verified")
+                    : t("academy.workspace.prerequisite.recommended")}
                 </p>
               </div>
             </div>
             <Badge tone={progress?.prerequisitesCompleted ? "green" : "neutral"}>
-              {progress?.prerequisitesCompleted ? "Prerequisite Met" : "Recommended Path"}
+              {progress?.prerequisitesCompleted
+                ? t("academy.workspace.prerequisite.met")
+                : t("academy.workspace.prerequisite.recommendedPath")}
             </Badge>
           </div>
         </Card>
@@ -312,12 +340,11 @@ export function AcademySolidityWorkspace({
             <div className="flex items-center gap-2">
               <Award className="h-4 w-4 text-blue-700" />
               <h2 className="text-sm font-semibold text-zinc-950">
-                Course Progress &amp; Server-Verified Completion
+                {t("academy.workspace.progress.title")}
               </h2>
             </div>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Completion unlocks only after finishing all 94 lessons, scoring 35+/50 in Theory
-              Assessment, passing all 50 SolveDeck challenges, and validating all 4 Guided Projects.
+              {t("academy.workspace.progress.requirements")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -326,21 +353,21 @@ export function AcademySolidityWorkspace({
                 href={`/auth?next=/academy/${course.slug}`}
                 className="rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100"
               >
-                Sign in to save progress
+                {t("academy.workspace.progress.signIn")}
               </Link>
             )}
             {progress?.courseCompletedVerified ? (
               <Badge tone="green">
                 <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                Course Completed (Server-Verified)
+                {t("academy.workspace.progress.verified")}
               </Badge>
             ) : progress?.theoryCompletedOnly ? (
               <Badge tone="blue">
                 <Award className="mr-1 h-3.5 w-3.5" />
-                Completed · No Code
+                {t("academy.status.completedNoCode")}
               </Badge>
             ) : (
-              <Badge tone="neutral">Overall {overallPct}%</Badge>
+              <Badge tone="neutral">{t("academy.workspace.progress.overall", { percent: overallPct })}</Badge>
             )}
             {(progress?.courseCompletedVerified || progress?.theoryCompletedOnly) && username && (
               <Link
@@ -352,7 +379,9 @@ export function AcademySolidityWorkspace({
                 className="inline-flex items-center gap-1.5 rounded-md border border-zinc-900 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
               >
                 <Award className="h-3.5 w-3.5" />
-                {progress.theoryCompletedOnly ? "View Certificate (No Code)" : "View Certificate"}
+                {progress.theoryCompletedOnly
+                  ? t("academy.certificate.viewNoCode")
+                  : t("academy.certificate.viewTitle")}
               </Link>
             )}
           </div>
@@ -367,34 +396,34 @@ export function AcademySolidityWorkspace({
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 text-xs">
           <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
-            <div className="text-zinc-500">Lessons Completed</div>
+            <div className="text-zinc-500">{t("academy.workspace.stat.lessons")}</div>
             <div className="mt-1 font-mono text-base font-semibold text-zinc-950">
               {lessonsDone} / {lessonsTotal}
             </div>
           </div>
           <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
-            <div className="text-zinc-500">Theory Assessment</div>
+            <div className="text-zinc-500">{t("academy.workspace.stat.theory")}</div>
             <div className="mt-1 font-mono text-base font-semibold text-zinc-950">
               {theoryCorrect} / {theoryTotal}{" "}
               <span className="text-[11px] font-normal text-zinc-500">
-                ({theoryAnswered} answered)
+                {t("academy.workspace.stat.theoryAnswered", { count: theoryAnswered })}
               </span>
             </div>
           </div>
           <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
-            <div className="text-zinc-500">SolveDeck Passed</div>
+            <div className="text-zinc-500">{t("academy.workspace.stat.solveDeck")}</div>
             <div className="mt-1 font-mono text-base font-semibold text-zinc-950">
               {challengesDone} / {challengesTotal}
             </div>
           </div>
           <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
-            <div className="text-zinc-500">Modules Completed</div>
+            <div className="text-zinc-500">{t("academy.workspace.stat.modules")}</div>
             <div className="mt-1 font-mono text-base font-semibold text-zinc-950">
               {modulesDone} / {modulesTotal}
             </div>
           </div>
           <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
-            <div className="text-zinc-500">Guided Projects</div>
+            <div className="text-zinc-500">{t("academy.workspace.stat.projects")}</div>
             <div className="mt-1 font-mono text-base font-semibold text-zinc-950">
               {projectsDone} / {projectsTotal}
             </div>
@@ -420,7 +449,7 @@ export function AcademySolidityWorkspace({
             }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
-          Modules &amp; Tutor Lessons ({lessonsTotal})
+          {t("academy.workspace.tab.curriculum", { count: lessonsTotal })}
         </button>
         <button
           type="button"
@@ -431,7 +460,7 @@ export function AcademySolidityWorkspace({
             }`}
         >
           <HelpCircle className="h-3.5 w-3.5" />
-          Theory Assessment ({theoryTotal})
+          {t("academy.workspace.tab.theory", { count: theoryTotal })}
         </button>
         <button
           type="button"
@@ -442,7 +471,7 @@ export function AcademySolidityWorkspace({
             }`}
         >
           <Terminal className="h-3.5 w-3.5" />
-          SolveDeck Coding Challenges ({challengesTotal})
+          {t("academy.workspace.tab.challenges", { count: challengesTotal })}
         </button>
         <button
           type="button"
@@ -453,7 +482,7 @@ export function AcademySolidityWorkspace({
             }`}
         >
           <FolderGit2 className="h-3.5 w-3.5" />
-          Guided Mini Projects ({projectsTotal})
+          {t("academy.workspace.tab.projects", { count: projectsTotal })}
         </button>
       </div>
 
@@ -464,7 +493,7 @@ export function AcademySolidityWorkspace({
           <div className="lg:col-span-4 space-y-4">
             <Card className="p-4 space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                8 Prerequisite Modules
+                {t("academy.workspace.modules.title")}
               </div>
               <div className="space-y-1.5">
                 {course.modules.map((mod, idx) => {
@@ -497,10 +526,16 @@ export function AcademySolidityWorkspace({
                       </div>
                       <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-zinc-500">
                         <span>
-                          {modStat?.lessonsCompleted ?? 0}/{mod.lessons.length} lessons
+                          {t("academy.workspace.modules.lessons", {
+                            done: modStat?.lessonsCompleted ?? 0,
+                            total: mod.lessons.length,
+                          })}
                         </span>
                         <span>
-                          {modPassed}/{mod.challengeSlugs.length} challenges
+                          {t("academy.workspace.modules.challenges", {
+                            done: modPassed,
+                            total: mod.challengeSlugs.length,
+                          })}
                         </span>
                       </div>
                     </button>
@@ -511,7 +546,7 @@ export function AcademySolidityWorkspace({
 
             <Card className="p-4 space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Module Lessons ({moduleLessons.length})
+                {t("academy.workspace.modules.lessonList", { count: moduleLessons.length })}
               </div>
               <div className="space-y-1 max-h-[420px] overflow-y-auto pr-1">
                 {moduleLessons.map((lesson) => {
@@ -544,7 +579,9 @@ export function AcademySolidityWorkspace({
 
             <Card className="p-4 space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Module SolveDeck Challenges ({activeModule.challengeSlugs.length})
+                {t("academy.workspace.modules.challengeList", {
+                  count: activeModule.challengeSlugs.length,
+                })}
               </div>
               <div className="space-y-1.5">
                 {activeModule.challengeSlugs.map((slug) => {
@@ -578,7 +615,10 @@ export function AcademySolidityWorkspace({
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
                   <div>
                     <div className="font-mono text-[11px] uppercase tracking-wider text-blue-700">
-                      {activeModule.title} · Lesson {activeLesson.order}
+                      {t("academy.workspace.lesson.eyebrow", {
+                        module: activeModule.title,
+                        number: activeLesson.order,
+                      })}
                     </div>
                     <h3 className="mt-1 text-xl font-semibold text-zinc-950">
                       {activeLesson.title}
@@ -589,7 +629,7 @@ export function AcademySolidityWorkspace({
                     disabled={toggleLessonMutation.isPending}
                     onClick={() => {
                       if (!progress?.signedIn) {
-                        setActionError("Sign in to save lesson progress.");
+                        setActionError(t("academy.workspace.error.signInToSave"));
                         return;
                       }
                       toggleLessonMutation.mutate({
@@ -604,10 +644,10 @@ export function AcademySolidityWorkspace({
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {toggleLessonMutation.isPending
-                      ? "Saving..."
+                      ? t("common.action.saving")
                       : completedLessonSet.has(activeLesson.id)
-                        ? "Lesson Completed"
-                        : "Mark Lesson Completed"}
+                        ? t("academy.workspace.lesson.completed")
+                        : t("academy.workspace.lesson.markCompleted")}
                   </button>
                 </div>
 
@@ -622,7 +662,7 @@ export function AcademySolidityWorkspace({
                         href={`/auth?next=/academy/${course.slug}`}
                         className="rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-900 hover:bg-red-100"
                       >
-                        Sign in now
+                        {t("academy.workspace.progress.signInNow")}
                       </Link>
                     )}
                   </div>
@@ -631,20 +671,20 @@ export function AcademySolidityWorkspace({
                 {/* 1-4 Core Foundations */}
                 <div className="grid gap-4 md:grid-cols-2 text-xs leading-relaxed">
                   <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-1.5">
-                    <div className="font-semibold text-zinc-950">1. What We Will Learn</div>
+                    <div className="font-semibold text-zinc-950">{t("academy.workspace.lesson.section.whatWeLearn")}</div>
                     <p className="text-zinc-700">{activeLesson.whatWeLearn}</p>
                   </div>
                   <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-1.5">
-                    <div className="font-semibold text-zinc-950">2. Why This Concept Is Needed</div>
+                    <div className="font-semibold text-zinc-950">{t("academy.workspace.lesson.section.whyNeeded")}</div>
                     <p className="text-zinc-700">{activeLesson.whyNeeded}</p>
                   </div>
                   <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4 space-y-1.5">
-                    <div className="font-semibold text-blue-950">3. Simple Definition</div>
+                    <div className="font-semibold text-blue-950">{t("academy.workspace.lesson.section.definition")}</div>
                     <p className="text-blue-900">{activeLesson.simpleDefinition}</p>
                   </div>
                   <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-1.5">
                     <div className="font-semibold text-zinc-950">
-                      4. Beginner Explanation (Zero Prior Solidity)
+                      {t("academy.workspace.lesson.section.explanation")}
                     </div>
                     <p className="text-zinc-700">{activeLesson.easyExplanation}</p>
                   </div>
@@ -654,12 +694,14 @@ export function AcademySolidityWorkspace({
                 <div className="grid gap-4 md:grid-cols-2 text-xs leading-relaxed">
                   <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-4 space-y-1.5">
                     <div className="font-semibold text-amber-950">
-                      5. Non-Technical Real-Life Example
+                      {t("academy.workspace.lesson.section.realLifeExample")}
                     </div>
                     <p className="text-amber-900">{activeLesson.nonTechnicalExample}</p>
                   </div>
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 space-y-1.5">
-                    <div className="font-semibold text-emerald-950">6. Web3 &amp; Ethereum Example</div>
+                    <div className="font-semibold text-emerald-950">
+                      {t("academy.workspace.lesson.section.web3Example")}
+                    </div>
                     <p className="text-emerald-900">{activeLesson.web3Example}</p>
                   </div>
                 </div>
@@ -668,7 +710,7 @@ export function AcademySolidityWorkspace({
                 <div className="space-y-4">
                   <div>
                     <div className="text-xs font-semibold text-zinc-950 mb-1.5">
-                      7. Syntax Blueprint
+                      {t("academy.workspace.lesson.section.syntax")}
                     </div>
                     <pre className="overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-950 p-3.5 font-mono text-xs text-zinc-100">
                       <code>{activeLesson.syntax}</code>
@@ -676,7 +718,7 @@ export function AcademySolidityWorkspace({
                   </div>
                   <div>
                     <div className="text-xs font-semibold text-zinc-950 mb-1.5">
-                      8. Complete Working Solidity 0.8.28 Contract
+                      {t("academy.workspace.lesson.section.workingCode")}
                     </div>
                     <pre className="overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-950 p-4 font-mono text-xs text-emerald-200">
                       <code>{activeLesson.workingCode}</code>
@@ -687,7 +729,7 @@ export function AcademySolidityWorkspace({
                 {/* 9-11 Breakdown, Mistakes, Real-World Apps */}
                 <div className="space-y-4 text-xs">
                   <div className="rounded-lg border border-zinc-200 bg-white p-4 space-y-2">
-                    <div className="font-semibold text-zinc-950">9. Line-by-Line Walkthrough</div>
+                    <div className="font-semibold text-zinc-950">{t("academy.workspace.lesson.section.lineByLine")}</div>
                     <ol className="list-decimal pl-5 space-y-1 text-zinc-700">
                       {activeLesson.lineByLine.map((line, i) => (
                         <li key={i}>{line}</li>
@@ -699,7 +741,7 @@ export function AcademySolidityWorkspace({
                     <div className="rounded-lg border border-red-200 bg-red-50/40 p-4 space-y-2">
                       <div className="font-semibold text-red-950 flex items-center gap-1.5">
                         <ShieldAlert className="h-3.5 w-3.5" />
-                        10. Common Beginner Mistakes
+                        {t("academy.workspace.lesson.section.mistakes")}
                       </div>
                       <ul className="list-disc pl-4 space-y-1 text-red-900">
                         {activeLesson.commonMistakes.map((m, i) => (
@@ -710,7 +752,7 @@ export function AcademySolidityWorkspace({
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-2">
                       <div className="font-semibold text-zinc-950 flex items-center gap-1.5">
                         <Layers className="h-3.5 w-3.5 text-blue-700" />
-                        11. Real-World Web3 Applications
+                        {t("academy.workspace.lesson.section.applications")}
                       </div>
                       <ul className="list-disc pl-4 space-y-1 text-zinc-700">
                         {activeLesson.realWorldApps.map((app, i) => (
@@ -726,7 +768,7 @@ export function AcademySolidityWorkspace({
                   <div>
                     <div className="font-semibold text-xs text-zinc-950 flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5 text-blue-700" />
-                      12. Quick Lesson Check (Practice Only — Separate from 50-Question Exam)
+                      {t("academy.workspace.lesson.section.quickCheck")}
                     </div>
                   </div>
                   <div className="space-y-4">
@@ -740,7 +782,10 @@ export function AcademySolidityWorkspace({
                           className="rounded-md border border-zinc-200 bg-white p-3.5 space-y-2 text-xs"
                         >
                           <div className="font-medium text-zinc-900">
-                            Check {cIdx + 1}: {check.question}
+                            {t("academy.workspace.lesson.checkQuestion", {
+                              number: cIdx + 1,
+                              question: check.question,
+                            })}
                           </div>
                           <div className="grid gap-1.5 sm:grid-cols-2">
                             {check.options.map((opt, optIdx) => {
@@ -772,8 +817,13 @@ export function AcademySolidityWorkspace({
                               className={`text-[11px] pt-1 ${correct ? "text-emerald-800" : "text-red-800"
                                 }`}
                             >
-                              <strong>{correct ? "Correct:" : "Review:"}</strong>{" "}
-                              {check.explanation}
+                              {rich(
+                                correct
+                                  ? "academy.workspace.lesson.checkCorrect"
+                                  : "academy.workspace.lesson.checkReview",
+                                { b: (chunks) => <strong>{chunks}</strong> },
+                                { explanation: check.explanation }
+                              )}
                             </p>
                           )}
                         </div>
@@ -806,7 +856,7 @@ export function AcademySolidityWorkspace({
                         className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
-                        Previous Lesson
+                        {t("academy.workspace.lesson.previous")}
                       </button>
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -815,7 +865,7 @@ export function AcademySolidityWorkspace({
                           disabled={toggleLessonMutation.isPending}
                           onClick={() => {
                             if (!progress?.signedIn) {
-                              setActionError("Sign in to save lesson progress.");
+                              setActionError(t("academy.workspace.error.signInToSave"));
                               return;
                             }
                             if (!isCompleted) {
@@ -834,11 +884,11 @@ export function AcademySolidityWorkspace({
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           {isCompleted
                             ? nextItem
-                              ? "Completed · Next Lesson"
-                              : "Lesson Completed"
+                              ? t("academy.workspace.lesson.completedNext")
+                              : t("academy.workspace.lesson.completed")
                             : nextItem
-                              ? "Mark Completed & Next"
-                              : "Mark Lesson Completed"}
+                              ? t("academy.workspace.lesson.markCompletedNext")
+                              : t("academy.workspace.lesson.markCompleted")}
                           {nextItem && <ArrowRight className="h-3.5 w-3.5" />}
                         </button>
                       </div>
@@ -858,17 +908,15 @@ export function AcademySolidityWorkspace({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-zinc-950">
-                  50-Question Theory Assessment Bank
+                  {t("academy.workspace.theory.title")}
                 </span>
                 <Badge tone="blue">
                   <ShieldCheck className="mr-1 h-3 w-3" />
-                  Exam Integrity: Copy/Paste Disabled
+                  {t("academy.workspace.theory.integrity")}
                 </Badge>
               </div>
               <p className="text-xs text-zinc-600">
-                20 Easy · 20 Medium · 10 Hard across MCQs, True/False, Fill-in-the-Blanks, Predict
-                Output, Find Error, Explain Concept, and Real-World Scenarios. Solutions stay locked
-                on-server until you submit your answer. Passing threshold: 35/50 (70%).
+                {t("academy.workspace.theory.intro")}
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -882,9 +930,12 @@ export function AcademySolidityWorkspace({
                     : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
                     }`}
                 >
-                  {tier === "all"
-                    ? `All (${publicTheoryQuestions.length})`
-                    : `${tier} (${publicTheoryQuestions.filter((q) => q.difficulty === tier).length})`}
+                  {t(THEORY_FILTER_LABELS[tier], {
+                    count:
+                      tier === "all"
+                        ? publicTheoryQuestions.length
+                        : publicTheoryQuestions.filter((q) => q.difficulty === tier).length,
+                  })}
                 </button>
               ))}
             </div>
@@ -900,7 +951,7 @@ export function AcademySolidityWorkspace({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs font-semibold text-zinc-500">
-                        Q{q.number}
+                        {t("academy.workspace.theory.questionNumber", { number: q.number })}
                       </span>
                       <Badge
                         tone={
@@ -911,13 +962,15 @@ export function AcademySolidityWorkspace({
                               : "red"
                         }
                       >
-                        {q.difficulty}
+                        {t(THEORY_DIFFICULTY_LABELS[q.difficulty])}
                       </Badge>
-                      <Badge tone="blue">{FORMAT_LABELS[q.format]}</Badge>
+                      <Badge tone="blue">{t(FORMAT_LABELS[q.format])}</Badge>
                     </div>
                     {submittedFeedback && (
                       <Badge tone={submittedFeedback.correct ? "green" : "red"}>
-                        {submittedFeedback.correct ? "Verified Correct" : "Needs Review"}
+                        {submittedFeedback.correct
+                          ? t("academy.workspace.theory.verifiedCorrect")
+                          : t("academy.workspace.theory.needsReview")}
                       </Badge>
                     )}
                   </div>
@@ -977,7 +1030,7 @@ export function AcademySolidityWorkspace({
                       onPaste={(e) => e.preventDefault()}
                       onDrop={(e) => e.preventDefault()}
                       onContextMenu={(e) => e.preventDefault()}
-                      placeholder="Type exact keyword or identifier (paste disabled)..."
+                      placeholder={t("academy.workspace.theory.answerPlaceholder")}
                       className="w-full max-w-md rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-blue-600 focus:outline-none"
                     />
                   )}
@@ -996,11 +1049,13 @@ export function AcademySolidityWorkspace({
                       }
                       className="rounded-md bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
                     >
-                      {submittedFeedback ? "Resubmit & Verify" : "Submit Answer"}
+                      {submittedFeedback
+                        ? t("academy.workspace.theory.resubmit")
+                        : t("academy.workspace.theory.submit")}
                     </button>
                     {!submittedFeedback && (
                       <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                        <Lock className="h-3 w-3" /> Solution hidden until submitted
+                        <Lock className="h-3 w-3" /> {t("academy.workspace.theory.solutionHidden")}
                       </span>
                     )}
                   </div>
@@ -1016,24 +1071,39 @@ export function AcademySolidityWorkspace({
                         {submittedFeedback.correct ? (
                           <>
                             <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                            Correct Answer: {submittedFeedback.correctAnswer}
+                            {t("academy.workspace.theory.correctAnswer", {
+                              answer: submittedFeedback.correctAnswer,
+                            })}
                           </>
                         ) : (
                           <>
                             <XCircle className="h-4 w-4 text-red-700" />
-                            Incorrect — Correct Answer: {submittedFeedback.correctAnswer}
+                            {t("academy.workspace.theory.incorrectAnswer", {
+                              answer: submittedFeedback.correctAnswer,
+                            })}
                           </>
                         )}
                       </div>
                       <p>
-                        <strong>Explanation:</strong> {submittedFeedback.explanation}
+                        {rich(
+                          "academy.workspace.theory.explanation",
+                          { b: (chunks) => <strong>{chunks}</strong> },
+                          { text: submittedFeedback.explanation }
+                        )}
                       </p>
                       <p>
-                        <strong>Real-World Example:</strong> {submittedFeedback.realWorldExample}
+                        {rich(
+                          "academy.workspace.theory.realWorldExample",
+                          { b: (chunks) => <strong>{chunks}</strong> },
+                          { text: submittedFeedback.realWorldExample }
+                        )}
                       </p>
                       <p>
-                        <strong>Why Other Options Are Incorrect:</strong>{" "}
-                        {submittedFeedback.whyOthersIncorrect}
+                        {rich(
+                          "academy.workspace.theory.whyOthersIncorrect",
+                          { b: (chunks) => <strong>{chunks}</strong> },
+                          { text: submittedFeedback.whyOthersIncorrect }
+                        )}
                       </p>
                     </div>
                   )}
@@ -1049,12 +1119,10 @@ export function AcademySolidityWorkspace({
         <div className="space-y-4">
           <Card className="p-5">
             <div className="text-sm font-semibold text-zinc-950">
-              50 Original SolveDeck Solidity Challenges (EVM Verified)
+              {t("academy.workspace.challenges.title")}
             </div>
             <p className="mt-1 text-xs text-zinc-600">
-              Every challenge compiles against Solidity 0.8.28 and executes isolated public +
-              hidden EVM test cases on Consinzo SolveDeck. Progress updates strictly from server-verified
-              passes.
+              {t("academy.workspace.challenges.intro")}
             </p>
           </Card>
 
@@ -1065,11 +1133,14 @@ export function AcademySolidityWorkspace({
                 <Card key={group.title} className="p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-zinc-950">{group.title}</h3>
-                      <Badge tone={group.tone}>{group.difficultyLabel}</Badge>
+                      <h3 className="text-sm font-semibold text-zinc-950">{t(group.title)}</h3>
+                      <Badge tone={group.tone}>{t(group.difficultyLabel)}</Badge>
                     </div>
                     <span className="font-mono text-xs text-zinc-600">
-                      {groupPassed} / {group.slugs.length} Verified
+                      {t("academy.workspace.challenges.verified", {
+                        passed: groupPassed,
+                        total: group.slugs.length,
+                      })}
                     </span>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -1123,7 +1194,7 @@ export function AcademySolidityWorkspace({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-blue-700">
-                      Project #{proj.number}
+                      {t("academy.workspace.project.number", { number: proj.number })}
                     </span>
                     {status?.completed ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
@@ -1141,7 +1212,10 @@ export function AcademySolidityWorkspace({
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
               <div>
                 <div className="font-mono text-[11px] text-blue-700">
-                  Guided Project {activeProject.number} of {projectsTotal}
+                  {t("academy.workspace.project.position", {
+                    number: activeProject.number,
+                    total: projectsTotal,
+                  })}
                 </div>
                 <h3 className="text-xl font-semibold text-zinc-950 mt-0.5">
                   {activeProject.title}
@@ -1152,10 +1226,10 @@ export function AcademySolidityWorkspace({
                 {progress?.projects.find((p) => p.projectId === activeProject.id)?.completed ? (
                   <Badge tone="green">
                     <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                    Project Validated via SolveDeck
+                    {t("academy.workspace.project.validated")}
                   </Badge>
                 ) : (
-                  <Badge tone="amber">Pass Linked SolveDeck Challenges to Validate</Badge>
+                  <Badge tone="amber">{t("academy.workspace.project.passToValidate")}</Badge>
                 )}
                 <div className="flex flex-wrap gap-1.5">
                   {activeProject.requiredChallengeSlugs.map((slug) => (
@@ -1177,11 +1251,11 @@ export function AcademySolidityWorkspace({
 
             <div className="grid gap-4 md:grid-cols-2 text-xs">
               <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-2">
-                <div className="font-semibold text-zinc-950">Problem Statement</div>
+                <div className="font-semibold text-zinc-950">{t("academy.workspace.project.problemStatement")}</div>
                 <p className="text-zinc-700 leading-relaxed">{activeProject.problemStatement}</p>
               </div>
               <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-2">
-                <div className="font-semibold text-zinc-950">Learning Objectives</div>
+                <div className="font-semibold text-zinc-950">{t("academy.workspace.project.learningObjectives")}</div>
                 <ul className="list-disc pl-4 space-y-1 text-zinc-700">
                   {activeProject.learningObjectives.map((obj, idx) => (
                     <li key={idx}>{obj}</li>
@@ -1191,7 +1265,7 @@ export function AcademySolidityWorkspace({
             </div>
 
             <div className="rounded-lg border border-zinc-200 bg-white p-4 space-y-2 text-xs">
-              <div className="font-semibold text-zinc-950">Architecture Overview</div>
+              <div className="font-semibold text-zinc-950">{t("academy.workspace.project.architecture")}</div>
               <ul className="list-disc pl-4 space-y-1 text-zinc-700">
                 {activeProject.architecture.map((line, idx) => (
                   <li key={idx}>{line}</li>
@@ -1201,7 +1275,7 @@ export function AcademySolidityWorkspace({
 
             <div className="space-y-3">
               <div className="text-xs font-semibold text-zinc-950">
-                Step-by-Step Build Instructions
+                {t("academy.workspace.project.buildSteps")}
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {activeProject.stepByStep.map((s) => (
@@ -1210,7 +1284,7 @@ export function AcademySolidityWorkspace({
                     className="rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 space-y-2 text-xs"
                   >
                     <div className="font-semibold text-zinc-950">
-                      Step {s.step}: {s.title}
+                      {t("academy.workspace.project.step", { number: s.step, title: s.title })}
                     </div>
                     <p className="text-zinc-700">{s.detail}</p>
                     {s.code && (
@@ -1225,7 +1299,7 @@ export function AcademySolidityWorkspace({
 
             <div>
               <div className="text-xs font-semibold text-zinc-950 mb-1.5">
-                Complete Reference Contract (Solidity 0.8.28)
+                {t("academy.workspace.project.referenceContract")}
               </div>
               <pre className="overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-950 p-4 font-mono text-xs text-emerald-200">
                 <code>{activeProject.completeSourceCode}</code>
@@ -1234,7 +1308,7 @@ export function AcademySolidityWorkspace({
 
             <div className="grid gap-4 md:grid-cols-2 text-xs">
               <div className="rounded-lg border border-zinc-200 bg-white p-4 space-y-2">
-                <div className="font-semibold text-zinc-950">Function Explanations</div>
+                <div className="font-semibold text-zinc-950">{t("academy.workspace.project.functionExplanations")}</div>
                 <ul className="space-y-2 text-zinc-700">
                   {activeProject.functionExplanations.map((fn) => (
                     <li key={fn.signature}>
@@ -1246,7 +1320,7 @@ export function AcademySolidityWorkspace({
               </div>
 
               <div className="rounded-lg border border-zinc-200 bg-white p-4 space-y-2">
-                <div className="font-semibold text-zinc-950">Expected Test Cases</div>
+                <div className="font-semibold text-zinc-950">{t("academy.workspace.project.testCases")}</div>
                 <ul className="space-y-2 text-zinc-700">
                   {activeProject.testCases.map((tc) => (
                     <li key={tc.name}>
@@ -1259,7 +1333,7 @@ export function AcademySolidityWorkspace({
 
             <div className="grid gap-4 md:grid-cols-2 text-xs">
               <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-2">
-                <div className="font-semibold text-zinc-950">Deployment Instructions</div>
+                <div className="font-semibold text-zinc-950">{t("academy.workspace.project.deployment")}</div>
                 <ol className="list-decimal pl-4 space-y-1 text-zinc-700">
                   {activeProject.deploymentInstructions.map((step, i) => (
                     <li key={i}>{step}</li>
@@ -1267,7 +1341,7 @@ export function AcademySolidityWorkspace({
                 </ol>
               </div>
               <div className="rounded-lg border border-red-200 bg-red-50/40 p-4 space-y-2">
-                <div className="font-semibold text-red-950">Security Considerations</div>
+                <div className="font-semibold text-red-950">{t("academy.workspace.project.security")}</div>
                 <ul className="list-disc pl-4 space-y-1 text-red-900">
                   {activeProject.securityConsiderations.map((sec, i) => (
                     <li key={i}>{sec}</li>

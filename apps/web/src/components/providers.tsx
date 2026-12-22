@@ -4,10 +4,22 @@ import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthCache } from "@/components/auth-cache";
 import { CardFx } from "@/components/card-fx";
-import { I18nProvider } from "@/components/i18n-provider";
+import { I18nProvider } from "@/i18n/client";
+import type { Locale } from "@/i18n/config";
+import type { LocaleMessages } from "@/i18n/types";
 import { ThemeProvider } from "@/components/theme-provider";
 
-export function AppProviders({ children }: { children: React.ReactNode }) {
+export function AppProviders({
+  locale,
+  messages,
+  fallback,
+  children,
+}: {
+  locale: Locale;
+  messages: LocaleMessages;
+  fallback: LocaleMessages;
+  children: React.ReactNode;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -24,12 +36,14 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <I18nProvider>{children}</I18nProvider>
-        <CardFx />
-        <AuthCache />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <I18nProvider locale={locale} messages={messages} fallback={fallback}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          {children}
+          <CardFx />
+          <AuthCache />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </I18nProvider>
   );
 }

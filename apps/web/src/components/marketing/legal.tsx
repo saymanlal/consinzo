@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/i18n/link";
 import { Container, DarkBand, PageHero } from "@/components/marketing/blocks";
 import { Reveal } from "@/components/marketing/motion";
 
