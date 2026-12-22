@@ -72,7 +72,7 @@ export function SecurityTab({ permissions }: { permissions: string[] }) {
     "brute_force" | "role_change" | "bulk_export" | "sandbox_escape" | "error_spike"
   >("brute_force");
   const [ruleThreshold, setRuleThreshold] = useState("10");
-  const [ruleWindow, setRuleWindow] = useState("15");
+  const [ruleWindow] = useState("15");
   const [ruleChannel, setRuleChannel] = useState<"email" | "webhook">("webhook");
   const [ruleTarget, setRuleTarget] = useState("");
 

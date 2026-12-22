@@ -5,7 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getPublicChallengeBySlug } from "@/lib/challenges";
 import { getDifficultyMeta, normalizeDifficulty } from "@/lib/difficulty";
 import { getServerEnv } from "@/lib/env";
-import { ACCOUNT_RUNS_PER_HOUR, GUEST_LIMITS, isGuestTier } from "@/lib/guest-limits";
+import { GUEST_LIMITS, isGuestTier } from "@/lib/guest-limits";
 import { handleApiError } from "@/lib/http";
 import { checkRateLimitGlobal, getClientIp } from "@/lib/rate-limit";
 import { getEcosystemRunner } from "@/lib/runner-dispatch";
