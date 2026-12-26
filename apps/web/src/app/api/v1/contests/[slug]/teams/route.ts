@@ -7,6 +7,7 @@ import {
   joinContestTeam,
 } from "@/lib/data-adapter";
 import { handleApiError } from "@/lib/http";
+import { toPublicContest } from "@/lib/organizer/contest-row";
 
 const TeamActionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -26,13 +27,15 @@ export async function GET(
   try {
     const { slug } = await context.params;
     const details = await getContestDetailsAndStandings(slug);
-    if (!details) {
+    // Drafts and archived events are the organiser's business only.
+    const status = details?.contest.status ?? "published";
+    if (!details || status === "draft" || status === "archived") {
       return NextResponse.json(
         { error: { code: "NOT_FOUND", message: "Competition not found." } },
         { status: 404 }
       );
     }
-    return NextResponse.json(details);
+    return NextResponse.json({ ...details, contest: toPublicContest(details.contest) });
   } catch (err) {
     return handleApiError(err);
   }
