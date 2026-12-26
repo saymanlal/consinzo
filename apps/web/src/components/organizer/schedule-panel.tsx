@@ -136,7 +136,7 @@ export function SchedulePanel({ event }: { event: OrganizerEvent }) {
             icon={<CalendarClock className="h-4 w-4 text-blue-700" />}
             description={`All times in ${zone.replace(/_/g, " ")}.`}
             actions={
-              <Button size="sm" variant="outline" onClick={() => openEditor({ mode: "edit", slug: event.slug })}>
+              <Button size="sm" variant="outline" onClick={() => openEditor({ mode: "edit", slug: event.slug, step: "schedule" })}>
                 <Pencil className="h-3.5 w-3.5" />
                 Edit dates
               </Button>

@@ -75,7 +75,9 @@ const DEFAULT_RULES =
 
 function browserTimeZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    // Some browsers still report the retired name for India.
+    return zone === "Asia/Calcutta" ? "Asia/Kolkata" : zone;
   } catch {
     return "UTC";
   }
@@ -219,18 +221,21 @@ function findIssues(form: FormState): Record<StepId, string[]> {
 
 export function EventEditor({
   event,
+  initialStep = "basics",
   onClose,
   onSaved,
 }: {
   /** The event to edit. Leave out to create one. */
   event?: OrganizerEvent;
+  /** The section to open on, for links such as "Edit dates". */
+  initialStep?: StepId;
   onClose: () => void;
   onSaved: (event: OrganizerEvent, created: boolean) => void;
 }) {
   const { notify } = useOrganizer();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => initialState(event));
-  const [step, setStep] = useState<StepId>("basics");
+  const [step, setStep] = useState<StepId>(initialStep);
   const [slugEdited, setSlugEdited] = useState(Boolean(event));
   const [seedAgenda, setSeedAgenda] = useState(!event);
   const [showAllIssues, setShowAllIssues] = useState(false);

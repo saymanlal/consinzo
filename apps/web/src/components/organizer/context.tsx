@@ -16,7 +16,8 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number]["id"];
 
-export type EditorState = { mode: "create" } | { mode: "edit"; slug: string } | null;
+export type EditorStep = "basics" | "format" | "schedule" | "registration" | "challenges" | "rules" | "review";
+export type EditorState = { mode: "create" } | { mode: "edit"; slug: string; step?: EditorStep } | null;
 
 export interface OrganizerContextValue {
   events: OrganizerEvent[];
