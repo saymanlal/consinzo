@@ -577,7 +577,10 @@ export function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** The public view of an event: organiser notes and payout details are removed. */
+/**
+ * The public view of an event: organiser notes and payout details are removed, and only
+ * winners the organiser has approved (or paid) are named.
+ */
 export function toPublicEventDetails(event: EventDetails): EventDetails {
   return {
     ...event,
@@ -585,7 +588,7 @@ export function toPublicEventDetails(event: EventDetails): EventDetails {
     prizes: {
       ...event.prizes,
       awards: event.prizes.awards
-        .filter((a) => a.status !== "withheld")
+        .filter((a) => a.status === "approved" || a.status === "paid")
         .map((a) => ({
           ...a,
           payoutMethod: undefined,

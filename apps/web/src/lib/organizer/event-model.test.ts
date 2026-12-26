@@ -109,11 +109,12 @@ describe("normalizeEventDetails", () => {
     const event = normalizeEventDetails({
       internalNotes: "budget approved by finance",
       prizes: {
-        tiers: [{ id: "t1", label: "Winner", amount: 100, winners: 3 }],
+        tiers: [{ id: "t1", label: "Winner", amount: 100, winners: 4 }],
         awards: [
           { tierId: "t1", recipientKey: "asha", payoutReference: "UTR123", note: "bank", status: "paid" },
           { tierId: "t1", recipientKey: "ravi", status: "withheld" },
-          { tierId: "t1", recipientType: "attendee", recipientKey: "reg-9", recipientLabel: "Meera" },
+          { tierId: "t1", recipientType: "attendee", recipientKey: "reg-9", recipientLabel: "Meera", status: "approved" },
+          { tierId: "t1", recipientKey: "kabir", status: "pending" },
         ],
       },
     });
