@@ -33,6 +33,15 @@ import {
   type StoredUser,
 } from "./store";
 import { getSupabaseAdminClient } from "./supabase";
+import { hydrateLocalContest, mapContestRow } from "./organizer/contest-row";
+import { evaluateRegistrationGate, normalizeEventDetails } from "./organizer/event-model";
+import {
+  findLedgerRowByUser,
+  insertLedgerRows,
+  listRegistrations,
+  countConfirmed,
+  platformTicketCode,
+} from "./organizer/registration-store";
 
 export {
   PROFILE_REACTION_KINDS,
@@ -2491,7 +2500,6 @@ export async function getContestDetailsAndStandings(contestSlug: string) {
     if (!c) return null;
 
     const challengeRows = (c.contest_challenges as Array<Record<string, unknown>> | undefined) ?? [];
-    const entryRows = (c.contest_entries as Array<{ user_id: string }> | undefined) ?? [];
     const challengeSlugs: string[] = [];
     const challengeIdToSlug = new Map<string, string>();
     for (const cc of challengeRows) {
@@ -2504,29 +2512,9 @@ export async function getContestDetailsAndStandings(contestSlug: string) {
       }
     }
 
-    const scoringMethod =
-      (c.scoring_method as StoredContest["scoringMethod"] | undefined) ?? "points";
-    const contest: StoredContest = {
-      slug: String(c.slug),
-      title: String(c.title),
-      description: String(c.description),
-      contestType: c.contest_type as StoredContest["contestType"],
-      visibility: c.visibility as StoredContest["visibility"],
-      status: (c.status as StoredContest["status"]) ?? "published",
-      organizationName: c.organization_name ? String(c.organization_name) : undefined,
-      timezone: c.timezone ? String(c.timezone) : "UTC",
-      minTeamSize: Number(c.min_team_size ?? 1),
-      maxTeamSize: Number(c.max_team_size ?? 4),
-      eligibility: c.eligibility ? String(c.eligibility) : undefined,
-      rules: c.rules ? String(c.rules) : undefined,
-      scoringMethod,
-      fairPlay: normalizeFairPlayConfig((c.fair_play as Partial<ContestFairPlayConfig> | null) ?? null),
-      startsAt: String(c.starts_at),
-      endsAt: String(c.ends_at),
-      challengeSlugs,
-      organizerId: String(c.organizer_id),
-      registeredUserIds: entryRows.map((e) => e.user_id),
-    };
+    const { participantCount: _participantCount, ...mapped } = mapContestRow(c);
+    const contest: StoredContest = { ...mapped, challengeSlugs };
+    const scoringMethod = contest.scoringMethod ?? "points";
 
     const [{ data: teamRows }, { data: scoreRows }] = await Promise.all([
       supabase
@@ -2654,14 +2642,7 @@ export async function getContestDetailsAndStandings(contestSlug: string) {
   const contest = db.contests.find((c) => c.slug === contestSlug);
   if (!contest) return null;
 
-  const hydratedContest: StoredContest = {
-    ...contest,
-    status: contest.status ?? "published",
-    scoringMethod: contest.scoringMethod ?? "points",
-    minTeamSize: contest.minTeamSize ?? 1,
-    maxTeamSize: contest.maxTeamSize ?? 4,
-    fairPlay: normalizeFairPlayConfig(contest.fairPlay),
-  };
+  const { participantCount: _participantCount, ...hydratedContest } = hydrateLocalContest(contest);
 
   const disqualifiedSet = new Set(
     db.contestDisqualifications.filter((d) => d.contestSlug === contestSlug).map((d) => d.userId)
@@ -2937,60 +2918,15 @@ export async function listContestsWithCounts(): Promise<
   if (env.isSupabaseConfigured && supabase) {
     const { data } = await supabase
       .from("contests")
-      .select("*, contest_challenges(challenges(slug)), contest_entries(user_id)")
+      .select("*, contest_challenges(display_order, challenges(slug)), contest_entries(user_id)")
       .order("starts_at", { ascending: false });
 
     if (data && data.length > 0) {
-      return data.map((c: Record<string, unknown>) => {
-        const challengeRows = (c.contest_challenges as Array<Record<string, unknown>> | undefined) ?? [];
-        const entryRows = (c.contest_entries as Array<{ user_id: string }> | undefined) ?? [];
-        const challengeSlugs = challengeRows
-          .map((cc) => {
-            const ch = (Array.isArray(cc.challenges) ? cc.challenges[0] : cc.challenges) as
-              | { slug?: string }
-              | undefined;
-            return ch?.slug ?? "";
-          })
-          .filter(Boolean);
-        return {
-          slug: String(c.slug),
-          title: String(c.title),
-          description: String(c.description),
-          contestType: c.contest_type as StoredContest["contestType"],
-          visibility: c.visibility as StoredContest["visibility"],
-          status: (c.status as StoredContest["status"]) ?? "published",
-          organizationName: c.organization_name ? String(c.organization_name) : undefined,
-          timezone: c.timezone ? String(c.timezone) : "UTC",
-          minTeamSize: Number(c.min_team_size ?? 1),
-          maxTeamSize: Number(c.max_team_size ?? 4),
-          eligibility: c.eligibility ? String(c.eligibility) : undefined,
-          rules: c.rules ? String(c.rules) : undefined,
-          scoringMethod:
-            (c.scoring_method as StoredContest["scoringMethod"] | undefined) ?? "points",
-          fairPlay: normalizeFairPlayConfig(
-            (c.fair_play as Partial<ContestFairPlayConfig> | null) ?? null
-          ),
-          startsAt: String(c.starts_at),
-          endsAt: String(c.ends_at),
-          challengeSlugs,
-          organizerId: String(c.organizer_id),
-          registeredUserIds: entryRows.map((e) => e.user_id),
-          participantCount: entryRows.length,
-        };
-      });
+      return data.map((c: Record<string, unknown>) => mapContestRow(c));
     }
   }
 
-  const db = readDb();
-  return db.contests.map((c) => ({
-    ...c,
-    status: c.status ?? "published",
-    minTeamSize: c.minTeamSize ?? 1,
-    maxTeamSize: c.maxTeamSize ?? 4,
-    scoringMethod: c.scoringMethod ?? "points",
-    fairPlay: normalizeFairPlayConfig(c.fairPlay),
-    participantCount: c.registeredUserIds.length,
-  }));
+  return readDb().contests.map(hydrateLocalContest);
 }
 
 export async function createContestRecord(contest: StoredContest): Promise<StoredContest> {
@@ -3001,6 +2937,9 @@ export async function createContestRecord(contest: StoredContest): Promise<Store
     maxTeamSize: Math.max(contest.minTeamSize ?? 1, contest.maxTeamSize ?? 4),
     scoringMethod: contest.scoringMethod ?? "points",
     fairPlay: normalizeFairPlayConfig(contest.fairPlay),
+    event: normalizeEventDetails(contest.event),
+    createdAt: contest.createdAt ?? new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
 
   const env = getServerEnv();
@@ -3030,17 +2969,23 @@ export async function createContestRecord(contest: StoredContest): Promise<Store
       .single();
 
     if (error || !created) {
-      throw new ConsinzoError("CONTEST_CREATE_FAILED", error?.message ?? "Failed to create contest", 400);
+      const duplicate = error?.code === "23505" || /duplicate key/i.test(error?.message ?? "");
+      throw new ConsinzoError(
+        duplicate ? "SLUG_TAKEN" : "CONTEST_CREATE_FAILED",
+        duplicate
+          ? "Another event already uses this URL slug. Choose a different one."
+          : (error?.message ?? "Failed to create contest"),
+        duplicate ? 409 : 400
+      );
     }
 
-    try {
-      await supabase
-        .from("contests")
-        .update({ fair_play: normalizedContest.fairPlay })
-        .eq("id", created.id);
-    } catch {
-      // Non-fatal if migration 0016 hasn't been applied yet
-    }
+    // Each column arrived in its own migration (0016, 0020). Write them separately so a
+    // database that is one migration behind still creates the contest.
+    await supabase.from("contests").update({ fair_play: normalizedContest.fairPlay }).eq("id", created.id);
+    await supabase
+      .from("contests")
+      .update({ event_details: normalizedContest.event })
+      .eq("id", created.id);
 
     for (let i = 0; i < normalizedContest.challengeSlugs.length; i++) {
       const chId = await resolveSupabaseChallengeId(normalizedContest.challengeSlugs[i]!);
@@ -3056,6 +3001,13 @@ export async function createContestRecord(contest: StoredContest): Promise<Store
   }
 
   const db = readDb();
+  if (db.contests.some((c) => c.slug === normalizedContest.slug)) {
+    throw new ConsinzoError(
+      "SLUG_TAKEN",
+      "Another event already uses this URL slug. Choose a different one.",
+      409
+    );
+  }
   db.contests.push(normalizedContest);
   writeDb(db);
   return normalizedContest;
@@ -3239,54 +3191,123 @@ export async function updateContestRecord(
   return contest;
 }
 
+export interface ContestRegistrationResult {
+  registered: boolean;
+  /** `pending` and `waitlisted` mean the organiser still has to let the person in. */
+  status: "confirmed" | "pending" | "waitlisted";
+  message: string;
+  participantCount: number;
+}
+
 export async function registerUserForContest(
   slug: string,
   userId: string
-): Promise<{ registered: boolean; participantCount: number }> {
+): Promise<ContestRegistrationResult> {
   const nowIso = new Date().toISOString();
   const env = getServerEnv();
   const supabase = getSupabaseAdminClient();
+
+  let contest: (StoredContest & { participantCount: number }) | null = null;
+  let contestId: string | undefined;
   if (env.isSupabaseConfigured && supabase) {
-    const { data: contest } = await supabase
+    const { data } = await supabase
       .from("contests")
-      .select("id, status, ends_at")
+      .select("*, contest_entries(user_id)")
       .eq("slug", slug)
       .maybeSingle();
-
-    if (contest?.id) {
-      if ((contest.status ?? "published") !== "published") {
-        throw new ConsinzoError("CONTEST_NOT_OPEN", "Registration is closed for this contest.", 400);
-      }
-      if (nowIso > String(contest.ends_at)) {
-        throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
-      }
-      await supabase
-        .from("contest_entries")
-        .upsert({ contest_id: contest.id, user_id: userId }, { onConflict: "contest_id,user_id" });
-      const { count } = await supabase
-        .from("contest_entries")
-        .select("id", { count: "exact", head: true })
-        .eq("contest_id", contest.id);
-      return { registered: true, participantCount: count ?? 1 };
+    if (data?.id) {
+      contest = mapContestRow(data as Record<string, unknown>);
+      contestId = String(data.id);
     }
   }
-
-  const db = readDb();
-  const contest = db.contests.find((c) => c.slug === slug);
   if (!contest) {
-    throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+    const local = readDb().contests.find((c) => c.slug === slug);
+    if (!local) throw new ConsinzoError("NOT_FOUND", "Competition not found.", 404);
+    contest = hydrateLocalContest(local);
   }
-  if ((contest.status ?? "published") !== "published") {
-    throw new ConsinzoError("CONTEST_NOT_OPEN", "Registration is closed for this contest.", 400);
+
+  const ref = { slug, id: contestId };
+  const alreadyIn = contest.registeredUserIds.includes(userId);
+  if (alreadyIn) {
+    return {
+      registered: true,
+      status: "confirmed",
+      message: "You are registered for this event.",
+      participantCount: contest.participantCount,
+    };
   }
-  if (nowIso > contest.endsAt) {
-    throw new ConsinzoError("CONTEST_ENDED", "This competition has already ended.", 400);
+
+  const existing = await findLedgerRowByUser(ref, userId);
+  if (existing?.status === "cancelled") {
+    throw new ConsinzoError(
+      "REGISTRATION_CANCELLED",
+      "Your registration for this event was cancelled. Contact the organiser to rejoin.",
+      403
+    );
   }
-  if (!contest.registeredUserIds.includes(userId)) {
-    contest.registeredUserIds.push(userId);
-    writeDb(db);
+  if (existing && existing.status !== "confirmed") {
+    return {
+      registered: false,
+      status: existing.status,
+      message:
+        existing.status === "waitlisted"
+          ? "You are on the waitlist for this event."
+          : "Your registration is waiting for the organiser's approval.",
+      participantCount: contest.participantCount,
+    };
   }
-  return { registered: true, participantCount: contest.registeredUserIds.length };
+
+  // Seats are only counted when the event has a limit; otherwise skip the extra read.
+  const confirmedCount =
+    contest.event?.capacity === undefined ? 0 : countConfirmed(await listRegistrations(ref));
+  const gate = evaluateRegistrationGate(contest, confirmedCount, nowIso);
+  if (gate.outcome === "rejected") {
+    throw new ConsinzoError(gate.code, gate.reason, 400);
+  }
+
+  if (gate.outcome !== "confirmed") {
+    const profile = await getUserProfileById(userId);
+    await insertLedgerRows(ref, [
+      {
+        id: crypto.randomUUID(),
+        contestSlug: slug,
+        userId,
+        fullName: profile?.displayName ?? profile?.username ?? "Developer",
+        role: "participant",
+        status: gate.outcome,
+        feeStatus: contest.event?.entryFee ? "pending" : "not_required",
+        source: "platform",
+        ticketCode: platformTicketCode(slug, userId),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ]);
+    return {
+      registered: false,
+      status: gate.outcome,
+      message: gate.reason,
+      participantCount: contest.participantCount,
+    };
+  }
+
+  if (contestId && supabase) {
+    await supabase
+      .from("contest_entries")
+      .upsert({ contest_id: contestId, user_id: userId }, { onConflict: "contest_id,user_id" });
+  } else {
+    const db = readDb();
+    const row = db.contests.find((c) => c.slug === slug);
+    if (row && !row.registeredUserIds.includes(userId)) {
+      row.registeredUserIds.push(userId);
+      writeDb(db);
+    }
+  }
+  return {
+    registered: true,
+    status: "confirmed",
+    message: "You are registered for this event.",
+    participantCount: contest.participantCount + 1,
+  };
 }
 
 export async function getAdminStatsSnapshot(): Promise<{
