@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ExecutionMode, RoleName, SubmissionStatus } from "@consinzo/shared";
 import type { SubmissionCodeFingerprint } from "./contest-integrity";
+import type { EventDetails, EventRegistration } from "./organizer/event-model";
 import { getServerEnv } from "./env";
 
 export interface StoredUser {
@@ -192,7 +193,13 @@ export interface StoredContest {
   approvalStatus?: "pending" | "approved" | "rejected";
   leaderboardFrozen?: boolean;
   endedEarlyAt?: string;
+  /** Event kind, format, venue, schedule and prizes. Absent on contests made before M10. */
+  event?: EventDetails;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export type StoredEventRegistration = EventRegistration;
 
 export interface StoredAuditLog {
   id: string;
@@ -617,6 +624,7 @@ export interface LocalDatabase {
   contestScores: StoredContestScore[];
   contestPlagiarismFlags: StoredContestPlagiarismFlag[];
   contestDisqualifications: StoredContestDisqualification[];
+  eventRegistrations: StoredEventRegistration[];
   adminAuditLogs: StoredAuditLog[];
   contactMessages: StoredContactMessage[];
   otpChallenges: StoredOtpChallenge[];
@@ -689,6 +697,7 @@ function initialSeedDb(): LocalDatabase {
     contestScores: [],
     contestPlagiarismFlags: [],
     contestDisqualifications: [],
+    eventRegistrations: [],
     adminAuditLogs: [],
     contactMessages: [],
     otpChallenges: [],
@@ -896,6 +905,7 @@ export function readDb(): LocalDatabase {
       contestScores: parsed.contestScores ?? [],
       contestPlagiarismFlags: parsed.contestPlagiarismFlags ?? [],
       contestDisqualifications: parsed.contestDisqualifications ?? [],
+      eventRegistrations: parsed.eventRegistrations ?? [],
       follows: parsed.follows ?? [],
       reactions: parsed.reactions ?? [],
       academyProgress: parsed.academyProgress ?? [],
