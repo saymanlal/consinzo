@@ -23,27 +23,50 @@ function PanelSkeleton() {
   return <div className="h-64 animate-pulse rounded-xl border border-zinc-200 bg-zinc-50" aria-hidden />;
 }
 
-// Each working area is its own chunk, fetched when its tab is first opened (or hovered).
-const loaders = {
-  editor: () => import("./event-editor").then((m) => m.EventEditor),
-  registrations: () => import("./registrations-panel").then((m) => m.RegistrationsPanel),
-  schedule: () => import("./schedule-panel").then((m) => m.SchedulePanel),
-  prizes: () => import("./prizes-panel").then((m) => m.PrizesPanel),
-  announcements: () => import("./announcements-panel").then((m) => m.AnnouncementsPanel),
-  integrity: () => import("./integrity-panel").then((m) => m.IntegrityPanel),
-  activity: () => import("./activity-panel").then((m) => m.ActivityPanel),
+// Each working area is its own chunk, fetched when its tab is first opened. next/dynamic
+// needs the import and the options written inline, so they are spelled out per panel.
+const EventEditor = dynamic(() => import("./event-editor").then((m) => m.EventEditor), {
+  ssr: false,
+  loading: PanelSkeleton,
+});
+const RegistrationsPanel = dynamic(() => import("./registrations-panel").then((m) => m.RegistrationsPanel), {
+  ssr: false,
+  loading: PanelSkeleton,
+});
+const SchedulePanel = dynamic(() => import("./schedule-panel").then((m) => m.SchedulePanel), {
+  ssr: false,
+  loading: PanelSkeleton,
+});
+const PrizesPanel = dynamic(() => import("./prizes-panel").then((m) => m.PrizesPanel), {
+  ssr: false,
+  loading: PanelSkeleton,
+});
+const AnnouncementsPanel = dynamic(() => import("./announcements-panel").then((m) => m.AnnouncementsPanel), {
+  ssr: false,
+  loading: PanelSkeleton,
+});
+const IntegrityPanel = dynamic(() => import("./integrity-panel").then((m) => m.IntegrityPanel), {
+  ssr: false,
+  loading: PanelSkeleton,
+});
+const ActivityPanel = dynamic(() => import("./activity-panel").then((m) => m.ActivityPanel), {
+  ssr: false,
+  loading: PanelSkeleton,
+});
+
+// Hovering or focusing a tab starts its download, so the click feels instant.
+const preloaders: Record<string, () => Promise<unknown>> = {
+  editor: () => import("./event-editor"),
+  registrations: () => import("./registrations-panel"),
+  schedule: () => import("./schedule-panel"),
+  prizes: () => import("./prizes-panel"),
+  announcements: () => import("./announcements-panel"),
+  integrity: () => import("./integrity-panel"),
+  activity: () => import("./activity-panel"),
 };
-const lazy = { ssr: false, loading: PanelSkeleton } as const;
-const EventEditor = dynamic(loaders.editor, lazy);
-const RegistrationsPanel = dynamic(loaders.registrations, lazy);
-const SchedulePanel = dynamic(loaders.schedule, lazy);
-const PrizesPanel = dynamic(loaders.prizes, lazy);
-const AnnouncementsPanel = dynamic(loaders.announcements, lazy);
-const IntegrityPanel = dynamic(loaders.integrity, lazy);
-const ActivityPanel = dynamic(loaders.activity, lazy);
 
 function preload(tab: TabId | "editor") {
-  if (tab in loaders) void loaders[tab as keyof typeof loaders]();
+  void preloaders[tab]?.();
 }
 
 function isTab(value: string | null): value is TabId {
@@ -159,6 +182,7 @@ export function OrganizerDashboard({ initialOverview }: { initialOverview: Organ
           <EventEditor
             key={editor.mode === "edit" ? editor.slug : "create"}
             event={editing}
+            initialStep={editor.mode === "edit" ? editor.step : undefined}
             onClose={() => setEditor(null)}
             onSaved={(saved, created) => {
               setEditor(null);
