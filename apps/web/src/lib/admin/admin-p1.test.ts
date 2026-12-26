@@ -9,7 +9,6 @@ delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 let sessionToken: string | undefined;
 let adminSessionToken: string | undefined;
-let impersonationToken: string | undefined;
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -17,9 +16,6 @@ vi.mock("next/headers", () => ({
       if (name === "consinzo_session" && sessionToken) return { name, value: sessionToken };
       if (name === "consinzo_admin_session" && adminSessionToken) {
         return { name, value: adminSessionToken };
-      }
-      if (name === "consinzo_view_as" && impersonationToken) {
-        return { name, value: impersonationToken };
       }
       return undefined;
     },

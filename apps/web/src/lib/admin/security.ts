@@ -60,8 +60,8 @@ export async function getSecurityDashboard(days = 7) {
     ipAddress: string;
     userId?: string;
     createdAt: string;
-  }> = [];
-  let blockedIps: Array<{ id: string; ipCidr: string; reason: string; expiresAt?: string; createdAt: string }> = [];
+  }>;
+  let blockedIps: Array<{ id: string; ipCidr: string; reason: string; expiresAt?: string; createdAt: string }>;
   let alertRules: Array<{
     id: string;
     eventType: string;
@@ -70,7 +70,7 @@ export async function getSecurityDashboard(days = 7) {
     channel: string;
     target: string;
     enabled: boolean;
-  }> = [];
+  }>;
   let alertEvents: Array<{
     id: string;
     eventType: string;
@@ -78,7 +78,7 @@ export async function getSecurityDashboard(days = 7) {
     summary: string;
     delivered: boolean;
     createdAt: string;
-  }> = [];
+  }>;
   let activeAdminSessions: Array<{
     id: string;
     userId: string;
@@ -86,7 +86,7 @@ export async function getSecurityDashboard(days = 7) {
     ipAddress: string;
     expiresAt: string;
     createdAt: string;
-  }> = [];
+  }>;
   let recentAdminActions: Array<{
     id: string;
     actorId: string;
@@ -95,7 +95,7 @@ export async function getSecurityDashboard(days = 7) {
     targetId: string;
     ipAddress?: string;
     createdAt: string;
-  }> = [];
+  }>;
 
   if (supabase) {
     const [evRes, blkRes, ruleRes, alertEvRes, sessRes, auditRes] = await Promise.all([

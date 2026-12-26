@@ -168,7 +168,7 @@ export async function sendEmailCampaign(input: {
 }) {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  let recipientCount = 0;
+  let recipientCount: number;
 
   const supabase = getServerEnv().isSupabaseConfigured ? getSupabaseAdminClient() : null;
   if (supabase) {
