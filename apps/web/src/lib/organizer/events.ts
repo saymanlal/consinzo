@@ -240,7 +240,17 @@ export async function getOrganizerOverview(user: {
           log.targetType === "contest" &&
           (actor.isPlatformAdmin || ownSlugs.has(log.targetId) || log.actorId === actor.id)
       )
-      .slice(0, 40),
+      .slice(0, 40)
+      // Only what the activity list shows: no IP addresses, user agents or state snapshots.
+      .map(({ id, actorId, action, targetType, targetId, metadata, createdAt }) => ({
+        id,
+        actorId,
+        action,
+        targetType,
+        targetId,
+        metadata,
+        createdAt,
+      })),
     generatedAt: nowIso,
   };
 }
