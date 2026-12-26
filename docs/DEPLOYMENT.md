@@ -31,7 +31,14 @@
    - `supabase/migrations/0001_initial_schema.sql`
    - `supabase/migrations/0002_rls_policies.sql`
    - `supabase/migrations/0003_difficulty_tiers_contact_identity.sql`
+   - every later file in `supabase/migrations/`, in number order, up to
+     `0020_organizer_events_registrations_prizes.sql`
    - `supabase/seed.sql`
+
+   Migration `0020` is required by the organiser portal. It adds `contests.event_details`
+   (event type, venue, schedule, agenda and prizes) and the `event_registrations` table
+   (the attendee list, including people added by hand for in-person events). Without it,
+   creating or editing an event fails.
 3. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `CONSINZO_PRIVATE_BUCKET=consinzo-private` in `.env.local` (and in Vercel Environment Variables).
 4. Upload hidden tests and reference solutions to the private Supabase Storage bucket (`public: false`) and sync challenge metadata to PostgreSQL:
    ```bash
