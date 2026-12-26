@@ -14,6 +14,9 @@ export const metadata: Metadata = pageMetadata({
   noIndex: true,
 });
 
+// The page depends on who is signed in, so it must never be prebuilt or cached.
+export const dynamic = "force-dynamic";
+
 export default async function OrganizerPage() {
   const user = await getSessionUser();
   const allowed = Boolean(user?.roles.some((role) => ORGANIZER_ROLES.includes(role)));
