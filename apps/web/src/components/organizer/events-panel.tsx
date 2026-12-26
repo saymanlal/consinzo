@@ -302,7 +302,7 @@ export function EventsPanel() {
                           )}
                           {status === "paused" && (
                             <IconButton
-                              label="Resume"
+                              label={`Resume ${e.title}`}
                               disabled={busy}
                               onClick={() => setStatus.mutate({ slug: e.slug, status: "published" })}
                             >
@@ -311,7 +311,7 @@ export function EventsPanel() {
                           )}
                           {status === "published" && (
                             <IconButton
-                              label="Pause"
+                              label={`Pause ${e.title}`}
                               disabled={busy}
                               onClick={() =>
                                 setPending({
@@ -327,19 +327,19 @@ export function EventsPanel() {
                               <Pause className="h-4 w-4" />
                             </IconButton>
                           )}
-                          <IconButton label="Registrations" onClick={() => openTab("registrations", e.slug)}>
+                          <IconButton label={`Registrations ${e.title}`} onClick={() => openTab("registrations", e.slug)}>
                             <Users className="h-4 w-4" />
                           </IconButton>
-                          <IconButton label="Edit" onClick={() => openEditor({ mode: "edit", slug: e.slug })}>
+                          <IconButton label={`Edit ${e.title}`} onClick={() => openEditor({ mode: "edit", slug: e.slug })}>
                             <Pencil className="h-4 w-4" />
                           </IconButton>
-                          <IconButton label="Duplicate" disabled={busy} onClick={() => duplicate.mutate(e.slug)}>
+                          <IconButton label={`Duplicate ${e.title}`} disabled={busy} onClick={() => duplicate.mutate(e.slug)}>
                             <Copy className="h-4 w-4" />
                           </IconButton>
                           {(status === "published" || status === "paused") && (
                             <Link
                               href="/competitions"
-                              aria-label="Open participant view"
+                              aria-label={`Open participant view of ${e.title}`}
                               title="Open participant view"
                               className="inline-grid h-8 w-8 place-items-center rounded-md text-zinc-600 hover:bg-zinc-100"
                             >
@@ -348,7 +348,7 @@ export function EventsPanel() {
                           )}
                           {(status === "published" || status === "paused" || status === "draft") && (
                             <IconButton
-                              label="Cancel event"
+                              label={`Cancel event ${e.title}`}
                               disabled={busy}
                               onClick={() =>
                                 setPending({
@@ -366,7 +366,7 @@ export function EventsPanel() {
                           )}
                           {(status === "cancelled" || e.phase === "ended") && (
                             <IconButton
-                              label="Archive"
+                              label={`Archive ${e.title}`}
                               disabled={busy}
                               onClick={() => setStatus.mutate({ slug: e.slug, status: "archived" })}
                             >
@@ -384,7 +384,7 @@ export function EventsPanel() {
                             </Button>
                           )}
                           <IconButton
-                            label="Delete"
+                            label={`Delete ${e.title}`}
                             className="text-red-600 hover:bg-red-50"
                             onClick={() => setPending({ kind: "delete", event: e })}
                           >
